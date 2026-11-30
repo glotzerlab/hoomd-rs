@@ -28,9 +28,9 @@ use crate::{IsPointInside, MapPoint, Scale, SupportMapping, Volume};
 /// generalization of a parallelogram in 2D and parallelepiped in 3D. Points
 /// $` \vec{r} `$ inside a hyperparallelepiped can be expressed by
 /// ```math
-/// \vec{r} = \sum_i \lambda_i \vec{e}_i
+/// \vec{r} = \sum_i \lambda_i \vec{a}_i
 /// ```
-/// where $` \vec{e}_i `$ are the edge vectors each $` \lambda_i `$ is in
+/// where $` \vec{a}_i `$ are the edge vectors and each $` \lambda_i `$ is in
 /// the interval $` [ -0.5, 0.5 ) `$.
 ///
 /// The shape can be used as the box geometry for simulations, but users should
@@ -105,12 +105,10 @@ impl<const N: usize> Hyperparallelepiped<N> {
         &self.edge_vectors
     }
 
-    /// Compute and cache the QR factorization of the edge-vector matrix.
+    /// Compute the QR factorization of the edge-vector matrix.
     ///
     /// The edge vectors are assembled into an N×N matrix $`\mathbf{A}`$ whose *columns*
-    /// are the edge vectors, and the result is stored in `self.qr`. This
-    /// factorization is later used by [`volume`](Volume::volume) and
-    /// [`nearest_plane_distances`](Self::nearest_plane_distances).
+    /// are the edge vectors.
     #[inline]
     fn calculate_qr(edge_vectors: &[Cartesian<N>; N]) -> Matrix<N, N> {
         let box_matrix = Matrix {
@@ -262,7 +260,7 @@ impl<const N: usize> Hyperparallelepiped<N> {
     /// The perpendicular distance between faces can be found using the reciprocal
     /// lattice construction. Let $`\vec{b}_i`$ be a normal vector to the face spanned
     /// by all edge vectors except $`\vec{a}_i`$. Then
-    /// $`h_k = \lVert \operatorname{proj}_{b_k}(\vec{a}_k) \rVert`$.
+    /// $`h_k = \lVert \operatorname{proj}_{\vec{b}_k}(\vec{a}_k) \rVert`$.
     ///
     /// For the edge-vector matrix $`\mathbf{A}`$, write the QR decomposition
     /// $`\mathbf{A} = \mathbf{Q}\mathbf{R}`$. Since $`\mathbf{Q}`$ is orthogonal,
@@ -280,7 +278,7 @@ impl<const N: usize> Hyperparallelepiped<N> {
     /// # Returns
     ///
     /// An array of N [`PositiveReal`] values $`[h_0, h_1, \dots, h_{N-1}]`$, where $`h_k`$ is
-    /// the perpendicular distance from the origin to the $`k`$-th bounding hyperplane.
+    /// the perpendicular distance between the $`k`$-th pair of bounding hyperplanes.
     ///
     /// # Example
     ///
@@ -438,14 +436,14 @@ impl<const N: usize> SupportMapping<Cartesian<N>> for Hyperparallelepiped<N> {
     /// Compute the support mapping of the hyperparallelepiped in a given direction.
     ///
     /// The support mapping returns the point on (or inside) the shape that has
-    /// the greatest dot product with the query direction $`d`$. For a
+    /// the greatest dot product with the query direction $`\vec{d}`$. For a
     /// hyperparallelepiped this is computed by choosing, for each edge vector
     /// $`\vec{a}_i`$, the vertex $`\pm 1/2  \vec{a}_i`$ whose sign matches the sign of
     /// $`\vec{a}_i \cdot \vec{d} `$ and summing the contributions:
     ///
     /// ```math
-    /// h(\mathbf{d}) = \frac{1}{2} \sum_{i=0}^{N-1}
-    ///     \operatorname{sgn}(\mathbf{a}_i \cdot \mathbf{d})\, \mathbf{a}_i
+    /// h(\vec{d}) = \frac{1}{2} \sum_{i=0}^{N-1}
+    ///     \operatorname{sgn}(\vec{a}_i \cdot \vec{d})\, \vec{a}_i
     /// ```
     ///
     /// # Example

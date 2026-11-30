@@ -1,7 +1,7 @@
 // Copyright (c) 2024-2026 The Regents of the University of Michigan.
 // Part of hoomd-rs, released under the BSD 3-Clause License.
 
-//! Implement periodic boundary conditions for hyperparallelepipeds in cartesian space.
+//! Implement periodic boundary conditions for hyperparallelepipeds in Cartesian space.
 
 use std::array;
 
@@ -27,7 +27,7 @@ impl<const N: usize> MaximumAllowableInteractionRange for Hyperparallelepiped<N>
     /// While theoretically to avoid self-interaction the interaction distance
     /// may be as large as 1/2 the smallest box vector, we choose to take the maximum
     /// interaction range to be 1/2 the smallest perpendicular distance between pairs
-    /// of parallel faces in order to avoid having to generating more than one ghost
+    /// of parallel faces in order to avoid having to generate more than one ghost
     /// per particle.
     #[inline]
     fn maximum_allowable_interaction_range(&self) -> f64 {
@@ -43,11 +43,11 @@ impl<P, const N: usize> Wrap<P> for Periodic<Hyperparallelepiped<N>>
 where
     P: Position<Position = Cartesian<N>>,
 {
-    /// Wrap any cartesian vector to the inside of the given hyperparallelepiped.
+    /// Wrap any Cartesian vector to the inside of the given hyperparallelepiped.
     ///
     /// *Nominally*, wrapped points will be greater than or equal to the left
     /// boundary and less than the right. However, callers must be resilient
-    /// to floating point round off errors that result in points exactly on
+    /// to floating point round-off errors that result in points exactly on
     /// the right boundary or slightly outside of either.
     ///
     /// # Example
