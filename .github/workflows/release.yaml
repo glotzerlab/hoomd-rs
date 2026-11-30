@@ -156,5 +156,6 @@ jobs:
         -p hoomd-bevy
         -p hoomd-md
         -p hoomd-workspace
+        -p hoomd-order
       env:
         CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}

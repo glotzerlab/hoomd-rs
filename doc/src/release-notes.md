@@ -1,5 +1,17 @@
 # Release Notes
 
+## Next release
+
+*Added:*
+
+*Changed:*
+
+*Deprecated:*
+
+*Removed:*
+
+*Fixed:*
+
 ## 1.5.0 (2026-11-30)
 
 *Highlights:*
@@ -28,10 +40,6 @@
 * `[hoomd-gsd]`: Remove the 63 character type name limit (#477).
 * `[hoomd-mc]`: Make the `TuneOptions` fields public so users can set non-default values (#483).
 * `[hoomd-microstate]`: Panic in `iter_sites_near` when the search radius is larger than the boundary's maximum interaction range. Adds a `C: GenerateGhosts<S>` bound to some implementations, but all boundaries must already implement `GenerateGhosts<S>` (#420).
-
-*Deprecated:*
-
-*Removed:*
 
 *Fixed:*
 
