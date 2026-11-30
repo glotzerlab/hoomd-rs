@@ -1,7 +1,7 @@
 // Copyright (c) 2024-2026 The Regents of the University of Michigan.
 // Part of hoomd-rs, released under the BSD 3-Clause License.
 
-//! Implement periodic boundary conditions for hyperparallelepipeds in cartesian space.
+//! Implement periodic boundary conditions for hyperparallelepipeds in Cartesian space.
 
 use std::array;
 
@@ -14,10 +14,6 @@ use crate::{
 };
 use arrayvec::ArrayVec;
 use hoomd_geometry::shape::Hyperparallelepiped;
-use hoomd_linear_algebra::{
-    MatMul,
-    matrix::{Matrix, qr},
-};
 use hoomd_vector::Cartesian;
 use itertools::Itertools;
 
@@ -27,7 +23,7 @@ impl<const N: usize> MaximumAllowableInteractionRange for Hyperparallelepiped<N>
     /// While theoretically to avoid self-interaction the interaction distance
     /// may be as large as 1/2 the smallest box vector, we choose to take the maximum
     /// interaction range to be 1/2 the smallest perpendicular distance between pairs
-    /// of parallel faces in order to avoid having to generating more than one ghost
+    /// of parallel faces in order to avoid having to generate more than one ghost
     /// per particle.
     #[inline]
     fn maximum_allowable_interaction_range(&self) -> f64 {
@@ -43,11 +39,11 @@ impl<P, const N: usize> Wrap<P> for Periodic<Hyperparallelepiped<N>>
 where
     P: Position<Position = Cartesian<N>>,
 {
-    /// Wrap any cartesian vector to the inside of the given hyperparallelepiped.
+    /// Wrap any Cartesian vector to the inside of the given hyperparallelepiped.
     ///
     /// *Nominally*, wrapped points will be greater than or equal to the left
     /// boundary and less than the right. However, callers must be resilient
-    /// to floating point round off errors that result in points exactly on
+    /// to floating point round-off errors that result in points exactly on
     /// the right boundary or slightly outside of either.
     ///
     /// # Example
@@ -79,15 +75,8 @@ where
         let mut properties = properties;
         let r = properties.position_mut();
 
-        let a = Matrix::<N, N> {
-            rows: self.shape.edge_vectors().map(|v| v.coordinates),
-        }
-        .transpose();
-
-        let fractional = qr::qr_solve(&a, &r.to_column_matrix());
-
-        let position_offset = a.matmul(&fractional.map_elements(f64::round));
-        *r -= Cartesian::from_column_matrix(&position_offset);
+        let fractional = self.shape.fractional(*r);
+        *r -= self.shape.absolute(fractional.map(f64::round));
 
         Ok(properties)
     }
@@ -330,6 +319,21 @@ mod tests {
 
         let ghosts = periodic.generate_ghosts(&abs_point);
         assert!(!ghosts.is_empty(), "Should generate ghosts near face");
+    }
+
+    #[test]
+    fn wrap_rotated_square() {
+        let square = Hyperparallelepiped::new([[0.0, 10.0].into(), [-10.0, 0.0].into()]);
+        let periodic = Periodic::new(1.0, square).expect("valid periodic hyperparallelepiped");
+
+        let wrapped = periodic
+            .wrap(Point::new(Cartesian::from([6.0, -13.0])))
+            .expect("wrap should succeed");
+        assert_relative_eq!(wrapped.position, Cartesian::from([-4.0, -3.0]));
+
+        let ghosts = periodic.generate_ghosts(&Point::new(Cartesian::from([4.5, 0.0])));
+        assert_eq!(ghosts.len(), 1);
+        assert_relative_eq!(ghosts[0].position, Cartesian::from([-5.5, 0.0]));
     }
 
     #[test]
