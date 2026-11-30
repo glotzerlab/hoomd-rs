@@ -14,10 +14,6 @@ use crate::{
 };
 use arrayvec::ArrayVec;
 use hoomd_geometry::shape::Hyperparallelepiped;
-use hoomd_linear_algebra::{
-    MatMul,
-    matrix::{Matrix, qr},
-};
 use hoomd_vector::Cartesian;
 use itertools::Itertools;
 
@@ -79,15 +75,8 @@ where
         let mut properties = properties;
         let r = properties.position_mut();
 
-        let a = Matrix::<N, N> {
-            rows: self.shape.edge_vectors().map(|v| v.coordinates),
-        }
-        .transpose();
-
-        let fractional = qr::qr_solve(&a, &r.to_column_matrix());
-
-        let position_offset = a.matmul(&fractional.map_elements(f64::round));
-        *r -= Cartesian::from_column_matrix(&position_offset);
+        let fractional = self.shape.fractional(*r);
+        *r -= self.shape.absolute(fractional.map(f64::round));
 
         Ok(properties)
     }
