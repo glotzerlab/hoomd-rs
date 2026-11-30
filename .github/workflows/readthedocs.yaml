@@ -74,7 +74,17 @@ jobs:
             rustup toolchain uninstall "$toolchain"
         done
     - name: Install cargo-binstall
-      run: curl -sSL "https://github.com/cargo-bins/cargo-binstall/releases/latest/download/cargo-binstall-x86_64-unknown-linux-gnu.tgz" | tar -xvz --directory "$HOME/.cargo/bin"
+      run: |
+        for attempt in 1 2 3 4 5; do
+          if curl -fsSL "https://github.com/cargo-bins/cargo-binstall/releases/latest/download/cargo-binstall-x86_64-unknown-linux-gnu.tgz" | tar -xvz --directory "$HOME/.cargo/bin"; then
+            exit 0
+          fi
+          echo "Attempt $attempt failed."
+          if [ "$attempt" -lt 5 ]; then
+            sleep 10
+          fi
+        done
+        exit 1
     - name: Install wasm-bindgen
       run: cargo binstall wasm-bindgen-cli@0.2.130 --no-confirm --disable-strategies=compile --disable-telemetry
       env:
