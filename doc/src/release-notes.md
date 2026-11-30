@@ -41,10 +41,6 @@
 * `[hoomd-mc]`: Make the `TuneOptions` fields public so users can set non-default values (#483).
 * `[hoomd-microstate]`: Panic in `iter_sites_near` when the search radius is larger than the boundary's maximum interaction range. Adds a `C: GenerateGhosts<S>` bound to some implementations, but all boundaries must already implement `GenerateGhosts<S>` (#420).
 
-*Deprecated:*
-
-*Removed:*
-
 *Fixed:*
 
 * `[benchmarks]`: Fix inconsistencies in the output (#489).
