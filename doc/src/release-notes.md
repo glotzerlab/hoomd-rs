@@ -2,6 +2,10 @@
 
 ## Next release
 
+*Highlights:*
+
+**hoomd-rs 1.5** adds the new `hoomd-order` crate, which computes order parameters such as Steinhardt, *k-atic*, spherical harmonics, and rotational autocorrelation. It also adds the `PinPositions` and `PinOrientations` external potentials for Frenkel–Ladd free energy calculations. More shapes now support scaling, point containment tests, and point mapping, and GSD files can now store particle shapes for visualization.
+
 *Added:*
 
 * `[hoomd-geometry]`: Implement `Scale` for `Capsule`, `ConvexPolytope`, `Cylinder`, and `Hyperellipsoid` (#484).
@@ -12,9 +16,9 @@
 * `[hoomd-microstate]`: Implement `IsPointInside` for `Open`, `Closed`, and `Periodic` (#420).
 * `[hoomd-microstate]`: Add `GenerateMinimumImageCandidates` to generate periodic image candidates within the boundary's maximum allowable interaction range. Implement it for Cartesian periodic boundaries, `Open`, `Closed`, and `OpenSpherical` (#486).
 * `[hoomd-microstate]`: Implement `MaximumAllowableInteractionRange` for `Open`, `Closed`, and `Periodic` (#486).
-* `[hoomd-order]`: Add the `hoomd-order` crate. It implements Rotational autocorrelation, Spherical Harmonics, Steinhardt and *k-atic* order parameters, neighbor queries, and an algorithm that averages values over neighbors (#293, #420, #481).
+* `[hoomd-order]`: Add the `hoomd-order` crate. It implements rotational autocorrelation, spherical harmonics, Steinhardt and *k-atic* order parameters, neighbor queries, and neighbor averaging (#293, #420, #481).
 * `[hoomd-utility]`: Implement `Add`, `AddAssign`, `cbrt`, and `sqrt` for `PositiveReal` (#466).
-* `[hoomd-vector]`:  Implement `from_spherical_coordinates` for `Unit<Cartesian<3>>` (#293).
+* `[hoomd-vector]`: Implement `from_spherical_coordinates` for `Unit<Cartesian<3>>` (#293).
 * `[hoomd-vector]`: Add `RotationalDistance` and implement it for `Angle` and `Versor` to compute the smallest angle separating two rotations (#486).
 * `[hoomd-workspace]`: Explain how to add new optional fields to state points (#482).
 
@@ -22,8 +26,8 @@
 
 * `[examples]`: Load interactive examples from readthedocs. Previous versions of examples will now be visible when you view the documentation for a specific version (#494).
 * `[hoomd-gsd]`: Remove the 63 character type name limit (#477).
+* `[hoomd-mc]`: Make the `TuneOptions` fields public so users can set non-default values (#483).
 * `[hoomd-microstate]`: Panic in `iter_sites_near` when the search radius is larger than the boundary's maximum interaction range. Adds a `C: GenerateGhosts<S>` bound to some implementations, but all boundaries must already implement `GenerateGhosts<S>` (#420).
-* `[hoomd-mc]`: Users can now set non-default values in `TuneOptions` (#483).
 
 *Deprecated:*
 
@@ -39,7 +43,7 @@
 
 ## 1.4.0 (2026-10-26)
 
-*Highlight:*
+*Highlights:*
 
 **hoomd-rs 1.4** brings a number of performance improvements, bug fixes, and new features. It fixes a critical bug where *hoomd-rs* processes would sometimes freeze when writing GSD files. It also includes new functionality to enable the cell list data structure in spherical space and to support rotations in 4D.
 
