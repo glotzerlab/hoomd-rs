@@ -203,8 +203,12 @@ jobs:
     - name: Make the output directory
       run: mkdir -p html
 
+    - name: Determine version (trunk)
+      if: github.event_name != 'pull_request' && github.ref == 'refs/heads/trunk'
+      run: echo READTHEDOCS_VERSION="latest" >> "$GITHUB_ENV"
+
     - name: Determine version (branch/tag)
-      if: github.event_name == 'push'
+      if: github.event_name != 'pull_request' && github.ref != 'refs/heads/trunk'
       run: echo READTHEDOCS_VERSION="${GITHUB_REF_NAME}" >> "$GITHUB_ENV"
 
     - name: Determine version (pull request)
