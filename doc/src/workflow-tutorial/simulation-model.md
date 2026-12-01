@@ -30,7 +30,7 @@ pub fn new(state_point: StatePoint) -> anyhow::Result<Self> {
         .nominal_search_radius(hamiltonian.maximum_interaction_range().try_into()?)
         .build();
     let microstate = Microstate::builder()
-        .seed(state_point.replicate)
+        .seed(state_point.replicate.unwrap_or(0))
         .boundary(periodic_cuboid)
         .spatial_data(vec_cell)
         .try_build()?;
@@ -51,7 +51,7 @@ Define those as constants:
 ```rust,ignore
 const INITIAL_NUMBER_DENSITY: f64 = 0.2;
 const INITIAL_MAXIMUM_DISTANCE: f64 = 0.1;
-const RELAX_STEPS: u64 = 10_000;
+const TUNE_EVERY_STEPS: u64 = 2_000;
 ```
 
 ## Serialization
@@ -60,10 +60,45 @@ As with the state point, notice that all types in `model.rs` also
 include `#[derive(Serialize, Deserialize)]`. On the next page, the
 `simulate_one` method will make use of these traits.
 
-
 > [!TIP]
 > To implement your own simulation model, replace the struct fields and
 > method implementations.
+
+## Tuning
+
+The previous tutorials all demonstrated tuning once at the beginning of the simulation
+using `tune_with_options`. In long-running production simulations, the acceptance rate
+can change drastically when the model takes an extended time to relax or undergoes
+a phase change. The acceptance rate has a large impact on the simulation performance,
+so it is usually best to continuously tune during long simulation runs.
+`src/model.rs` shows how you can do this for translate moves (duplicate this block
+accordingly for rotate moves when applicable):
+```rust,ignore
+fn equilibrate(&mut self) {
+    let count =
+        self.translate_sweep
+            .apply(&mut self.microstate, &self.hamiltonian, &self.macrostate);
+    self.translate_log_count += count;
+    self.translate_tune_count += count;
+
+    let tune_options = TuneOptions::default();
+    if self.microstate.step().is_multiple_of(TUNE_EVERY_STEPS)
+        && self.translate_tune_count.total() > tune_options.samples as u64
+    {
+        hoomd_mc::tune_by_scaling(
+            &mut self.translate_sweep.0,
+            tune_options.target_acceptance,
+            &self.translate_tune_count,
+        );
+        self.translate_tune_count = Count::default()
+    }
+}
+```
+
+> [!NOTE]
+> If you are interested in dynamical quantities, you should remove the continuous
+> tuning and run the simulation with a fixed move size. You should also use the same
+> move size for all replicates.
 
 [row]: https://row.readthedocs.io
 [signac]: https://signac.readthedocs.io
