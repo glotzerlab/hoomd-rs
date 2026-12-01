@@ -105,7 +105,7 @@ let mut gsd_file = HoomdGsdFile::open(job_directory.join("trajectory.in-progress
 ```
 `open` works here because `get_model` created the GSD file.
 
-While the simulation is active, it names the file `trajectory.gsd.in-progress`.
+While the simulation is active, it names the file `trajectory.in-progress.gsd`.
 The [row] workflow configuration (in a later page) will use the existence of
 `trajectory.gsd` as an indication that the simulation is complete (and therefore
 no longer eligible). To achieve this, `simulate_one` closes the gsd file
