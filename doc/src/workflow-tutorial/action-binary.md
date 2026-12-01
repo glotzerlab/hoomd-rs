@@ -57,7 +57,7 @@ that allows fine-grained customization at run time (e.g. you could hide
 messages from `hoomd-mc` and see messages from your own crate). The `verbose`
 option configures what level is visible from the command line (which can be
 overridden by the `RUST_LOG` environment variable). By default, only `warn!` and
-`info!` messages are shown. Pass `-q` or `-qq` to hide `info` and `warning`
+`info!` messages are shown. Pass `-q` or `-qq` to hide `info!` and `warn!`
 respectively. Pass `-v` to enable `debug!` messages and `-vv` to enable
 `trace!`.
 
@@ -112,7 +112,7 @@ Try adding `-v`, `-vv`, or `-q` to the command and see how the output changes.
 ## Error Handling
 
 Notice that `main` returns an `anyhow::Result` and checks for errors with `?`.
-In this way, any errors that occur in methods called by main (or methods called
+In this way, any errors that occur in methods called by `main` (or methods called
 by those methods, and on down the chain) will propagate all the way to the top.
 When `main` returns an `Err`, [anyhow] prints a human readable form of the error
 message.
@@ -155,7 +155,7 @@ It would help to know **exactly where** the error occurred, so you could
 tell which `-0.1` to change.
 
 Like most programming environments, Rust can give you a backtrace. You
-set the environment variable `RUST_BACKTRACE=1` to *opt-in*. Normally, Rust
+set the environment variable `RUST_BACKTRACE=1` to *opt in*. Normally, Rust
 backtraces are only issued on a `panic`, but [anyhow] enables them for errors
 as well. Furthermore, you must build in a development mode (omit the `--release`
 option) or else you will not see file names or line numbers. With

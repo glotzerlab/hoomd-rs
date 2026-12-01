@@ -6,7 +6,7 @@ passes them to the `simulate` action. The command line parsing is explained
 on the next page. Eventually, the `simulate_one` method is called with
 a path to the directory containing the [signac] state point.
 
-```rust
+```rust,ignore
 pub fn simulate_one(directory: &Path) -> anyhow::Result<()> {
 ```
 
@@ -108,7 +108,7 @@ let mut gsd_file = HoomdGsdFile::open(job_directory.join("trajectory.in-progress
 While the simulation is active, it names the file `trajectory.in-progress.gsd`.
 The [row] workflow configuration (in a later page) will use the existence of
 `trajectory.gsd` as an indication that the simulation is complete (and therefore
-no longer eligible). To achieve this, `simulate_one` closes the gsd file
+no longer eligible). To achieve this, `simulate_one` closes the GSD file
 and then renames it when the simulation has reached the target number of total
 steps:
 
@@ -129,8 +129,8 @@ if model.step() == TOTAL_STEPS {
 
 [Parquet] is a convenient file format for logging because it is widely
 supported and the binary format keeps the full precision of every logged value.
-Unfortunately, they are difficult to use when continuing a simulation job
-because [parquet] files cannot be appended to.
+Unfortunately, [parquet] files are difficult to use when continuing a simulation
+job because they cannot be appended to.
 
 The solution suggested by the [parquet] developers is to create multiple files.
 The `create_unique` method creates `log.parquet.0` on the first submission then

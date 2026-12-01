@@ -40,7 +40,7 @@ to correctly configure the number of threads:
 ```toml
 launchers = ["rayon"]
 ```
-also set `threads_per_process` to a non-default value:
+Also set `threads_per_process` to a non-default value:
 ```toml
 resources.threads_per_process = 1
 ```

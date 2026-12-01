@@ -61,7 +61,6 @@ fn main() -> anyhow::Result<()> {
 }
 ```
 
-
 To execute it, run:
 ```shell
 $ target/release/populate_workspace
@@ -92,7 +91,7 @@ let state_point: StatePoint = hoomd_workspace::state_point(directory)
 > field an `Option<T>` and mark it
 > `#[serde(skip_serializing_if = "Option::is_none")]` so that the identifier
 > will be computed correctly. To extract the value, use
-> `field.unwrap_or(<default value>)`. The [hoomd-workspace] template demonstrates
+> `field.unwrap_or(<default value>)`. The workflow template demonstrates
 > this for the `replicate` field.
 
 [signac]: https://signac.readthedocs.io
