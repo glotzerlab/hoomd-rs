@@ -16,7 +16,8 @@ pub struct StatePoint {
     pub sigma: f64,
     pub temperature: f64,
     pub number_density: f64,
-    pub replicate: u32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub replicate: Option<u32>,
 }
 ```
 
@@ -35,7 +36,7 @@ fn main() -> anyhow::Result<()> {
         sigma: 1.0,
         temperature: 1.0,
         number_density: 0.4,
-        replicate: 0,
+        replicate: None,
     })?;
 
     hoomd_workspace::add(&StatePoint {
@@ -44,7 +45,7 @@ fn main() -> anyhow::Result<()> {
         sigma: 1.0,
         temperature: 1.0,
         number_density: 0.4,
-        replicate: 1,
+        replicate: Some(1),
     })?;
 
     hoomd_workspace::add(&StatePoint {
@@ -53,7 +54,7 @@ fn main() -> anyhow::Result<()> {
         sigma: 1.0,
         temperature: 0.7,
         number_density: 0.4,
-        replicate: 0,
+        replicate: Some(0),
     })?;
 
     Ok(())
@@ -67,7 +68,7 @@ $ target/release/populate_workspace
 ```
 
 `populate_workspace` wrote these state points to JSON files in the `workspace`
-directory. Explor the `workspace` directory and inspect the `signac_statepoint.json`
+directory. Explore the `workspace` directory and inspect the `signac_statepoint.json`
 files you find. They should match the structs written by `populate_workspace.rs`.
 The workspace created by `hoomd-workspace` is compatible with the [signac] Python
 framework.
@@ -91,46 +92,8 @@ let state_point: StatePoint = hoomd_workspace::state_point(directory)
 > field an `Option<T>` and mark it
 > `#[serde(skip_serializing_if = "Option::is_none")]` so that the identifier
 > will be computed correctly. To extract the value, use
-> `field.unwrap_or(<default value>)`.
->
-> ```rust,ignore
-> use hoomd_workspace::Entry;
-> use serde::Serialize;
->
-> #[derive(Serialize)]
-> struct MyStatePoint {
->     temperature: f64,
->     pressure: f64,
-> }
->
-> const DEFAULT_SEED: u32 = 0;
->
-> #[derive(Serialize)]
-> struct MyNewStatePoint {
->     temperature: f64,
->     pressure: f64,
->     #[serde(skip_serializing_if = "Option::is_none")]
->     seed: Option<u32>,
-> }
->
-> # fn main() -> Result<(), Box<dyn std::error::Error>> {
-> let old_state_point = MyStatePoint {
->     temperature: 1.0,
->     pressure: 2.0,
-> };
->
-> let new_state_point = MyNewStatePoint {
->     temperature: 1.0,
->     pressure: 2.0,
->     seed: None,
-> };
->
-> assert_eq!(old_state_point.identifier()?, new_state_point.identifier()?);
->
-> let seed = new_state_point.seed.unwrap_or(DEFAULT_SEED);
-> # Ok(())
-> # }
-> ```
+> `field.unwrap_or(<default value>)`. The [hoomd-workspace] template demonstrates
+> this for the `replicate` field.
 
 [signac]: https://signac.readthedocs.io
 [serde]: https://docs.rs/serde
