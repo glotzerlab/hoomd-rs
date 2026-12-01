@@ -56,7 +56,9 @@ How should you choose `threads_per_process`? Most of *hoomd-rs* uses only
 and `hoomd_md::UpdateNetForce*` use multiple threads. Benchmark and see how your
 model scales before submitting a set of jobs to a cluster. You would waste your own
 time if you requested `threads_per_process=32`, but your model ran even
-faster with `threads_per_process=8`.
+faster with `threads_per_process=8`. You can run
+`RAYON_NUM_THREADS=<N> target/release/action benchmark <directory>` to test the
+simulation model's performance.
 
 ### Maximum Size
 

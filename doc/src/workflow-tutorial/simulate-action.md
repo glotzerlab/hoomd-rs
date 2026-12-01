@@ -33,8 +33,10 @@ to determine if this directory should be continued from a serialized state
 or initialized from the state point. The `get_model` method implements the
 necessary logic. It first checks if `model.postcard` exists. If it does,
 it deserializes the simulation state and returns it. If not, it initializes
-a new simulation model from the [signac] state point:
+a new simulation model from the [signac] state point. Along with the model,
+`get_model` returns a flag that is `true` when the model is newly constructed:
 ```rust,ignore
+pub(crate) fn get_model(directory: &Path) -> anyhow::Result<(LennardJonesModel, bool)> {
     let model_file: PathBuf = [Path::new("workspace"), directory, Path::new(MODEL_FILE)]
         .iter()
         .collect();
@@ -42,8 +44,9 @@ a new simulation model from the [signac] state point:
         Ok(bytes) => {
             debug!("Continuing simulation from `{}`.", model_file.display());
 
-            postcard::from_bytes(&bytes)
-                .with_context(|| format!("could not read `{}`", model_file.display()))
+            let model = postcard::from_bytes(&bytes)
+                .with_context(|| format!("could not read `{}`", model_file.display()))?;
+            Ok((model, false))
         }
         Err(error) => match error.kind() {
             io::ErrorKind::NotFound => {
@@ -51,13 +54,12 @@ a new simulation model from the [signac] state point:
                 let state_point: StatePoint = hoomd_workspace::state_point(directory)
                     .context("could not read state point")?
                     .ok_or(anyhow!("state point not found"))?;
-                let _ =
-                    HoomdGsdFile::create(state_point.path()?.join("trajectory.in-progress.gsd"));
-                LennardJonesModel::new(state_point)
+                Ok((LennardJonesModel::new(state_point)?, true))
             }
             _ => Err(error).with_context(|| format!("Could not read `{MODEL_FILE}`")),
         },
     }
+}
 ```
 
 `simulate_one` breaks out of the main simulation loop when the wall time is nearly
@@ -100,10 +102,16 @@ environment variable.
 analysis:
 
 ```rust,ignore
-let mut gsd_file = HoomdGsdFile::open(job_directory.join("trajectory.in-progress.gsd"))
-    .context("error opening trajectory.in-progress.gsd")?;
+let trajectory_path = job_directory.join("trajectory.in-progress.gsd");
+let mut gsd_file = if is_new {
+    HoomdGsdFile::create(&trajectory_path)
+        .context("error creating trajectory.in-progress.gsd")?
+} else {
+    HoomdGsdFile::open(&trajectory_path).context("error opening trajectory.in-progress.gsd")?
+};
 ```
-`open` works here because `get_model` created the GSD file.
+When `get_model` constructs a new model, `simulate_one` creates a new GSD file.
+Otherwise, it opens the existing file and appends to it.
 
 While the simulation is active, it names the file `trajectory.in-progress.gsd`.
 The [row] workflow configuration (in a later page) will use the existence of

@@ -32,16 +32,26 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Commands {
-    Simulate { directory: PathBuf },
+    Simulate {
+        directory: PathBuf,
+    },
+    Benchmark {
+        directory: PathBuf,
+        #[arg(long, default_value_t = 2.0)]
+        warmup_time: f64,
+
+        #[arg(long, default_value_t = 5.0)]
+        benchmark_time: f64,
+    },
 }
 
 fn main() -> anyhow::Result<()> {
     let options = Cli::parse();
 ```
 
-The `Subcommand` is not strictly necessary in a binary that executes only
-one action. The template uses it so that you can easily add more actions
-(subcommands) as needed (e.g. `analyze`, `render`, ...).
+Each `Subcommand` is an action. The template provides `simulate` and
+`benchmark`, and you can easily add more actions (subcommands) as needed
+(e.g. `analyze`, `render`, ...).
 
 > [!TIP]
 > [row] allows you to implement these other actions in another language of your
@@ -79,11 +89,16 @@ env_logger::Builder::from_env(env_logger::Env::default().default_filter_or(log_l
 
 ## Execute the Chosen Action
 
-Next, `action` calls `simulate_one`:
+Next, `action` calls `simulate_one` or `benchmark_one`:
 
 ```rust,ignore
     match &options.command {
         Commands::Simulate { directory } => simulate_one(directory)?,
+        Commands::Benchmark {
+            directory,
+            warmup_time,
+            benchmark_time,
+        } => benchmark_one(directory, *warmup_time, *benchmark_time)?,
     }
 ```
 
@@ -186,11 +201,11 @@ Stack backtrace:
    6: <hoomd_workflow::model::LennardJonesModel>::new
              at ./src/model.rs:101:58
    7: hoomd_workflow::simulate::get_model
-             at ./src/simulate.rs:47:17
+             at ./src/simulate.rs:48:21
    8: hoomd_workflow::simulate::simulate_one
-             at ./src/simulate.rs:65:21
+             at ./src/simulate.rs:66:31
    9: action::main
-             at ./src/bin/action.rs:40:45
+             at ./src/bin/action.rs:51:45
   10: <fn() -> core::result::Result<(), anyhow::Error> as core::ops::function::FnOnce<()>>::call_once
              at /Users/joaander/.rustup/toolchains/stable-aarch64-apple-darwin/lib/rustlib/src/rust/library/core/src/ops/function.rs:250:5
   11: std::sys::backtrace::__rust_begin_short_backtrace::<fn() -> core::result::Result<(), anyhow::Error>, core::result::Result<(), anyhow::Error>>
