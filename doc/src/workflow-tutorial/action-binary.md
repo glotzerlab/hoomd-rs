@@ -5,7 +5,7 @@ interface that executes the `simulate` action on directories in the workspace.
 
 > [!NOTE]
 > At this time, the template supports actions that operate only on a single
-> directory at a a time. A future update will enable bundled actions that
+> directory at a time. A future update will enable bundled actions that
 > operate on many directories within a single SLURM job.
 
 ## Parse the Command Line
@@ -52,11 +52,11 @@ one action. The template uses it so that you can easily add more actions
 Did you notice all the `info!` and `debug!` messages throughout the code? These
 macros pass messages to the [log] crate, which does nothing by itself. Once
 you configure a logging backend, the messages will print to `stdout`/`stderr`
-(or wherever the backend delivers them). The [env_logger] crate a backend
+(or wherever the backend delivers them). The [env_logger] crate is a backend
 that allows fine-grained customization at run time (e.g. you could hide
 messages from `hoomd-mc` and see messages from your own crate). The `verbose`
 option configures what level is visible from the command line (which can be
-overridden by the `RUST_LOG` environment variable). By default, only `warning!` and
+overridden by the `RUST_LOG` environment variable). By default, only `warn!` and
 `info!` messages are shown. Pass `-q` or `-qq` to hide `info` and `warning`
 respectively. Pass `-v` to enable `debug!` messages and `-vv` to enable
 `trace!`.
@@ -92,7 +92,7 @@ Next, `action` calls `simulate_one`:
 
 To see the log messages in action, execute:
 ```shell
-$ target/release/action simulate 524ac2c93c6db72af79821edd021696b
+$ target/release/action simulate af12019b4cfbccda22db93977b52fc4c
 ```
 
 You should see:
@@ -113,7 +113,7 @@ Try adding `-v`, `-vv`, or `-q` to the command and see how the output changes.
 
 Notice that `main` returns an `anyhow::Result` and checks for errors with `?`.
 In this way, any errors that occur in methods called by main (or methods called
-by those methods, and on down the chain) will propagate all the way to the top
+by those methods, and on down the chain) will propagate all the way to the top.
 When `main` returns an `Err`, [anyhow] prints a human readable form of the error
 message.
 
@@ -139,11 +139,11 @@ the state point with identifier `not-a-directory` is not found.
 What if `action` prints an error that has a less obvious cause? For example,
 after changing one of the `.rs` files, the command:
 ```shell
-$ target/release/action simulate 524ac2c93c6db72af79821edd021696b
+$ target/release/action simulate af12019b4cfbccda22db93977b52fc4c
 ```
 produced the output:
 ```
-Error: error initializing model in `524ac2c93c6db72af79821edd021696b`
+Error: error initializing model in `af12019b4cfbccda22db93977b52fc4c`
 
 Caused by:
     -0.1 is not greater than 0
@@ -161,67 +161,69 @@ as well. Furthermore, you must build in a development mode (omit the `--release`
 option) or else you will not see file names or line numbers. With
 the same code modification as above, the command:
 ```shell
-$ RUST_BACKTRACE=1 cargo run --bin action -- simulate 524ac2c93c6db72af79821edd021696b
+$ RUST_BACKTRACE=1 cargo run --bin action -- simulate af12019b4cfbccda22db93977b52fc4c
 ```
 produces the output:
 ```
-Error: error initializing model in `524ac2c93c6db72af79821edd021696b`
+Error: error initializing model in `af12019b4cfbccda22db93977b52fc4c`
 
 Caused by:
     -0.1 is not greater than 0
 
 Stack backtrace:
    0: std::backtrace_rs::backtrace::libunwind::trace
-             at /rustc/4a4ef493e3a1488c6e321570238084b38948f6db/library/std/src/../../backtrace/src/backtrace/libunwind.rs:117:9
-   1: std::backtrace_rs::backtrace::trace_unsynchronized
-             at /rustc/4a4ef493e3a1488c6e321570238084b38948f6db/library/std/src/../../backtrace/src/backtrace/mod.rs:66:14
-   2: std::backtrace::Backtrace::create
-             at /rustc/4a4ef493e3a1488c6e321570238084b38948f6db/library/std/src/backtrace.rs:331:13
-   3: anyhow::error::<impl core::convert::From<E> for anyhow::Error>::from
-             at ${HOME}/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/anyhow-1.0.102/src/backtrace.rs:10:14
-   4: <core::result::Result<T,F> as core::ops::try_trait::FromResidual<core::result::Result<core::convert::Infallible,E>>>::from_residual
-             at ${HOME}/.rustup/toolchains/stable-aarch64-apple-darwin/lib/rustlib/src/rust/library/core/src/result.rs:2189:27
-   5: hoomd_workflow::model::LennardJonesModel::new
-             at ${HOME}/devel/hoomd-workflow/src/model.rs:101:58
-   6: hoomd_workflow::simulate::get_model
-             at ${HOME}/devel/hoomd-workflow/src/simulate.rs:42:17
-   7: hoomd_workflow::simulate::simulate_one
-             at ${HOME}/devel/hoomd-workflow/src/simulate.rs:63:21
-   8: action::main
-             at ${HOME}/devel/hoomd-workflow/src/bin/action.rs:43:45
-   9: core::ops::function::FnOnce::call_once
-             at ${HOME}/.rustup/toolchains/stable-aarch64-apple-darwin/lib/rustlib/src/rust/library/core/src/ops/function.rs:250:5
-  10: std::sys::backtrace::__rust_begin_short_backtrace
-             at ${HOME}/.rustup/toolchains/stable-aarch64-apple-darwin/lib/rustlib/src/rust/library/std/src/sys/backtrace.rs:166:18
-  11: std::rt::lang_start::{{closure}}
-             at ${HOME}/.rustup/toolchains/stable-aarch64-apple-darwin/lib/rustlib/src/rust/library/std/src/rt.rs:206:18
-  12: core::ops::function::impls::<impl core::ops::function::FnOnce<A> for &F>::call_once
-             at /rustc/4a4ef493e3a1488c6e321570238084b38948f6db/library/core/src/ops/function.rs:287:21
-  13: std::panicking::catch_unwind::do_call
-             at /rustc/4a4ef493e3a1488c6e321570238084b38948f6db/library/std/src/panicking.rs:581:40
-  14: std::panicking::catch_unwind
-             at /rustc/4a4ef493e3a1488c6e321570238084b38948f6db/library/std/src/panicking.rs:544:19
-  15: std::panic::catch_unwind
-             at /rustc/4a4ef493e3a1488c6e321570238084b38948f6db/library/std/src/panic.rs:359:14
-  16: std::rt::lang_start_internal::{{closure}}
-             at /rustc/4a4ef493e3a1488c6e321570238084b38948f6db/library/std/src/rt.rs:175:24
-  17: std::panicking::catch_unwind::do_call
-             at /rustc/4a4ef493e3a1488c6e321570238084b38948f6db/library/std/src/panicking.rs:581:40
-  18: std::panicking::catch_unwind
-             at /rustc/4a4ef493e3a1488c6e321570238084b38948f6db/library/std/src/panicking.rs:544:19
-  19: std::panic::catch_unwind
-             at /rustc/4a4ef493e3a1488c6e321570238084b38948f6db/library/std/src/panic.rs:359:14
-  20: std::rt::lang_start_internal
-             at /rustc/4a4ef493e3a1488c6e321570238084b38948f6db/library/std/src/rt.rs:171:5
-  21: std::rt::lang_start
-             at ${HOME}/.rustup/toolchains/stable-aarch64-apple-darwin/lib/rustlib/src/rust/library/std/src/rt.rs:205:5
-  22: _main
+             at /rustc/0ef1bc386059596dada8fb65b50425aab2ea637a/library/std/src/../../backtrace/src/backtrace/libunwind.rs:117:9
+   1: std::backtrace_rs::backtrace::trace_unsynchronized::<<std::backtrace::Backtrace>::create::{closure#0}>
+             at /rustc/0ef1bc386059596dada8fb65b50425aab2ea637a/library/std/src/../../backtrace/src/backtrace/mod.rs:66:14
+   2: <std::backtrace::Backtrace>::create
+             at /rustc/0ef1bc386059596dada8fb65b50425aab2ea637a/library/std/src/backtrace.rs:331:13
+   3: <std::backtrace::Backtrace>::capture
+             at /rustc/0ef1bc386059596dada8fb65b50425aab2ea637a/library/std/src/backtrace.rs:296:9
+   4: <anyhow::Error as core::convert::From<hoomd_utility::valid::Error>>::from
+             at /Users/joaander/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/anyhow-1.0.105/src/backtrace.rs:10:14
+   5: <core::result::Result<hoomd_workflow::model::LennardJonesModel, anyhow::Error> as core::ops::try_trait::FromResidual<core::result::Result<!, hoomd_utility::valid::Error>>>::from_residual
+             at /Users/joaander/.rustup/toolchains/stable-aarch64-apple-darwin/lib/rustlib/src/rust/library/core/src/result.rs:2190:27
+   6: <hoomd_workflow::model::LennardJonesModel>::new
+             at ./src/model.rs:101:58
+   7: hoomd_workflow::simulate::get_model
+             at ./src/simulate.rs:47:17
+   8: hoomd_workflow::simulate::simulate_one
+             at ./src/simulate.rs:65:21
+   9: action::main
+             at ./src/bin/action.rs:40:45
+  10: <fn() -> core::result::Result<(), anyhow::Error> as core::ops::function::FnOnce<()>>::call_once
+             at /Users/joaander/.rustup/toolchains/stable-aarch64-apple-darwin/lib/rustlib/src/rust/library/core/src/ops/function.rs:250:5
+  11: std::sys::backtrace::__rust_begin_short_backtrace::<fn() -> core::result::Result<(), anyhow::Error>, core::result::Result<(), anyhow::Error>>
+             at /Users/joaander/.rustup/toolchains/stable-aarch64-apple-darwin/lib/rustlib/src/rust/library/std/src/sys/backtrace.rs:166:18
+  12: std::rt::lang_start::<core::result::Result<(), anyhow::Error>>::{closure#0}
+             at /Users/joaander/.rustup/toolchains/stable-aarch64-apple-darwin/lib/rustlib/src/rust/library/std/src/rt.rs:206:18
+  13: <&dyn core::ops::function::Fn<(), Output = i32> + core::marker::Sync + core::panic::unwind_safe::RefUnwindSafe as core::ops::function::FnOnce<()>>::call_once
+             at /rustc/0ef1bc386059596dada8fb65b50425aab2ea637a/library/core/src/ops/function.rs:287:21
+  14: std::panicking::catch_unwind::do_call::<&dyn core::ops::function::Fn<(), Output = i32> + core::marker::Sync + core::panic::unwind_safe::RefUnwindSafe, i32>
+             at /rustc/0ef1bc386059596dada8fb65b50425aab2ea637a/library/std/src/panicking.rs:573:43
+  15: std::panicking::catch_unwind::<i32, &dyn core::ops::function::Fn<(), Output = i32> + core::marker::Sync + core::panic::unwind_safe::RefUnwindSafe>
+             at /rustc/0ef1bc386059596dada8fb65b50425aab2ea637a/library/std/src/panicking.rs:541:19
+  16: std::panic::catch_unwind::<&dyn core::ops::function::Fn<(), Output = i32> + core::marker::Sync + core::panic::unwind_safe::RefUnwindSafe, i32>
+             at /rustc/0ef1bc386059596dada8fb65b50425aab2ea637a/library/std/src/panic.rs:359:14
+  17: std::rt::lang_start_internal::{closure#0}
+             at /rustc/0ef1bc386059596dada8fb65b50425aab2ea637a/library/std/src/rt.rs:175:24
+  18: std::panicking::catch_unwind::do_call::<std::rt::lang_start_internal::{closure#0}, isize>
+             at /rustc/0ef1bc386059596dada8fb65b50425aab2ea637a/library/std/src/panicking.rs:573:43
+  19: std::panicking::catch_unwind::<isize, std::rt::lang_start_internal::{closure#0}>
+             at /rustc/0ef1bc386059596dada8fb65b50425aab2ea637a/library/std/src/panicking.rs:541:19
+  20: std::panic::catch_unwind::<std::rt::lang_start_internal::{closure#0}, isize>
+             at /rustc/0ef1bc386059596dada8fb65b50425aab2ea637a/library/std/src/panic.rs:359:14
+  21: std::rt::lang_start_internal
+             at /rustc/0ef1bc386059596dada8fb65b50425aab2ea637a/library/std/src/rt.rs:171:5
+  22: std::rt::lang_start::<core::result::Result<(), anyhow::Error>>
+             at /Users/joaander/.rustup/toolchains/stable-aarch64-apple-darwin/lib/rustlib/src/rust/library/std/src/rt.rs:205:5
+  23: _main
 ```
 
 The lowest level file in `hoomd_workflow` that triggered the error is:
 ```
-   5: hoomd_workflow::model::LennardJonesModel::new
-             at ${HOME}/devel/hoomd-workflow/src/model.rs:101:58
+   6: <hoomd_workflow::model::LennardJonesModel>::new
+             at ./src/model.rs:101:58
 ```
 which is:
 ```rust,ignore
