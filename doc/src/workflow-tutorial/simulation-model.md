@@ -68,13 +68,14 @@ include `#[derive(Serialize, Deserialize)]`. On the next page, the
 
 ## Tuning
 
-The previous tutorials all demonstrated tuning once at the beginning of the simulation
-using `tune_with_options`. In long-running production simulations, the acceptance rate
-can change drastically when the model takes an extended time to relax or undergoes
-a phase change. The acceptance rate has a large impact on the simulation performance,
-so it is usually best to continuously tune during long simulation runs.
-`src/model.rs` shows how you can do this for translate moves (duplicate the
-contents of `tune_move_sizes` accordingly for rotate moves when applicable):
+As in the [Hard Ellipse Self-Assembly] tutorial, `src/model.rs` continually tunes
+the trial move sizes while the simulation progresses. In long-running simulations,
+the acceptance rate can change drastically when the model takes an extended time
+to relax or undergoes a phase change. The acceptance rate has a large impact on
+the simulation performance, so it is important to keep the move sizes tuned.
+`src/model.rs` also accumulates a separate `translate_log_count` so that it can
+report the acceptance ratio over each logging period (duplicate the contents of
+`tune_move_sizes` accordingly for rotate moves when applicable):
 ```rust,ignore
 /// Advance the simulation model with the normal Hamiltonian.
 fn equilibrate(&mut self) {
@@ -119,3 +120,4 @@ steps, to keep the move sizes tuned while the box compresses.
 [row]: https://row.readthedocs.io
 [signac]: https://signac.readthedocs.io
 [Applying Interactions]: ../mc-tutorial/applying-interactions.html#the-simulation-model
+[Hard Ellipse Self-Assembly]: ../mc-tutorial/hard-ellipse-self-assembly.md#tune-trial-move-sizes
