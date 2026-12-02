@@ -51,7 +51,9 @@ Define those as constants:
 ```rust,ignore
 const INITIAL_NUMBER_DENSITY: f64 = 0.2;
 const INITIAL_MAXIMUM_DISTANCE: f64 = 0.1;
-const TUNE_EVERY_STEPS: u64 = 2_000;
+const MAX_INITIALIZATION_STEPS: u64 = 40_000;
+const EQUILIBRATE_TUNE_EVERY_STEPS: u64 = 2_000;
+const INITIALIZE_TUNE_EVERY_STEPS: u64 = 100;
 ```
 
 ## Serialization
@@ -71,9 +73,10 @@ using `tune_with_options`. In long-running production simulations, the acceptanc
 can change drastically when the model takes an extended time to relax or undergoes
 a phase change. The acceptance rate has a large impact on the simulation performance,
 so it is usually best to continuously tune during long simulation runs.
-`src/model.rs` shows how you can do this for translate moves (duplicate this block
-accordingly for rotate moves when applicable):
+`src/model.rs` shows how you can do this for translate moves (duplicate the
+contents of `tune_move_sizes` accordingly for rotate moves when applicable):
 ```rust,ignore
+/// Advance the simulation model with the normal Hamiltonian.
 fn equilibrate(&mut self) {
     let count =
         self.translate_sweep
@@ -81,10 +84,20 @@ fn equilibrate(&mut self) {
     self.translate_log_count += count;
     self.translate_tune_count += count;
 
-    let tune_options = TuneOptions::default();
-    if self.microstate.step().is_multiple_of(TUNE_EVERY_STEPS)
-        && self.translate_tune_count.total() > tune_options.samples as u64
+    if self
+        .microstate
+        .step()
+        .is_multiple_of(EQUILIBRATE_TUNE_EVERY_STEPS)
     {
+        self.tune_move_sizes();
+    }
+}
+
+/// Adjust the MC move sizes to achieve the target acceptance ratio.
+fn tune_move_sizes(&mut self) {
+    let tune_options = TuneOptions::default();
+
+    if self.translate_tune_count.total() > tune_options.samples as u64 {
         hoomd_mc::tune_by_scaling(
             &mut self.translate_sweep.0,
             tune_options.target_acceptance,
@@ -94,6 +107,9 @@ fn equilibrate(&mut self) {
     }
 }
 ```
+
+`initialize` also calls `tune_move_sizes`, every `INITIALIZE_TUNE_EVERY_STEPS`
+steps, to keep the move sizes tuned while the box compresses.
 
 > [!NOTE]
 > If you are interested in dynamical quantities, you should remove the continuous

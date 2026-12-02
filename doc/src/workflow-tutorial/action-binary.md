@@ -199,7 +199,7 @@ Stack backtrace:
    5: <core::result::Result<hoomd_workflow::model::LennardJonesModel, anyhow::Error> as core::ops::try_trait::FromResidual<core::result::Result<!, hoomd_utility::valid::Error>>>::from_residual
              at /Users/joaander/.rustup/toolchains/stable-aarch64-apple-darwin/lib/rustlib/src/rust/library/core/src/result.rs:2190:27
    6: <hoomd_workflow::model::LennardJonesModel>::new
-             at ./src/model.rs:101:58
+             at ./src/model.rs:104:58
    7: hoomd_workflow::simulate::get_model
              at ./src/simulate.rs:48:21
    8: hoomd_workflow::simulate::simulate_one
@@ -238,7 +238,7 @@ Stack backtrace:
 The lowest level file in `hoomd_workflow` that triggered the error is:
 ```
    6: <hoomd_workflow::model::LennardJonesModel>::new
-             at ./src/model.rs:101:58
+             at ./src/model.rs:104:58
 ```
 which is:
 ```rust,ignore
