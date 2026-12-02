@@ -99,8 +99,6 @@ tracks the number of bodies in the crystal seed.
 
 ### Initialize
 
-#### QuickInsert, QuickCompress, and Apply Trial Moves
-
 As in [Patchy Particle Self-Assembly], the `initialize()` method inserts bodies
 randomly, then compresses the simulation to the target density:
 ```rust,ignore
