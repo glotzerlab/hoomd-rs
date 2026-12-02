@@ -214,7 +214,7 @@ impl HardTetrahedronSelfAssembly {
                 self.microstate.step()
             );
 
-            return Ok(())
+            return Ok(());
         }
 
         self.translate_sweep.apply(

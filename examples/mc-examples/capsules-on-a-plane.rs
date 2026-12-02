@@ -313,7 +313,7 @@ impl Quasi2dCapsuleSelfAssembly {
                 self.microstate.step()
             );
 
-            return Ok(())
+            return Ok(());
         }
 
         self.translate_sweep.apply(
