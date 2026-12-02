@@ -118,20 +118,7 @@ and sites (`body.item.sites`). The filter must be applied separately
 in `quick_compress.apply`, `translate_sweep.apply_with_filter`, and
 `rotate_sweep.apply_with_filter`.
 
-#### Tune Trial Move Sizes
-
-After initializing, tune the trial move sizes with the same filter:
-```rust,ignore
-{{#rustdoc_include ../../../examples/mc-tutorial/seeded-self-assembly.rs:tune}}
-```
-
-#### More Initialization
-
-The remainder of the `initialize` method is identical to that in [Patchy
-Particle Self-Assembly]:
-```rust,ignore
-{{#rustdoc_include ../../../examples/mc-tutorial/seeded-self-assembly.rs:initialize_remainder}}
-```
+After initializing, tune the trial move sizes with the same filter.
 
 ### Equilibrate
 

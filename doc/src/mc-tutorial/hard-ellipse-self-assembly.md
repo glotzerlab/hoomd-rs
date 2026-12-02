@@ -246,6 +246,25 @@ to the target volume:
 {{#rustdoc_include ../../../examples/mc-tutorial/hard-ellipse-self-assembly.rs:apply_quick_insert_compress}}
 ```
 
+#### Transition to the Equilibrate State
+
+After many steps, `QuickInsert` should add all the requested bodies,
+`QuickCompress` should achieve the target boundary volume, *and* all
+overlaps will be removed (the total energy of `overlap_penalty_hamiltonian` is 0).
+When all those are true `quick_compress.is_complete()` will return `true`. Before
+proceeding to the equilibrate phase, call `tune_with_options` to adjust the
+trial move sizes and achieve a 20% move acceptance rate:
+```rust,ignore
+{{#rustdoc_include ../../../examples/mc-tutorial/hard-ellipse-self-assembly.rs:state_transition}}
+```
+
+> [!TIP]
+> `tune_with_options` is a quick way to tune once for short simulation runs. In long
+> running simulations, you should continue tuning to maintain performance. See the
+> [workflow tutorial] for an example.
+
+[workflow tutorial]: ../workflow-tutorial/simulation-model.md
+
 #### Separate Overlapping Bodies
 
 `QuickInsert` is quick because it only inserts bodies (it never
@@ -266,25 +285,6 @@ simulation steps. Pass a fixed `temperature=1.0` because the energy scale in
 > If you use `hamiltonian` here, then a trial move would need to remove an
 > overlap in one step. That might not be possible depending on the amount of
 > overlap, the trial move size, and the density of the system.
-
-#### Transition to the Equilibrate State
-
-After many steps, `QuickInsert` should add all the requested bodies,
-`QuickCompress` should achieve the target boundary volume, *and* all
-overlaps will be removed (the total energy of `overlap_penalty_hamiltonian` is 0).
-When all those are true `quick_compress.is_complete()` will return `true`. Before
-proceeding to the equilibrate phase, call `tune_with_options` to adjust the
-trial move sizes and achieve a 20% move acceptance rate:
-```rust,ignore
-{{#rustdoc_include ../../../examples/mc-tutorial/hard-ellipse-self-assembly.rs:state_transition}}
-```
-
-> [!TIP]
-> `tune_with_options` is a quick way to tune once for short simulation runs. In long
-> running simulations, you should continue tuning to maintain performance. See the
-> [workflow tutorial] for an example.
-
-[workflow tutorial]: ../workflow-tutorial/simulation-model.md
 
 #### Detect Failures
 

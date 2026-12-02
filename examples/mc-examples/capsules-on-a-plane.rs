@@ -293,18 +293,6 @@ impl Quasi2dCapsuleSelfAssembly {
                 .apply(&mut self.microstate, &self.overlap_penalty_hamiltonian);
         }
 
-        self.translate_sweep.apply(
-            &mut self.microstate,
-            &self.overlap_penalty_hamiltonian,
-            &Isothermal { temperature: 1.0 },
-        );
-
-        self.rotate_sweep.apply(
-            &mut self.microstate,
-            &self.overlap_penalty_hamiltonian,
-            &Isothermal { temperature: 1.0 },
-        );
-
         if self.quick_compress.is_complete() {
             self.translate_sweep.tune_with_options(
                 &self.microstate,
@@ -324,7 +312,21 @@ impl Quasi2dCapsuleSelfAssembly {
                 "Initialization complete at step {}.",
                 self.microstate.step()
             );
+
+            return Ok(())
         }
+
+        self.translate_sweep.apply(
+            &mut self.microstate,
+            &self.overlap_penalty_hamiltonian,
+            &Isothermal { temperature: 1.0 },
+        );
+
+        self.rotate_sweep.apply(
+            &mut self.microstate,
+            &self.overlap_penalty_hamiltonian,
+            &Isothermal { temperature: 1.0 },
+        );
 
         if self.step() >= 20_000 {
             let n = self.microstate.bodies().len();

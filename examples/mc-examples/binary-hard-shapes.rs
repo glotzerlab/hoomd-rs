@@ -274,17 +274,6 @@ impl BinaryHardShapes {
                 .apply(&mut self.microstate, &self.hamiltonian);
         }
 
-        self.translate_sweep.apply(
-            &mut self.microstate,
-            &self.hamiltonian,
-            &Isothermal { temperature: 1.0 },
-        );
-        self.rotate_sweep.apply(
-            &mut self.microstate,
-            &self.hamiltonian,
-            &self.macrostate,
-        );
-
         if self.quick_compress.is_complete() {
             self.translate_sweep.tune_with_options(
                 &self.microstate,
@@ -304,7 +293,20 @@ impl BinaryHardShapes {
                 "Initialization complete at step {}.",
                 self.microstate.step()
             );
+
+            return Ok(())
         }
+
+        self.translate_sweep.apply(
+            &mut self.microstate,
+            &self.hamiltonian,
+            &Isothermal { temperature: 1.0 },
+        );
+        self.rotate_sweep.apply(
+            &mut self.microstate,
+            &self.hamiltonian,
+            &self.macrostate,
+        );
 
         if self.step() >= 20_000 {
             let n = self.microstate.bodies().len();

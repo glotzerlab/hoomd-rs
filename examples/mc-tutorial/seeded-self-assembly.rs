@@ -229,22 +229,6 @@ impl SeededSelfAssembly {
                 .apply(&mut self.microstate, &self.overlap_penalty_hamiltonian);
         }
 
-        self.translate_sweep.apply_with_filter(
-            &mut self.microstate,
-            &self.overlap_penalty_hamiltonian,
-            &Isothermal { temperature: 1.0 },
-            |body| body.tag >= self.seed_size,
-        );
-
-        self.rotate_sweep.apply_with_filter(
-            &mut self.microstate,
-            &self.overlap_penalty_hamiltonian,
-            &Isothermal { temperature: 1.0 },
-            |body| body.tag >= self.seed_size,
-        );
-        // ANCHOR_END: initialize
-
-        // ANCHOR: tune
         if self.quick_compress.is_complete() {
             self.translate_sweep.tune_with_options_and_filter(
                 &self.microstate,
@@ -266,10 +250,24 @@ impl SeededSelfAssembly {
                 "Initialization complete at step {}.",
                 self.microstate.step()
             );
-        }
-        // ANCHOR_END: tune
 
-        // ANCHOR: initialize_remainder
+            return Ok(());
+        }
+
+        self.translate_sweep.apply_with_filter(
+            &mut self.microstate,
+            &self.overlap_penalty_hamiltonian,
+            &Isothermal { temperature: 1.0 },
+            |body| body.tag >= self.seed_size,
+        );
+
+        self.rotate_sweep.apply_with_filter(
+            &mut self.microstate,
+            &self.overlap_penalty_hamiltonian,
+            &Isothermal { temperature: 1.0 },
+            |body| body.tag >= self.seed_size,
+        );
+
         if self.step() >= 20_000 {
             let n = self.microstate.bodies().len();
             let target_n = self.quick_insert.target();
@@ -282,7 +280,7 @@ impl SeededSelfAssembly {
 
         Ok(())
     }
-    // ANCHOR_END: initialize_remainder
+    // ANCHOR_END: initialize
 
     // ANCHOR: equilibrate
     fn equilibrate(&mut self) {

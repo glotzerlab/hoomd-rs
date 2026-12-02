@@ -219,20 +219,6 @@ impl HardEllipseSelfAssembly {
         }
         // ANCHOR_END: apply_quick_insert_compress
 
-        // ANCHOR: initialize_trial_moves
-        self.translate_sweep.apply(
-            &mut self.microstate,
-            &self.overlap_penalty_hamiltonian,
-            &Isothermal { temperature: 1.0 },
-        );
-
-        self.rotate_sweep.apply(
-            &mut self.microstate,
-            &self.overlap_penalty_hamiltonian,
-            &Isothermal { temperature: 1.0 },
-        );
-        // ANCHOR_END: initialize_trial_moves
-
         // ANCHOR: state_transition
         if self.quick_compress.is_complete() {
             self.translate_sweep.tune_with_options(
@@ -253,8 +239,24 @@ impl HardEllipseSelfAssembly {
                 "Initialization complete at step {}.",
                 self.microstate.step()
             );
+
+            return Ok(());
         }
         // ANCHOR_END: state_transition
+
+        // ANCHOR: initialize_trial_moves
+        self.translate_sweep.apply(
+            &mut self.microstate,
+            &self.overlap_penalty_hamiltonian,
+            &Isothermal { temperature: 1.0 },
+        );
+
+        self.rotate_sweep.apply(
+            &mut self.microstate,
+            &self.overlap_penalty_hamiltonian,
+            &Isothermal { temperature: 1.0 },
+        );
+        // ANCHOR_END: initialize_trial_moves
 
         // ANCHOR: failed
         if self.step() >= 20_000 {
