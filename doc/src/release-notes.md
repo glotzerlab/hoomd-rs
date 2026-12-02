@@ -1,17 +1,11 @@
 # Release Notes
 
-## Next release
-
-*Added:*
+## 1.5.1 (2026-12-02)
 
 *Changed:*
 
 * `[documentation]`: Continually tune move sizes in the tutorials and examples (#511).
 * `[documentation]`: Demonstrate optional state point parameters in the workflow tutorial (#511).
-
-*Deprecated:*
-
-*Removed:*
 
 *Fixed:*
 
