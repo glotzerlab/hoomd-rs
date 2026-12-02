@@ -41,7 +41,8 @@ default-members = ["examples",
                    "hoomd-utility",
                    "hoomd-vector",
                    "hoomd-workspace",
-                   "hoomd-rand"
+                   "hoomd-rand",
+                   "hoomd-order"
                   ]
 
 [workspace.package]

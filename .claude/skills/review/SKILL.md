@@ -72,17 +72,43 @@ binary, or vendored changes rather than dumping them.
 
 ## Pull requests
 
-Take these additional steps for pull request reviews:
-- **Style checks and tests**
-  - Mention any breaking changes to the public API.
-  - Are the changes unit tested?
-- **Documentation**
-  - Are the changes documented?
-  - Is the documentation discoverable?
-  - For Rust code: Are there doctest examples for new types, traits, methods?
-  - Is the change noted in the release notes with a reference to the pull
-    request number?
-  - Are the authors listed in the credits? (ignore bot committers)
+Take these additional steps for pull request reviews.
+
+**Style checks and tests:**
+- Mention any breaking changes to the public API.
+- Are the changes unit tested?
+
+**Documentation:**
+- Are the changes documented?
+- Is the documentation discoverable?
+- For Rust code: Are there doctest examples for new types, traits, methods?
+- Is the change noted in the release notes with a reference to the pull
+  request number?
+- Are the authors listed in the credits? (ignore bot committers)
+
+**Crate lists:** The source of truth is Cargo. The published crates are the workspace
+packages that do not set `publish = false`:
+
+    cargo metadata --no-deps --format-version 1 \
+      | jq -r '.packages[] | select(.publish != []) | .name' | sort
+
+Every crate in that list must appear in each of these:
+
+- `Cargo.toml`: `default-members` (except `hoomd-bevy`), and `[workspace.dependencies]`
+  for every crate that another workspace crate depends on (`version = "X.Y.Z", path`
+  entries, so `bump-my-version` updates them).
+- `.bumpversion.toml`: one `hoomd-<crate>/README.md` entry per crate.
+- `build_api_documentation.sh` and `diff_public_api.sh`: the `for package in` lists.
+- `.github/workflows/release.yaml`: the `cargo publish -p` list (except crates that have
+  yet to be published on crates.io).
+- `doc/src/api/index.md`: one link per crate, sorted alphabetically.
+
+The build_api_documentation, diff_public_api, and release lists must be in the same
+order, and each crate must come after its `hoomd-*` dependencies (from the
+`dependencies` field of `cargo metadata`).
+
+Report any crate that is missing from a list, any list entry that is not a published
+crate, and any ordering violation.
 
 ## Output format
 
