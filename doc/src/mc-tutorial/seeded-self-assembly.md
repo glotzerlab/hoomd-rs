@@ -17,7 +17,6 @@ Refer to the [Patchy Particle Self-Assembly] tutorial for a complete description
 of the simulation model.
 
 [Patchy Particle Self-Assembly]: patchy-particle-self-assembly.md
-[Hard Ellipse Self-Assembly]: hard-ellipse-self-assembly.md
 
 * Objectives:
   * Explain how to fix certain bodies in place while applying trial moves to others.
@@ -120,6 +119,8 @@ in `quick_compress.apply`, `translate_sweep.apply_with_filter`, and
 The filtered sweeps return the move counts of only the non-seed bodies. As in
 [Hard Ellipse Self-Assembly], accumulate these counts and periodically call
 `tune_move_sizes` to tune the trial move sizes while the simulation progresses.
+
+[Hard Ellipse Self-Assembly]: hard-ellipse-self-assembly.md
 
 ### Equilibrate
 

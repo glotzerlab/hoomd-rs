@@ -304,7 +304,6 @@ impl HardEllipseSelfAssembly {
     // ANCHOR_END: equilibrate
 
     // ANCHOR: tune_move_sizes
-    /// Adjust the trial move sizes to achieve the target acceptance ratio.
     fn tune_move_sizes(&mut self) {
         let tune_options = TuneOptions::default();
 

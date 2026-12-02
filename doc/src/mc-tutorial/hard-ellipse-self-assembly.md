@@ -61,10 +61,6 @@ Here is the type that holds the simulation model:
 {{#rustdoc_include ../../../examples/mc-tutorial/hard-ellipse-self-assembly.rs:simulation_struct}}
 ```
 
-`translate_tune_count` and `rotate_tune_count` accumulate the number of
-accepted and rejected trial moves since the last time the move sizes were
-tuned.
-
 The simulation will consist of two phases:
 * Initialize: Add new ellipses to the microstate and compress to the target packing
   fraction.
