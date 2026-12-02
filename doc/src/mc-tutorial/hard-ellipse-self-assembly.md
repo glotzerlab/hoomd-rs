@@ -279,6 +279,13 @@ trial move sizes and achieve a 20% move acceptance rate:
 {{#rustdoc_include ../../../examples/mc-tutorial/hard-ellipse-self-assembly.rs:state_transition}}
 ```
 
+> [!TIP]
+> `tune_with_options` is a quick way to tune once for short simulation runs. In long
+> running simulations, you should continue tuning to maintain performance. See the
+> [workflow tutorial] for an example.
+
+[workflow tutorial]: ../workflow-tutorial/simulation-model.md
+
 #### Detect Failures
 
 It might happen that after a long time, `QuickInsert` fails to add the target
