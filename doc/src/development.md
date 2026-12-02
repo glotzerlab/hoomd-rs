@@ -131,7 +131,7 @@ via the `file://` URL.
 
 ## Release Process
 
-To make a new release:
+Before you start.
 
 - [ ] Run `./diff_public_api.sh` (which uses [cargo-public-api]) to help determine
   whether this should be a *patch*, *minor*, or *major* release.
@@ -146,12 +146,12 @@ To make a new release:
   - [ ] Note the new versions in `compatibility.md`.
   - [ ] Wait for the renovate PRs to merge before continuing.
   - Do **NOT** update these dependencies for minor or patch releases.
-- [ ] Make a new `release-{X.Y.Z}` branch (where `{X.Y.Z}` is the new version).
 
 [dependency dashboard]: https://github.com/glotzerlab/hoomd-rs/issues/75
 
-On that branch, take the following steps (committing after each step when needed):
+To make a new release:
 
+- [ ] Make a new `release-{X.Y.Z}` branch (where `{X.Y.Z}` is the new version).
 - [ ] Run `prek autoupdate --freeze`.
 - [ ] Check for new or duplicate contributors since the last release:
   ```shell
