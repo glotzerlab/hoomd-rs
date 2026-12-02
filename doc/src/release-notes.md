@@ -15,6 +15,8 @@
 
 *Fixed:*
 
+* `[hoomd-mc]`: Fix `QuickCompress` default parameters (#512).
+
 ## 1.5.0 (2026-11-30)
 
 *Highlights:*
