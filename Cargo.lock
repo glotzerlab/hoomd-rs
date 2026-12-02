@@ -465,7 +465,7 @@ checksum = "ac07cdecf99051d9a5238b80f35af32cdeba5b336e55d957b318b50137e18da5"
 
 [[package]]
 name = "benchmarks"
-version = "1.5.0"
+version = "1.5.1"
 dependencies = [
  "anyhow",
  "clap",
@@ -1974,9 +1974,9 @@ dependencies = [
 
 [[package]]
 name = "blake3"
-version = "1.8.8"
+version = "1.8.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "64c0e36294adc8db531500e3f2b8ec75c4af9177271e9c6d33f93609d56e57cd"
+checksum = "68fe79e887dd9b3d00ffb29973ff39df3d99b81e6fefbde49636989bd56264d6"
 dependencies = [
  "arrayvec",
  "cc",
@@ -2036,7 +2036,7 @@ dependencies = [
 
 [[package]]
 name = "build-wasm-doc-examples"
-version = "1.5.0"
+version = "1.5.1"
 dependencies = [
  "anyhow",
  "clap",
@@ -2071,9 +2071,9 @@ dependencies = [
 
 [[package]]
 name = "byteorder"
-version = "1.5.0"
+version = "1.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1fd0f2584146f6f2ef48085050886acf353beff7305ebd1ae69500e27c67f64b"
+checksum = "34fb07aac3b9f547c7af8dc897dfe73c10847b6c71130c364bdd7891d979c816"
 
 [[package]]
 name = "byteorder-lite"
@@ -2901,7 +2901,7 @@ dependencies = [
  "anstream",
  "anstyle",
  "env_filter",
- "jiff 1.0.3",
+ "jiff 1.1.0",
  "log",
 ]
 
@@ -3035,7 +3035,7 @@ dependencies = [
 
 [[package]]
 name = "examples"
-version = "1.5.0"
+version = "1.5.1"
 dependencies = [
  "anyhow",
  "arrayvec",
@@ -3771,7 +3771,7 @@ checksum = "dfa686283ad6dd069f105e5ab091b04c62850d3e4cf5d67debad1933f55023df"
 
 [[package]]
 name = "hoomd-bevy"
-version = "1.5.0"
+version = "1.5.1"
 dependencies = [
  "anyhow",
  "bevy",
@@ -3787,7 +3787,7 @@ dependencies = [
 
 [[package]]
 name = "hoomd-derive"
-version = "1.5.0"
+version = "1.5.1"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -3796,7 +3796,7 @@ dependencies = [
 
 [[package]]
 name = "hoomd-geometry"
-version = "1.5.0"
+version = "1.5.1"
 dependencies = [
  "anyhow",
  "approxim",
@@ -3819,7 +3819,7 @@ dependencies = [
 
 [[package]]
 name = "hoomd-gsd"
-version = "1.5.0"
+version = "1.5.1"
 dependencies = [
  "anyhow",
  "assert2",
@@ -3833,7 +3833,7 @@ dependencies = [
 
 [[package]]
 name = "hoomd-interaction"
-version = "1.5.0"
+version = "1.5.1"
 dependencies = [
  "anyhow",
  "approxim",
@@ -3853,7 +3853,7 @@ dependencies = [
 
 [[package]]
 name = "hoomd-linear-algebra"
-version = "1.5.0"
+version = "1.5.1"
 dependencies = [
  "approxim",
  "divan",
@@ -3867,7 +3867,7 @@ dependencies = [
 
 [[package]]
 name = "hoomd-manifold"
-version = "1.5.0"
+version = "1.5.1"
 dependencies = [
  "approxim",
  "divan",
@@ -3884,7 +3884,7 @@ dependencies = [
 
 [[package]]
 name = "hoomd-mc"
-version = "1.5.0"
+version = "1.5.1"
 dependencies = [
  "anyhow",
  "approxim",
@@ -3910,7 +3910,7 @@ dependencies = [
 
 [[package]]
 name = "hoomd-md"
-version = "1.5.0"
+version = "1.5.1"
 dependencies = [
  "anyhow",
  "approxim",
@@ -3932,7 +3932,7 @@ dependencies = [
 
 [[package]]
 name = "hoomd-microstate"
-version = "1.5.0"
+version = "1.5.1"
 dependencies = [
  "anyhow",
  "approxim",
@@ -3959,7 +3959,7 @@ dependencies = [
 
 [[package]]
 name = "hoomd-order"
-version = "1.5.0"
+version = "1.5.1"
 dependencies = [
  "anyhow",
  "approxim",
@@ -3978,7 +3978,7 @@ dependencies = [
 
 [[package]]
 name = "hoomd-rand"
-version = "1.5.0"
+version = "1.5.1"
 dependencies = [
  "approxim",
  "assert2",
@@ -3993,7 +3993,7 @@ dependencies = [
 
 [[package]]
 name = "hoomd-simulation"
-version = "1.5.0"
+version = "1.5.1"
 dependencies = [
  "anyhow",
  "serde",
@@ -4001,7 +4001,7 @@ dependencies = [
 
 [[package]]
 name = "hoomd-spatial"
-version = "1.5.0"
+version = "1.5.1"
 dependencies = [
  "approxim",
  "assert2",
@@ -4018,7 +4018,7 @@ dependencies = [
 
 [[package]]
 name = "hoomd-utility"
-version = "1.5.0"
+version = "1.5.1"
 dependencies = [
  "anyhow",
  "assert2",
@@ -4031,7 +4031,7 @@ dependencies = [
 
 [[package]]
 name = "hoomd-vector"
-version = "1.5.0"
+version = "1.5.1"
 dependencies = [
  "anyhow",
  "approxim",
@@ -4051,7 +4051,7 @@ dependencies = [
 
 [[package]]
 name = "hoomd-workspace"
-version = "1.5.0"
+version = "1.5.1"
 dependencies = [
  "anyhow",
  "hex",
@@ -4364,12 +4364,12 @@ dependencies = [
 
 [[package]]
 name = "jiff"
-version = "1.0.3"
+version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "107f2e89536b6818514025f6787b0d94d819e54fe3b40365275fc753de485b3f"
+checksum = "379ed44bd4e16d3926160e2b3a78b79ca0952ef5c037f124f554842ba272ef92"
 dependencies = [
- "jiff-core 1.0.2",
- "jiff-static 1.0.3",
+ "jiff-core 1.1.0",
+ "jiff-static 1.1.0",
  "jiff-tzdb-platform 1.0.0",
  "log",
  "portable-atomic",
@@ -4389,9 +4389,9 @@ dependencies = [
 
 [[package]]
 name = "jiff-core"
-version = "1.0.2"
+version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d44c923edf2bf456a982253f1a9ee1f6e89e421dffd0065d9b9a581da0def58f"
+checksum = "0df46fc314b4f458aee614afcd8676ed6cb3637413aa359d47d2646cbc038b79"
 dependencies = [
  "log",
 ]
@@ -4410,11 +4410,11 @@ dependencies = [
 
 [[package]]
 name = "jiff-static"
-version = "1.0.3"
+version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4996f71e569e3a3e32b925c28ef8f0027dc30bb1d594b33eeda409eea185f5c8"
+checksum = "27b729c549d3efb5855b3c80b0ee8ee1850d56330a127382fe2760965741c1f3"
 dependencies = [
- "jiff-core 1.0.2",
+ "jiff-core 1.1.0",
  "proc-macro2",
  "quote",
  "syn 3.0.10",
@@ -5591,9 +5591,9 @@ dependencies = [
 
 [[package]]
 name = "pin-project-lite"
-version = "0.2.18"
+version = "0.2.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c938015719552d665fd0553b90d96cd7ff58e83e4c061ca99e6bb78865a72752"
+checksum = "f120c8d5021b34abd2f2ffd7ee96687cbcd6c54a3e68d86b6169f4a5cd480ffe"
 
 [[package]]
 name = "piper"
@@ -6375,7 +6375,7 @@ dependencies = [
  "indexmap 1.9.3",
  "indexmap 2.14.2",
  "jiff 0.2.46",
- "jiff 1.0.3",
+ "jiff 1.1.0",
  "schemars 0.9.0",
  "schemars 1.2.3",
  "serde_core",
