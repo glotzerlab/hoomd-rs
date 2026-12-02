@@ -168,6 +168,9 @@ To implement the temperature ramp, modify `macrostate` at the start of
 
 The remainder of the simulation code is identical to that in the
 [Hard Ellipse Self-Assembly] tutorial (see also the [complete code] below).
+Continually tuning the trial move sizes is especially important here, as the
+acceptance ratio changes when the temperature decreases and the particles
+assemble.
 
 ## Log the Potential Energy and Temperature
 

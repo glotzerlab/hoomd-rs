@@ -236,6 +236,16 @@ To avoid jamming the system, `QuickCompress` waits until the total energy of
 the given Hamiltonian (`overlap_penalty_hamiltonian` in this case) is 0 before
 compressing.
 
+#### Transition to the Equilibrate State
+
+After many steps, `QuickCompress` should achieve the target boundary volume *and* all
+overlaps will be removed (the total energy of `overlap_penalty_hamiltonian` is 0).
+When both those are true `quick_compress.is_complete()` will return `true` and the
+simulation can proceed to the equilibrate phase:
+```rust,ignore
+{{#rustdoc_include ../../../examples/mc-tutorial/hard-disk-self-assembly.rs:state_transition}}
+```
+
 #### Separate Overlapping Bodies
 
 `QuickCompress` is quick because it only scales the system toward the
@@ -255,16 +265,6 @@ simulation steps. Pass a fixed `temperature=1.0` because the energy scale in
 > If you use `hamiltonian` here, then a trial move would need to remove an
 > overlap in one step. That might not be possible depending on the amount of
 > overlap, the trial move size, and the packing fraction of the system.
-
-#### Transition to the Equilibrate State
-
-After many steps, `QuickCompress` should achieve the target boundary volume *and* all
-overlaps will be removed (the total energy of `overlap_penalty_hamiltonian` is 0).
-When both those are true `quick_compress.is_complete()` will return `true` and the
-simulation can proceed to the equilibrate phase:
-```rust,ignore
-{{#rustdoc_include ../../../examples/mc-tutorial/hard-disk-self-assembly.rs:state_transition}}
-```
 
 #### Detect Failures
 

@@ -28,8 +28,8 @@ pub enum Error {
 
 /// Create a unique file by appending an integer index.
 ///
-/// The first file created will be "{path}.1". If that exists,
-/// the function will create "{path}.2" and so on.
+/// The first file created will be "{path}.0". If that exists,
+/// the function will create "{path}.1" and so on.
 fn create_unique_file<P: AsRef<Path>>(path: P) -> io::Result<File> {
     let mut index: u32 = 0;
 

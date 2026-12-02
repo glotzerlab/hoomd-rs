@@ -12,7 +12,7 @@ use hoomd_interaction::{
     univariate::OverlapPenalty,
 };
 use hoomd_mc::{
-    QuickCompress, QuickInsert, Rotate, Sweep, Translate, Trial, Tune,
+    Count, QuickCompress, QuickInsert, Rotate, Sweep, Translate, Trial,
     TuneOptions, UniformIn,
 };
 use hoomd_microstate::{
@@ -31,6 +31,11 @@ type BodyProperties = OrientedPoint<PositionVector, Orientation>;
 type SiteProperties = OrientedPoint<PositionVector, Orientation>;
 // ANCHOR_END: type_aliases
 
+// ANCHOR: tune_constants
+const INITIALIZE_TUNE_EVERY_STEPS: u64 = 100;
+const EQUILIBRATE_TUNE_EVERY_STEPS: u64 = 2_000;
+// ANCHOR_END: tune_constants
+
 #[cfg_attr(feature = "bevy", derive(Resource))]
 // ANCHOR: simulation_struct
 struct HardEllipseSelfAssembly {
@@ -47,6 +52,10 @@ struct HardEllipseSelfAssembly {
     translate_sweep: Sweep<Translate<PositionVector>>,
     /// Trial moves to apply.
     rotate_sweep: Sweep<Rotate<Orientation>>,
+    /// Translate move counts since the last tuning.
+    translate_tune_count: Count,
+    /// Rotate move counts since the last tuning.
+    rotate_tune_count: Count,
     /// Temperature set point.
     macrostate: Isothermal,
     /// Quick compress algorithm.
@@ -164,6 +173,8 @@ impl HardEllipseSelfAssembly {
             hamiltonian,
             translate_sweep,
             rotate_sweep,
+            translate_tune_count: Count::default(),
+            rotate_tune_count: Count::default(),
             quick_compress,
             quick_insert,
             macrostate,
@@ -219,42 +230,39 @@ impl HardEllipseSelfAssembly {
         }
         // ANCHOR_END: apply_quick_insert_compress
 
-        // ANCHOR: initialize_trial_moves
-        self.translate_sweep.apply(
-            &mut self.microstate,
-            &self.overlap_penalty_hamiltonian,
-            &Isothermal { temperature: 1.0 },
-        );
-
-        self.rotate_sweep.apply(
-            &mut self.microstate,
-            &self.overlap_penalty_hamiltonian,
-            &Isothermal { temperature: 1.0 },
-        );
-        // ANCHOR_END: initialize_trial_moves
-
         // ANCHOR: state_transition
         if self.quick_compress.is_complete() {
-            self.translate_sweep.tune_with_options(
-                &self.microstate,
-                &self.hamiltonian,
-                &self.macrostate,
-                &TuneOptions::default(),
-            );
-            self.rotate_sweep.tune_with_options(
-                &self.microstate,
-                &self.hamiltonian,
-                &self.macrostate,
-                &TuneOptions::default(),
-            );
-
             self.phase = Phase::Equilibrate;
             println!(
                 "Initialization complete at step {}.",
                 self.microstate.step()
             );
+
+            return Ok(());
         }
         // ANCHOR_END: state_transition
+
+        // ANCHOR: initialize_trial_moves
+        self.translate_tune_count += self.translate_sweep.apply(
+            &mut self.microstate,
+            &self.overlap_penalty_hamiltonian,
+            &Isothermal { temperature: 1.0 },
+        );
+
+        self.rotate_tune_count += self.rotate_sweep.apply(
+            &mut self.microstate,
+            &self.overlap_penalty_hamiltonian,
+            &Isothermal { temperature: 1.0 },
+        );
+
+        if self
+            .microstate
+            .step()
+            .is_multiple_of(INITIALIZE_TUNE_EVERY_STEPS)
+        {
+            self.tune_move_sizes();
+        }
+        // ANCHOR_END: initialize_trial_moves
 
         // ANCHOR: failed
         if self.step() >= 20_000 {
@@ -273,20 +281,52 @@ impl HardEllipseSelfAssembly {
 
     // ANCHOR: equilibrate
     fn equilibrate(&mut self) {
-        self.translate_sweep.apply(
+        self.translate_tune_count += self.translate_sweep.apply(
             &mut self.microstate,
             &self.hamiltonian,
             &self.macrostate,
         );
 
-        self.rotate_sweep.apply(
+        self.rotate_tune_count += self.rotate_sweep.apply(
             &mut self.microstate,
             &self.hamiltonian,
             &self.macrostate,
         );
+
+        if self
+            .microstate
+            .step()
+            .is_multiple_of(EQUILIBRATE_TUNE_EVERY_STEPS)
+        {
+            self.tune_move_sizes();
+        }
+    }
+    // ANCHOR_END: equilibrate
+
+    // ANCHOR: tune_move_sizes
+    fn tune_move_sizes(&mut self) {
+        let tune_options = TuneOptions::default();
+
+        if self.translate_tune_count.total() > tune_options.samples as u64 {
+            hoomd_mc::tune_by_scaling(
+                &mut self.translate_sweep.0,
+                tune_options.target_acceptance,
+                &self.translate_tune_count,
+            );
+            self.translate_tune_count = Count::default();
+        }
+
+        if self.rotate_tune_count.total() > tune_options.samples as u64 {
+            hoomd_mc::tune_by_scaling(
+                &mut self.rotate_sweep.0,
+                tune_options.target_acceptance,
+                &self.rotate_tune_count,
+            );
+            self.rotate_tune_count = Count::default();
+        }
     }
 }
-// ANCHOR_END: equilibrate
+// ANCHOR_END: tune_move_sizes
 
 // Remove the cfg(not(...)) line when using this code outside the hoomd-rs/examples directory.
 #[cfg(not(feature = "bevy"))]
