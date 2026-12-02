@@ -6,7 +6,8 @@
 
 *Changed:*
 
-* `[documentation]`: Continually tune move sizes and demonstrate optional state point parameters in the workflow tutorial (#511).
+* `[documentation]`: Continually tune move sizes in the tutorials and examples (#511).
+* `[documentation]`: Demonstrate optional state point parameters in the workflow tutorial (#511).
 
 *Deprecated:*
 
