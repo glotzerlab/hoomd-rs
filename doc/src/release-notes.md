@@ -1,5 +1,17 @@
 # Release Notes
 
+## Next release
+
+*Added:*
+
+*Changed:*
+
+*Deprecated:*
+
+*Removed:*
+
+*Fixed:*
+
 ## 1.5.1 (2026-12-02)
 
 *Changed:*
