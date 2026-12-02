@@ -1,7 +1,7 @@
 # 3D shapes confined to a 2D plane
 
 <script type="module">
-import init from 'https://glotzerlab.github.io/hoomd-rs/mc-examples/capsules-on-a-plane.js'
+import init from './capsules-on-a-plane.js'
 {{#include ../../scripts/init-wasm-canvas.js}}
 </script>
 {{#include ../../scripts/canvas.html}}
