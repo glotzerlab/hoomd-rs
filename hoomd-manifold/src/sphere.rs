@@ -384,8 +384,23 @@ impl Distribution<Spherical<4>> for SphericalDisk<4> {
             .rotate(&Cartesian::from([1.0, 0.0, 0.0]))
             .to_unit()
             .expect("hard coded non-null vector");
-        let eta = Uniform::new(0.0, max_trans).expect("hard coded non-negative");
-        let translation_versor = Versor::from_axis_angle(b_hat.0, eta.sample(rng));
+        // Uniform in volume: the radial density on the unit 3-sphere is
+        // proportional to sin^2(eta). Sample eta by rejection.
+        let eta_dist = Uniform::new(0.0, max_trans.min(PI)).expect("hard coded non-negative");
+        let sin2_max = if max_trans >= PI / 2.0 {
+            1.0
+        } else {
+            max_trans.sin().powi(2)
+        };
+        let eta = loop {
+            let eta = eta_dist.sample(rng);
+            if rng.random::<f64>() * sin2_max <= eta.sin().powi(2) {
+                break eta;
+            }
+        };
+        // `from_axis_angle` builds cos(angle/2) + sin(angle/2) n, and left
+        // multiplication by it moves the point a geodesic distance angle/2.
+        let translation_versor = Versor::from_axis_angle(b_hat.0, 2.0 * eta);
 
         let position_versor = Quaternion::from(*point.coordinates())
             .to_versor()
