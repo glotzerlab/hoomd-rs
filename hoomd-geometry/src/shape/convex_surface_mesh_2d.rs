@@ -509,6 +509,7 @@ impl<const MAX_VERTICES: usize> TryFrom<ConvexPolytope<2, MAX_VERTICES>> for Con
     /// # Errors
     ///
     /// * [`Error::DegeneratePolytope`] when there are fewer than 3 non-collinear points.
+    /// * [`Error::NotFinite`] when a vertex is not finite.
     ///
     /// # Example
     ///

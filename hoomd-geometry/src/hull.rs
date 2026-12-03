@@ -19,8 +19,8 @@ use hoomd_vector::{Cartesian, Cross, InnerProduct};
 /// The side of an oriented hyperplane a point lies on.
 ///
 /// The vertices of a simplex $`(v_0, \ldots, v_{N-1})`$ in `N`-dimensional space,
-/// along with a query point $`x`$, define a simplex. This simplex spans a hyperplane,
-/// which divides the space into three regions: `Above`, `Below`, and `On` . `Above` is
+/// along with a query point $`x`$, define a simplex. This `N` points span a hyperplane,
+/// which divides the space into three regions: `Above`, `Below`, and `On`. `Above` is
 /// the half-space in which the following determinant is positive:
 ///
 /// ```math
@@ -34,7 +34,7 @@ use hoomd_vector::{Cartesian, Cross, InnerProduct};
 /// dimensions, `Above` lies to the left of a directed edge and `Below` lies to the
 /// right. [`Side::On`] is exact up to floating-point precision, and indicates that the
 /// point lies in the hyperplane itself, collinear with an edge or coplanar with a
-/// a triangle.
+/// triangle.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 #[expect(clippy::exhaustive_enums, reason = "Variants describe all of space.")]
 pub enum Side {
@@ -224,7 +224,7 @@ where
     /// Check on which side of the facet a point lies.
     ///
     /// Returns [`Side::Above`] when `point` lies strictly on the positive side
-    /// of the the facet (determined by vertex order), [`Side::Below`] when
+    /// of the facet (determined by vertex order), [`Side::Below`] when
     /// it lies strictly on the opposite side, and [`Side::On`] when it lies
     /// exactly in the hyperplane.
     ///
@@ -398,7 +398,7 @@ impl ConvexHull<2> for [Cartesian<2>] {
             a0.total_cmp(&b0).then(a1.total_cmp(&b1))
         });
 
-        // Now vertices[..2] is an edge on the hull. Initialize counters for the hull length
+        // Now points[..2] is an edge on the hull. Initialize counters for the hull length
         // and number of vertices on the hull
         let mut n_vertices_on_hull = 2;
         let mut next_candidate = 2;
@@ -413,7 +413,7 @@ impl ConvexHull<2> for [Cartesian<2>] {
                 if Cartesian::<2>::orientation(&[p, n], &c)? == Side::Above {
                     break;
                 }
-                // Point n is not to the left of the edge, so it lies inside the hull
+                // Point c is not to the left of the edge, so it lies inside the hull
                 n_vertices_on_hull -= 1;
             }
             // Swap the vertex c onto the end of the hull, extending it by one
@@ -626,7 +626,7 @@ pub(crate) fn incremental_hull(
 /// Returns [`Error::DegeneratePolytope`] when all points coincide, all are colinear, or
 /// all are coplanar.
 fn initial_tetrahedron(points: &[Cartesian<3>]) -> Result<(usize, usize, usize, usize), Error> {
-    // a is the lowest, leftmost point in the set
+    // a is the lowest point in the set ordered by x, y, then z
     let a = points
         .iter()
         .position_min_by(|x, y| {
