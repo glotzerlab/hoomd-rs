@@ -9,7 +9,7 @@ use crate::math::Gegenbauer;
 
 /// Compute the rotational autocorrelation function $` F_L(t) `$.
 ///
-/// [Karas et al.](https://doi.org/10.1103/PhysRevX.16.011030) characterize rotational
+/// [Karas et al.](https://doi.org/10.1039/c8sm02643b) characterize rotational
 /// dynamics of anisotropic particles with an autocorrelation function of rotations.
 /// Because rotations live on the group manifold SO(3), whose double cover has the group
 /// manifold $` S^3 `$, $` F_L(t) `$ is an expansion in hyperspherical harmonics:

@@ -1,7 +1,7 @@
 # Type-dependent Interactions
 
 <script type="module">
-import init from 'https://glotzerlab.github.io/hoomd-rs/mc-tutorial/type-dependent-interactions.js'
+import init from './type-dependent-interactions.js'
 {{#include ../../scripts/init-wasm-canvas.js}}
 </script>
 {{#include ../../scripts/canvas.html}}

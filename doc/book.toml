@@ -6,6 +6,9 @@ title = "hoomd-rs Documentation"
 [build]
 create-missing = false
 
+[output.html.search]
+heading-split-level = 1
+
 # [output.html] must be the last table so that .readthedocs.yaml can easily add a key to it
 [output.html]
 additional-css = ["./theme/catppuccin.css"]

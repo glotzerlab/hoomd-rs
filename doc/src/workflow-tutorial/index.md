@@ -21,7 +21,7 @@ and [signac] including:
   continue running it in a later job submission.
 * Managing eligible, submitted, and completed state points with [row].
 
-As such, this tutorial is broader in scope than the previous. The example is
+As such, this tutorial is broader in scope than the previous ones. The example is
 not a single file, but a whole Git repository. The repository is a template,
 designed to be altered for your own needs. As such, *don't clone*
 or *fork* the repository (you don't need the template's commit history). You can
@@ -29,7 +29,7 @@ create your own new repository on GitHub [from the template] (and then clone
 your own repository) or you can [download the template] for use locally.
 
 Once you have a local copy, launch a terminal, change to that directory,
-and you build the workflow binary with:
+and build the workflow binary with:
 ```shell
 $ cargo build --release
 ```
@@ -61,4 +61,3 @@ or use your preferred conda-forge compatible package manager.
 [parquet]: https://parquet.apache.org/
 [from the template]: https://github.com/new?template_name=hoomd-workflow&template_owner=glotzerlab
 [download the template]: https://github.com/glotzerlab/hoomd-workflow/archive/refs/heads/trunk.zip
-[pixi]: https://pixi.prefix.dev
