@@ -287,7 +287,7 @@ impl Volume for ConvexSurfaceMesh3d {
             .iter()
             .map(|face| {
                 Matrix33 {
-                    rows: face.map(|i| self.vertices[i].coordinates),
+                    rows: face.map(|i| (self.vertices[i] - self.vertices[0]).coordinates),
                 }
                 .determinant()
             })
