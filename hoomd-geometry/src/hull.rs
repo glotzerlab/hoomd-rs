@@ -53,7 +53,7 @@ pub enum Side {
 /// Signed zeros both map to [`Side::On`]. Any non-finite value maps to `None`.
 #[inline]
 fn sign(value: f64) -> Option<Side> {
-    let ordering = value.partial_cmp(&0.0)?;
+    let ordering = (value + 0.0).total_cmp(&0.0); // -0.0 should also be Side::On
     if !value.is_finite() {
         return None;
     }
