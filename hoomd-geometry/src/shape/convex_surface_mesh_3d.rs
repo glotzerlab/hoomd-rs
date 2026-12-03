@@ -30,6 +30,10 @@ use hoomd_vector::Cartesian;
 /// the triangular faces of the body. Using this representation, [`ConvexSurfaceMesh3d`]
 /// is able to provide an implementation of [`Volume`].
 ///
+/// The convex hull construction aims to provide a hull with a minimal number of
+/// vertices. Depending on input order, it may include unnecessary points that
+/// lie exactly on the hull.
+///
 /// [`vertices`]: Self::vertices
 /// [`facets`]: Self::facets
 ///
