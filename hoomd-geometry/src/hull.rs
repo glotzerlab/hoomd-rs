@@ -308,9 +308,10 @@ pub trait ConvexHull<const N: usize> {
     /// order: counter-clockwise in two dimensions, and in the order of the
     /// input in three dimensions and higher. Each facet is a set of indices
     /// into the given points: an edge (`Facet<2>`) in two dimensions and a
-    /// triangle (`Facet<3>`) in three. The facets are bound to the given
-    /// points; resolve the vertices of a facet with [`Facet::as_simplex`].
-    /// Facets are oriented with outward normals: every point of the hull lies
+    /// triangle (`Facet<3>`) in three. The facets are bound to the input point set,
+    /// so you may resolve the vertices of a facet with [`Facet::as_simplex`]. A simple
+    /// way to get facet indices solely into the hull's points is to compute the hull
+    /// twice. Facets are oriented with outward normals: every point of the hull lies
     /// [`Side::Below`] or [`Side::On`] each of them.
     ///
     /// # Errors
