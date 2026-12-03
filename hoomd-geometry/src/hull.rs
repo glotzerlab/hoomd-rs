@@ -365,6 +365,9 @@ impl ConvexHull<2> for [Cartesian<2>] {
     /// Returns [`Error::NotFinite`] when any coordinate of the input is not finite,
     /// and [`Error::DegeneratePolytope`] when the points do not span the plane
     /// (fewer than three points, or all collinear).
+    /// # Panics
+    ///
+    /// Panics if the orientation determinant becomes non-finite during sorting.
     #[inline]
     fn convex_hull(&self) -> Result<(Vec<Cartesian<2>>, Vec<Facet<'_, 2>>), Error> {
         // Pair each point with its index, so that the facets can refer to the input pts
@@ -383,20 +386,16 @@ impl ConvexHull<2> for [Cartesian<2>] {
         // as it is always on the hull.
         let anchor_idx = points
             .iter()
-            .position_min_by(|(a, _), (b, _)| {
-                // Compare y-coordinates, then x.
-                a[1].total_cmp(&b[1]).then(a[0].total_cmp(&b[0]))
-            })
+            .position_min_by(|(a, _), (b, _)| compare_y_then_x(a, b))
             .expect("there are at least three points");
         points.swap(0, anchor_idx);
         let anchor = points[0].0;
+        points.retain(|&(point, index)| point != anchor || index == anchor_idx);
+        if points.len() < 3 {
+            return Err(Error::DegeneratePolytope);
+        }
 
-        // Sort the remainder of the slice in-place
-        points[1..].sort_unstable_by(|&(a, _), &(b, _)| {
-            let (a0, a1) = get_graham_key(a, anchor);
-            let (b0, b1) = get_graham_key(b, anchor);
-            a0.total_cmp(&b0).then(a1.total_cmp(&b1))
-        });
+        points[1..].sort_unstable_by(|(a, _), (b, _)| compare_graham_rays(anchor, a, b));
 
         // Now points[..2] is an edge on the hull. Initialize counters for the hull length
         // and number of vertices on the hull
@@ -441,11 +440,25 @@ impl ConvexHull<2> for [Cartesian<2>] {
     }
 }
 
-/// Get the key for a lexicographic order of points with respect to an anchor.
+/// Lexographically compare a pair of points by `(y, x)`, ignoring signed zeros.
 #[inline]
-fn get_graham_key(p: Cartesian<2>, anchor: Cartesian<2>) -> (f64, f64) {
-    let diff = p - anchor;
-    (f64::atan2(diff[1], diff[0]), diff.dot(&diff))
+fn compare_y_then_x(a: &Cartesian<2>, b: &Cartesian<2>) -> Ordering {
+    (a[1] + 0.0)
+        .total_cmp(&(b[1] + 0.0))
+        .then_with(|| (a[0] + 0.0).total_cmp(&(b[0] + 0.0)))
+}
+
+/// Compare nonzero rays from the lowest, leftmost point in polar order.
+#[inline]
+fn compare_graham_rays(anchor: Cartesian<2>, a: &Cartesian<2>, b: &Cartesian<2>) -> Ordering {
+    match Cartesian::<2>::orientation(&[anchor, *a], b)
+        .expect("Graham scan orientation must be finite")
+    {
+        Side::Above => Ordering::Less,
+        Side::Below => Ordering::Greater,
+        // Increasing y, then x, orders points on the same ray nearest first.
+        Side::On => compare_y_then_x(a, b),
+    }
 }
 
 impl ConvexHull<3> for [Cartesian<3>] {
@@ -1632,6 +1645,22 @@ mod tests {
         check!(sign(-1.0) == Some(Side::Below));
         check!(sign(f64::MIN_POSITIVE) == Some(Side::Above));
         check!(sign(-f64::MIN_POSITIVE) == Some(Side::Below));
+    }
+
+    #[test]
+    fn test_hull_nearly_collinear_edge() {
+        let points = [[0.0, 0.0], [1.0, 0.0], [-1e-20, 1.0], [0.0, 2.0]].map(Cartesian::from);
+        let (vertices, facets) = points.convex_hull().unwrap();
+
+        check!(vertices == [points[0], points[1], points[3], points[2]]);
+        for facet in &facets {
+            for point in &points {
+                check!(matches!(
+                    facet.orientation(point),
+                    Ok(Side::Below | Side::On)
+                ));
+            }
+        }
     }
 
     #[rstest]
