@@ -207,4 +207,20 @@ mod tests {
             );
         }
     }
+
+    #[test]
+    fn translate_3spherical_point_near_south_pole() {
+        let a = 1e-12_f64;
+        let initial_point = Point::new(Spherical::<4>::from_cartesian_coordinates(
+            [-1.0 + a, (2.0 * a).sqrt(), 0.0, 0.0].into(),
+        ));
+        let translate = Translate::with_maximum_distance(
+            1.0_f64.try_into().expect("hard-coded positive value"),
+        );
+        let mut rng = StdRng::seed_from_u64(0);
+
+        for _ in 0..100 {
+            let _ = translate.propose(&mut rng, initial_point);
+        }
+    }
 }
