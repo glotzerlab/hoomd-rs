@@ -4,11 +4,18 @@
 
 *Added:*
 
+* `[hoomd-geometry]`: New `ConvexHull` trait that computes convex hulls of points in two and three dimensions (#426).
+* `[hoomd-geometry]`: New `ConvexSurfaceMesh3d` type for explicit convex faceted bodies in three dimensions (#426).
+* `[hoomd-geometry]`: Add `ConvexPolyhedron::icosahedron` and `ConvexPolyhedron::dodecahedron` (#426).
+* `[hoomd-geometry]`: Add `Error::NotFinite`, returned by convex hull construction when a coordinate is not finite (#426).
+
 *Changed:*
 
 *Deprecated:*
 
 *Removed:*
+
+* `[hoomd-geometry]`: Removed `ConvexSurfaceMesh2d::construct_convex_hull`. Use `ConvexHull::convex_hull` (#426).
 
 *Fixed:*
 
