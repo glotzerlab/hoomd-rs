@@ -12,24 +12,16 @@ temporary workspace or present the proposed test without adding it.
 
 ## Gathering Context
 
-First read the additional instructions. If they unambiguously identify the
-review target and scope, use them. Otherwise, ask the user "What would you like to
-review?".
+First, determine the review target and scope.
 
-1. Uncommitted changes: Review all uncommitted changes.
-   - Run: `git diff HEAD` for the combined staged and unstaged changes.
-   - Run: `git status --short` to identify untracked (net new) files.
-2. The current branch: Compare current branch to the default branch, including
-   uncommitted changes.
-   - Use a user-provided base instead of the default branch when provided.
-   - Get the merge base with `git merge-base <default branch> HEAD`.
-   - Run `git diff <merge base>`.
-   - Run `git log --oneline <default branch>..HEAD`
-3. Pull request: Review the pull request for the currently checked out branch.
-   - Run: `gh pr view` to get PR context.
-   - Run: `gh pr diff` to get the diff.
-   - Stop if there is no pull request or there are uncommitted changes.
-   - Stop if the pull request HEAD does not match the local checkout HEAD.
+- Uncommitted changes: Review uncommitted changes.
+- The current branch: Review the changes made on the current branch, including
+  uncommitted changes.
+- Pull request: Review changes made on the current pull request.
+  - Look at the pull request description and comments for more context.
+  - Warn if there is no pull request or there are uncommitted changes.
+  - Warn if the pull request HEAD does not match the local checkout HEAD.
+- Other: Determine what files or changes to review based on the user's instructions.
 
 **Diffs alone are not enough.** Inspect every changed file, reading enough
 surrounding code to understand each change. Trace relevant callers, callees,
