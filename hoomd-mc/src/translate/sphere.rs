@@ -3,6 +3,7 @@
 
 //! Implement Translation moves on curved surfaces
 
+use hoomd_vector::Cartesian;
 use rand::{Rng, RngExt, distr::Uniform};
 use rand_distr::StandardNormal;
 
@@ -128,19 +129,47 @@ impl LocalTrial<Point<Spherical<4>>> for Translate<Point<Spherical<4>>> {
         let vec: [f64; 3] = std::array::from_fn(|_| rng.sample(StandardNormal));
         // based on algebraic simplifiation of quaternion "square root"
         let sg = sn / (vec[0] * vec[0] + vec[1] * vec[1] + vec[2] * vec[2]).sqrt();
-        let k = coord[1] * vec[0] + coord[2] * vec[1] + coord[3] * vec[2];
         let a = 1.0 + coord[0];
-        // clip for instability near south pole
-        let k_rescale = if a > 1e-12 { k / a } else { 0.0 };
-        let new = [
-            cs * coord[0] - sg * k,
-            cs * coord[1] + sg * (vec[0] - k_rescale * coord[1]),
-            cs * coord[2] + sg * (vec[1] - k_rescale * coord[2]),
-            cs * coord[3] + sg * (vec[2] - k_rescale * coord[3]),
-        ];
+        let new: [f64; 4] = if a > 1e-12 {
+            let k = coord[1] * vec[0] + coord[2] * vec[1] + coord[3] * vec[2];
+            let k_rescale = k / a;
+            [
+                cs * coord[0] - sg * k,
+                cs * coord[1] + sg * (vec[0] - k_rescale * coord[1]),
+                cs * coord[2] + sg * (vec[1] - k_rescale * coord[2]),
+                cs * coord[3] + sg * (vec[2] - k_rescale * coord[3]),
+            ]
+        } else {
+            propose_near_south_pole(rng, vec, sg, cs)
+        };
         *trial.position_mut() = Spherical::<4>::from_cartesian_coordinates(new.into());
         trial
     }
+}
+
+/// Apply a translation move for a 3-sphere point near the south pole. A point
+/// near the south pole is represented by the versor $`[-1,0,0,0]`$, which is
+/// unstable under the general translation method. E.g., the versor $`[-1,0,0,0]`$
+/// has an ambiguous square root $`[0, \hat{b}]`$ for any unit vector $`\hat{b}`$.
+/// If the query 3-sphere point is within $10^{-12}$ of the south pole, the
+/// quaternion square root is taken to be $`[0,\hat{b}]`$, where $`\hat{b}`$
+/// is chosen randomly.
+fn propose_near_south_pole<R: Rng>(
+    rng: &mut R,
+    trial_vec: [f64; 3],
+    sine_rescaled: f64,
+    cos_delta: f64,
+) -> [f64; 4] {
+    let b_vec: [f64; 3] = std::array::from_fn(|_| rng.sample(StandardNormal));
+    let b_norm_sq = b_vec[0] * b_vec[0] + b_vec[1] * b_vec[1] + b_vec[2] * b_vec[2];
+    let k_rescaled = sine_rescaled / b_norm_sq;
+    let dot = -2.0 * (b_vec[0] * trial_vec[0] + b_vec[1] * trial_vec[1] + b_vec[2] * trial_vec[2]);
+    [
+        -cos_delta,
+        k_rescaled * (dot * b_vec[0] + trial_vec[0] * b_norm_sq),
+        k_rescaled * (dot * b_vec[1] + trial_vec[1] * b_norm_sq),
+        k_rescaled * (dot * b_vec[2] + trial_vec[2] * b_norm_sq),
+    ]
 }
 
 #[cfg(test)]
