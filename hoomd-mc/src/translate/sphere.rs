@@ -3,7 +3,6 @@
 
 //! Implement Translation moves on curved surfaces
 
-use hoomd_vector::Cartesian;
 use rand::{Rng, RngExt, distr::Uniform};
 use rand_distr::StandardNormal;
 
