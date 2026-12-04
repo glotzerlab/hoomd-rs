@@ -1,7 +1,7 @@
 # Patchy Particle Self-Assembly
 
 <script type="module">
-import init from 'https://glotzerlab.github.io/hoomd-rs/mc-tutorial/patchy-particle-self-assembly.js'
+import init from './patchy-particle-self-assembly.js'
 {{#include ../../scripts/init-wasm-canvas.js}}
 </script>
 {{#include ../../scripts/canvas.html}}
@@ -168,6 +168,9 @@ To implement the temperature ramp, modify `macrostate` at the start of
 
 The remainder of the simulation code is identical to that in the
 [Hard Ellipse Self-Assembly] tutorial (see also the [complete code] below).
+Continually tuning the trial move sizes is especially important here, as the
+acceptance ratio changes when the temperature decreases and the particles
+assemble.
 
 ## Log the Potential Energy and Temperature
 
@@ -191,6 +194,15 @@ efficiently. It is supported by R, pandas, MATLAB, and many other tools.
 struct to a column with the same name.
 
 [parquet]: https://parquet.apache.org/
+
+> [!TIP]
+> Make sure that you choose a compatible version of [parquet] in your project's
+> `Cargo.toml`. [parquet] often makes breaking releases, so `cargo add parquet`
+> is very likely to choose an incompatible version.
+>
+> See [Compatibility with other crates] for details.
+
+[Compatibility with other crates]: ../compatibility.md
 
 ### `main()`
 

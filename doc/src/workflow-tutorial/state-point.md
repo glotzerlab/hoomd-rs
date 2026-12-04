@@ -16,7 +16,8 @@ pub struct StatePoint {
     pub sigma: f64,
     pub temperature: f64,
     pub number_density: f64,
-    pub replicate: u32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub replicate: Option<u32>,
 }
 ```
 
@@ -35,7 +36,7 @@ fn main() -> anyhow::Result<()> {
         sigma: 1.0,
         temperature: 1.0,
         number_density: 0.4,
-        replicate: 0,
+        replicate: None,
     })?;
 
     hoomd_workspace::add(&StatePoint {
@@ -44,7 +45,7 @@ fn main() -> anyhow::Result<()> {
         sigma: 1.0,
         temperature: 1.0,
         number_density: 0.4,
-        replicate: 1,
+        replicate: Some(1),
     })?;
 
     hoomd_workspace::add(&StatePoint {
@@ -53,13 +54,12 @@ fn main() -> anyhow::Result<()> {
         sigma: 1.0,
         temperature: 0.7,
         number_density: 0.4,
-        replicate: 0,
+        replicate: Some(0),
     })?;
 
     Ok(())
 }
 ```
-
 
 To execute it, run:
 ```shell
@@ -67,7 +67,7 @@ $ target/release/populate_workspace
 ```
 
 `populate_workspace` wrote these state points to JSON files in the `workspace`
-directory. Explor the `workspace` directory and inspect the `signac_statepoint.json`
+directory. Explore the `workspace` directory and inspect the `signac_statepoint.json`
 files you find. They should match the structs written by `populate_workspace.rs`.
 The workspace created by `hoomd-workspace` is compatible with the [signac] Python
 framework.
@@ -84,6 +84,15 @@ let state_point: StatePoint = hoomd_workspace::state_point(directory)
 > [!TIP]
 > To implement your own simulation model, replace the struct fields with
 > ones that match your state point.
+
+> [!NOTE]
+> If you later add a field to your state point, the existing JSON files in your
+> workspace will lack keys for the new field. In this case, you *must* make that
+> field an `Option<T>` and mark it
+> `#[serde(skip_serializing_if = "Option::is_none")]` so that the identifier
+> will be computed correctly. To extract the value, use
+> `field.unwrap_or(<default value>)`. The workflow template demonstrates
+> this for the `replicate` field.
 
 [signac]: https://signac.readthedocs.io
 [serde]: https://docs.rs/serde

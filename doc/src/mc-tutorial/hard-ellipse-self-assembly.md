@@ -1,7 +1,7 @@
 # Hard Ellipse Self-Assembly
 
 <script type="module">
-import init from 'https://glotzerlab.github.io/hoomd-rs/mc-tutorial/hard-ellipse-self-assembly.js'
+import init from './hard-ellipse-self-assembly.js'
 {{#include ../../scripts/init-wasm-canvas.js}}
 </script>
 {{#include ../../scripts/canvas.html}}
@@ -45,6 +45,14 @@ names throughout the code:
 The **sites** are in this tutorial are represented by ellipses with both
 position and orientation. Therefore, use `OrientedPoint` for both the **body**
 and **site** properties.
+
+## Constants
+
+Define constants that set how often to tune the trial move sizes (see
+[Tune Trial Move Sizes](#tune-trial-move-sizes) below):
+```rust,ignore
+{{#rustdoc_include ../../../examples/mc-tutorial/hard-ellipse-self-assembly.rs:tune_constants}}
+```
 
 ## The Simulation Model
 
@@ -195,7 +203,7 @@ Package all these values into a struct to represent the simulation:
 {{#rustdoc_include ../../../examples/mc-tutorial/hard-ellipse-self-assembly.rs:struct_initialize}}
 ```
 
-Begin the simulation in the `Initialize` phase.
+Begin the simulation in the `Initialize` phase with empty move counts.
 
 ## Implement `Simulation`
 
@@ -246,6 +254,17 @@ to the target volume:
 {{#rustdoc_include ../../../examples/mc-tutorial/hard-ellipse-self-assembly.rs:apply_quick_insert_compress}}
 ```
 
+#### Transition to the Equilibrate State
+
+After many steps, `QuickInsert` should add all the requested bodies,
+`QuickCompress` should achieve the target boundary volume, *and* all
+overlaps will be removed (the total energy of `overlap_penalty_hamiltonian` is 0).
+When all those are true `quick_compress.is_complete()` will return `true` and
+the simulation proceeds to the equilibrate phase:
+```rust,ignore
+{{#rustdoc_include ../../../examples/mc-tutorial/hard-ellipse-self-assembly.rs:state_transition}}
+```
+
 #### Separate Overlapping Bodies
 
 `QuickInsert` is quick because it only inserts bodies (it never
@@ -267,17 +286,11 @@ simulation steps. Pass a fixed `temperature=1.0` because the energy scale in
 > overlap in one step. That might not be possible depending on the amount of
 > overlap, the trial move size, and the density of the system.
 
-#### Transition to the Equilibrate State
-
-After many steps, `QuickInsert` should add all the requested bodies,
-`QuickCompress` should achieve the target boundary volume, *and* all
-overlaps will be removed (the total energy of `overlap_penalty_hamiltonian` is 0).
-When all those are true `quick_compress.is_complete()` will return `true`. Before
-proceeding to the equilibrate phase, call `tune_with_options` to adjust the
-trial move sizes and achieve a 20% move acceptance rate:
-```rust,ignore
-{{#rustdoc_include ../../../examples/mc-tutorial/hard-ellipse-self-assembly.rs:state_transition}}
-```
+Each `apply` call returns the number of accepted and rejected trial moves.
+Add these to `translate_tune_count` and `rotate_tune_count` and call
+`tune_move_sizes()` every `INITIALIZE_TUNE_EVERY_STEPS` steps (see
+[Tune Trial Move Sizes](#tune-trial-move-sizes) below). The acceptance ratio
+changes rapidly as the box compresses, so tune often during initialization.
 
 #### Detect Failures
 
@@ -302,7 +315,9 @@ Caused by:
 ### Equilibrate
 
 The equilibration phase of the simulation applies the translate and rotate
-trial moves with the hard overlap Hamiltonian (`hamiltonian`):
+trial moves with the hard overlap Hamiltonian (`hamiltonian`). It continues
+to accumulate move counts and tunes the move sizes every
+`EQUILIBRATE_TUNE_EVERY_STEPS` steps:
 ```rust,ignore
 {{#rustdoc_include ../../../examples/mc-tutorial/hard-ellipse-self-assembly.rs:equilibrate}}
 ```
@@ -310,6 +325,30 @@ trial moves with the hard overlap Hamiltonian (`hamiltonian`):
 Equilibration never ends in this tutorial. In your own simulations, you might
 transition to a production phase after a certain number of steps and eventually
 complete the simulation.
+
+### Tune Trial Move Sizes
+
+The trial move sizes have a large impact on simulation performance. When they
+are too small, bodies barely move. When they are too large, nearly every trial
+move is rejected. A good rule of thumb is to choose move sizes that accept
+roughly 20% of trial moves. The acceptance ratio depends on the state of the
+system, which changes drastically during compression and may continue to
+change as the model relaxes or undergoes a phase transition. Therefore, tune the
+move sizes continually as the simulation progresses:
+```rust,ignore
+{{#rustdoc_include ../../../examples/mc-tutorial/hard-ellipse-self-assembly.rs:tune_move_sizes}}
+```
+
+`tune_move_sizes` waits until it has collected at least `samples` trial moves
+(8,000 by default) to obtain an accurate measure of the acceptance ratio. Then
+`tune_by_scaling` scales the move size up or down toward the target acceptance
+ratio (20% by default). Finally, it resets the count to measure the acceptance
+ratio of the new move size.
+
+> [!NOTE]
+> If you are interested in dynamical quantities, you should stop tuning after
+> equilibration and run the simulation with a fixed move size. You should also
+> use the same move size for all replicates.
 
 ## Execute the Simulation in Batch Mode
 

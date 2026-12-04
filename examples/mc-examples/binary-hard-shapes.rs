@@ -12,7 +12,7 @@ use hoomd_interaction::{
     MaximumInteractionRange, PairwiseCutoff, SitePairEnergy,
 };
 use hoomd_mc::{
-    QuickCompress, QuickInsert, Rotate, Sweep, Translate, Trial, Tune,
+    Count, QuickCompress, QuickInsert, Rotate, Sweep, Translate, Trial,
     TuneOptions, UniformIn,
 };
 use hoomd_microstate::AppendMicrostate;
@@ -23,10 +23,14 @@ use hoomd_microstate::{
 };
 use hoomd_simulation::{Simulation, macrostate::Isothermal};
 use hoomd_spatial::VecCell;
+use hoomd_utility::positive_real;
 use hoomd_vector::{Angle, Cartesian, Metric, Rotate as _, Rotation, Versor};
 
 type PositionVector = Cartesian<2>;
 type BodyProperties = OrientedPoint<PositionVector, Angle>;
+
+const INITIALIZE_TUNE_EVERY_STEPS: u64 = 100;
+const EQUILIBRATE_TUNE_EVERY_STEPS: u64 = 2_000;
 
 #[derive(Clone, Copy, Default, PartialEq, VariantNames)]
 enum SiteType {
@@ -124,8 +128,8 @@ impl BinaryHardShapes {
         let target_packing_fraction = 0.7;
         let n_shapes_a = 32;
         let n_shapes_b = 32;
-        let maximum_distance = 0.07;
-        let maximum_rotation = 0.05;
+        const MAXIMUM_DISTANCE: f64 = 0.07;
+        const MAXIMUM_ROTATION: f64 = 0.05;
         let macrostate = Isothermal { temperature: 1.0 };
 
         let square = ConvexPolygon::regular(4);
@@ -178,11 +182,11 @@ impl BinaryHardShapes {
             .try_build()?;
 
         let translate =
-            Translate::with_maximum_distance(maximum_distance.try_into()?);
+            Translate::with_maximum_distance(positive_real!(MAXIMUM_DISTANCE));
         let translate_sweep = Sweep(translate);
 
         let rotate =
-            Rotate::with_maximum_rotation(maximum_rotation.try_into()?);
+            Rotate::with_maximum_rotation(positive_real!(MAXIMUM_ROTATION));
         let rotate_sweep = Sweep(rotate);
 
         let target_box_volume = total_site_volume / target_packing_fraction;
@@ -194,6 +198,8 @@ impl BinaryHardShapes {
             hamiltonian,
             translate_sweep,
             rotate_sweep,
+            translate_tune_count: Count::default(),
+            rotate_tune_count: Count::default(),
             quick_insert_a,
             quick_insert_b,
             quick_compress,
@@ -218,6 +224,10 @@ struct BinaryHardShapes {
     translate_sweep: Sweep<Translate<PositionVector>>,
     /// Rotation trial moves to apply.
     rotate_sweep: Sweep<Rotate<Angle>>,
+    /// Translate move counts since the last tuning.
+    translate_tune_count: Count,
+    /// Rotate move counts since the last tuning.
+    rotate_tune_count: Count,
     /// Temperature set point.
     macrostate: Isothermal,
     /// Quick insert algorithm for A bodies.
@@ -273,36 +283,33 @@ impl BinaryHardShapes {
                 .apply(&mut self.microstate, &self.hamiltonian);
         }
 
-        self.translate_sweep.apply(
-            &mut self.microstate,
-            &self.hamiltonian,
-            &Isothermal { temperature: 1.0 },
-        );
-        self.rotate_sweep.apply(
-            &mut self.microstate,
-            &self.hamiltonian,
-            &self.macrostate,
-        );
-
         if self.quick_compress.is_complete() {
-            self.translate_sweep.tune_with_options(
-                &self.microstate,
-                &self.hamiltonian,
-                &self.macrostate,
-                &TuneOptions::default(),
-            );
-            self.rotate_sweep.tune_with_options(
-                &self.microstate,
-                &self.hamiltonian,
-                &self.macrostate,
-                &TuneOptions::default(),
-            );
-
             self.phase = Phase::Equilibrate;
             println!(
                 "Initialization complete at step {}.",
                 self.microstate.step()
             );
+
+            return Ok(());
+        }
+
+        self.translate_tune_count += self.translate_sweep.apply(
+            &mut self.microstate,
+            &self.hamiltonian,
+            &Isothermal { temperature: 1.0 },
+        );
+        self.rotate_tune_count += self.rotate_sweep.apply(
+            &mut self.microstate,
+            &self.hamiltonian,
+            &self.macrostate,
+        );
+
+        if self
+            .microstate
+            .step()
+            .is_multiple_of(INITIALIZE_TUNE_EVERY_STEPS)
+        {
+            self.tune_move_sizes();
         }
 
         if self.step() >= 20_000 {
@@ -320,16 +327,47 @@ impl BinaryHardShapes {
     }
 
     fn equilibrate(&mut self) {
-        self.translate_sweep.apply(
+        self.translate_tune_count += self.translate_sweep.apply(
             &mut self.microstate,
             &self.hamiltonian,
             &self.macrostate,
         );
-        self.rotate_sweep.apply(
+        self.rotate_tune_count += self.rotate_sweep.apply(
             &mut self.microstate,
             &self.hamiltonian,
             &self.macrostate,
         );
+
+        if self
+            .microstate
+            .step()
+            .is_multiple_of(EQUILIBRATE_TUNE_EVERY_STEPS)
+        {
+            self.tune_move_sizes();
+        }
+    }
+
+    /// Adjust the trial move sizes to achieve the target acceptance ratio.
+    fn tune_move_sizes(&mut self) {
+        let tune_options = TuneOptions::default();
+
+        if self.translate_tune_count.total() > tune_options.samples as u64 {
+            hoomd_mc::tune_by_scaling(
+                &mut self.translate_sweep.0,
+                tune_options.target_acceptance,
+                &self.translate_tune_count,
+            );
+            self.translate_tune_count = Count::default();
+        }
+
+        if self.rotate_tune_count.total() > tune_options.samples as u64 {
+            hoomd_mc::tune_by_scaling(
+                &mut self.rotate_sweep.0,
+                tune_options.target_acceptance,
+                &self.rotate_tune_count,
+            );
+            self.rotate_tune_count = Count::default();
+        }
     }
 }
 
@@ -381,8 +419,6 @@ impl<X> AppendMicrostate<BodyProperties, SiteProperties, X, Periodic<Rectangle>>
 // Remove the cfg(not(...)) line when using this code outside the hoomd-rs/examples directory.
 #[cfg(not(feature = "bevy"))]
 fn main() -> anyhow::Result<()> {
-    use hoomd_interaction::TotalEnergy;
-
     let mut simulation = BinaryHardShapes::new()?;
     let mut hoomd_gsd_file = HoomdGsdFile::create("binary-hard-shapes.gsd")?;
 

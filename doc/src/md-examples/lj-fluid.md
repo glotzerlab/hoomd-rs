@@ -1,7 +1,7 @@
 # Lennard-Jones Fluid
 
 <script type="module">
-import init from 'https://glotzerlab.github.io/hoomd-rs/md-examples/lj-fluid.js'
+import init from './lj-fluid.js'
 {{#include ../../scripts/init-wasm-canvas.js}}
 </script>
 {{#include ../../scripts/canvas.html}}

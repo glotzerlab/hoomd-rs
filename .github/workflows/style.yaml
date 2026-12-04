@@ -21,7 +21,7 @@ env:
 
 jobs:
   cargo-check-clippy:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
     steps:
@@ -34,14 +34,23 @@ jobs:
     - name: Configure Rust
       uses: dtolnay/rust-toolchain@3c5f7ea28cd621ae0bf5283f0e981fb97b8a7af9
       with:
-        toolchain: 1.98.0
+        toolchain: 1.100.1
         targets: wasm32-unknown-unknown
         components: clippy
+    - name: Check rust installation
+      run: rustup toolchain list
+    # extra toolchains occur on some actions runners but not others, resulting in cache misses
+    - name: Remove extra rust toolchains
+      run: >
+        for toolchain in $(rustup toolchain list | grep -v default); do
+            rustup toolchain uninstall "$toolchain"
+        done
     - name: Cache
-      uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+      uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       with:
-        key: ${{ hashFiles('Cargo.lock') }}
+        key: clippy-${{ hashFiles('Cargo.lock') }}
         cache-bin: false
+        add-job-id-key: false
         save-if: ${{ github.ref != 'refs/heads/trunk' }}
 
     # Check all targets in debug and release modes
@@ -115,7 +124,7 @@ jobs:
         --keep-going
 
   cargo-fmt:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
     steps:
@@ -133,7 +142,7 @@ jobs:
     - run: cargo +nightly-2025-09-17 fmt --all --check
 
   prek:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
     steps:
@@ -142,12 +151,12 @@ jobs:
       with:
         persist-credentials: false
     - name: prek
-      uses: j178/prek-action@4e14d07f9231acabce116ccfca13b13dd9755ece # v3.0.0
+      uses: j178/prek-action@ffc18817213fd6a7359ef0c4a8f3bcbc1590bee2 # v3.1.2
       with:
-        prek-version: '0.3.8'
+        prek-version: 'v0.6.0'
 
   zizmor:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
     steps:
@@ -157,7 +166,7 @@ jobs:
         persist-credentials: false
 
     - name: Run zizmor
-      uses: zizmorcore/zizmor-action@70fb788f84895a7701f5643d103d587e460b5c99 # v0.6.3
+      uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
       with:
         advanced-security: false
 
@@ -166,7 +175,7 @@ jobs:
     name: All style checks
     if: always()
     needs: [cargo-check-clippy, cargo-fmt, prek, zizmor]
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
 
     steps:
     - run: jq --exit-status 'all(.result == "success")' <<< "${NEEDS}"

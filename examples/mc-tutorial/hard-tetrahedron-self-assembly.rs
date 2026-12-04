@@ -12,7 +12,7 @@ use hoomd_interaction::{
     univariate::OverlapPenalty,
 };
 use hoomd_mc::{
-    QuickCompress, QuickInsert, Rotate, Sweep, Translate, Trial, Tune,
+    Count, QuickCompress, QuickInsert, Rotate, Sweep, Translate, Trial,
     TuneOptions, UniformIn,
 };
 use hoomd_microstate::{
@@ -20,6 +20,7 @@ use hoomd_microstate::{
 };
 use hoomd_simulation::{Simulation, macrostate::Isothermal};
 use hoomd_spatial::VecCell;
+use hoomd_utility::positive_real;
 use hoomd_vector::{self, Cartesian, Versor};
 // ANCHOR_END: use
 
@@ -30,6 +31,9 @@ type BodyProperties = OrientedPoint<PositionVector, Orientation>;
 type SiteProperties = OrientedPoint<PositionVector, Orientation>;
 // ANCHOR_END: type_aliases
 
+const INITIALIZE_TUNE_EVERY_STEPS: u64 = 100;
+const EQUILIBRATE_TUNE_EVERY_STEPS: u64 = 2_000;
+
 // ANCHOR: simulation_new
 impl HardTetrahedronSelfAssembly {
     /// Construct a new hard tetrahedron self-assembly simulation.
@@ -39,8 +43,8 @@ impl HardTetrahedronSelfAssembly {
         let initial_packing_fraction = 0.3;
         let target_packing_fraction = 0.50;
         let n_bodies = 256;
-        let maximum_distance = 0.04;
-        let maximum_rotation = 0.04;
+        const MAXIMUM_DISTANCE: f64 = 0.04;
+        const MAXIMUM_ROTATION: f64 = 0.04;
         let macrostate = Isothermal { temperature: 1.0 };
         // ANCHOR_END: parameters
 
@@ -79,11 +83,11 @@ impl HardTetrahedronSelfAssembly {
             .try_build()?;
 
         let translate =
-            Translate::with_maximum_distance(maximum_distance.try_into()?);
+            Translate::with_maximum_distance(positive_real!(MAXIMUM_DISTANCE));
         let translate_sweep = Sweep(translate);
 
         let rotate =
-            Rotate::with_maximum_rotation(maximum_rotation.try_into()?);
+            Rotate::with_maximum_rotation(positive_real!(MAXIMUM_ROTATION));
         let rotate_sweep = Sweep(rotate);
 
         let distribution = UniformIn {
@@ -101,7 +105,7 @@ impl HardTetrahedronSelfAssembly {
             interaction: ApproximateShapeOverlap::new(
                 Convex(tetrahedron),
                 OverlapPenalty::default(),
-                0.01.try_into()?,
+                positive_real!(0.01),
             ),
             r_cut: hamiltonian.maximum_interaction_range(),
         };
@@ -115,6 +119,8 @@ impl HardTetrahedronSelfAssembly {
             hamiltonian,
             translate_sweep,
             rotate_sweep,
+            translate_tune_count: Count::default(),
+            rotate_tune_count: Count::default(),
             quick_compress,
             quick_insert,
             macrostate,
@@ -138,6 +144,10 @@ struct HardTetrahedronSelfAssembly {
     translate_sweep: Sweep<Translate<PositionVector>>,
     /// Trial moves to apply.
     rotate_sweep: Sweep<Rotate<Orientation>>,
+    /// Translate move counts since the last tuning.
+    translate_tune_count: Count,
+    /// Rotate move counts since the last tuning.
+    rotate_tune_count: Count,
     /// Temperature set point.
     macrostate: Isothermal,
     /// Quick compress algorithm.
@@ -193,37 +203,34 @@ impl HardTetrahedronSelfAssembly {
                 .apply(&mut self.microstate, &self.overlap_penalty_hamiltonian);
         }
 
-        self.translate_sweep.apply(
-            &mut self.microstate,
-            &self.overlap_penalty_hamiltonian,
-            &Isothermal { temperature: 1.0 },
-        );
-
-        self.rotate_sweep.apply(
-            &mut self.microstate,
-            &self.overlap_penalty_hamiltonian,
-            &Isothermal { temperature: 1.0 },
-        );
-
         if self.quick_compress.is_complete() {
-            self.translate_sweep.tune_with_options(
-                &self.microstate,
-                &self.hamiltonian,
-                &self.macrostate,
-                &TuneOptions::default(),
-            );
-            self.rotate_sweep.tune_with_options(
-                &self.microstate,
-                &self.hamiltonian,
-                &self.macrostate,
-                &TuneOptions::default(),
-            );
-
             self.phase = Phase::Equilibrate;
             println!(
                 "Initialization complete at step {}.",
                 self.microstate.step()
             );
+
+            return Ok(());
+        }
+
+        self.translate_tune_count += self.translate_sweep.apply(
+            &mut self.microstate,
+            &self.overlap_penalty_hamiltonian,
+            &Isothermal { temperature: 1.0 },
+        );
+
+        self.rotate_tune_count += self.rotate_sweep.apply(
+            &mut self.microstate,
+            &self.overlap_penalty_hamiltonian,
+            &Isothermal { temperature: 1.0 },
+        );
+
+        if self
+            .microstate
+            .step()
+            .is_multiple_of(INITIALIZE_TUNE_EVERY_STEPS)
+        {
+            self.tune_move_sizes();
         }
 
         if self.step() >= 20_000 {
@@ -240,17 +247,48 @@ impl HardTetrahedronSelfAssembly {
     }
 
     fn equilibrate(&mut self) {
-        self.translate_sweep.apply(
+        self.translate_tune_count += self.translate_sweep.apply(
             &mut self.microstate,
             &self.hamiltonian,
             &self.macrostate,
         );
 
-        self.rotate_sweep.apply(
+        self.rotate_tune_count += self.rotate_sweep.apply(
             &mut self.microstate,
             &self.hamiltonian,
             &self.macrostate,
         );
+
+        if self
+            .microstate
+            .step()
+            .is_multiple_of(EQUILIBRATE_TUNE_EVERY_STEPS)
+        {
+            self.tune_move_sizes();
+        }
+    }
+
+    /// Adjust the trial move sizes to achieve the target acceptance ratio.
+    fn tune_move_sizes(&mut self) {
+        let tune_options = TuneOptions::default();
+
+        if self.translate_tune_count.total() > tune_options.samples as u64 {
+            hoomd_mc::tune_by_scaling(
+                &mut self.translate_sweep.0,
+                tune_options.target_acceptance,
+                &self.translate_tune_count,
+            );
+            self.translate_tune_count = Count::default();
+        }
+
+        if self.rotate_tune_count.total() > tune_options.samples as u64 {
+            hoomd_mc::tune_by_scaling(
+                &mut self.rotate_sweep.0,
+                tune_options.target_acceptance,
+                &self.rotate_tune_count,
+            );
+            self.rotate_tune_count = Count::default();
+        }
     }
 }
 // ANCHOR_END: remainder
