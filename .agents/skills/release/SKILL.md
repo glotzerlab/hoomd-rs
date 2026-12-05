@@ -86,33 +86,32 @@ open a pull request.
     All pull request checks must pass before continuing.
 16. Ask the user to confirm that the branch looks OK to merge, tag, and push.
 17. Merge the pull request: `gh pr merge --admin --delete-branch --merge`.
-18. Switch to trunk and update: `git switch trunk` then `git pull --ff-only`.
-19. Check that the current branch is `trunk` and that HEAD is the release merge commit:
+18. Check that the current branch is `trunk` and that HEAD is the release merge commit:
     `git log -1 --format=%s` must show
     `Merge pull request #<N> from glotzerlab/release-<version>`.
 
 ## Phase 3: Tag and publish
 
-20. Make the release tag: `git tag -a <version> -m "hoomd-rs <version>"`.
-21. Push the release tag: `git push origin <version>` (there is no preceding v).
+19. Make the release tag: `git tag -a <version> -m "hoomd-rs <version>"`.
+20. Push the release tag: `git push origin <version>` (there is no preceding v).
 
 GitHub Actions will trigger on the tag, upload the release to crates.io, and create a
 GitHub release.
 
-22. Find the workflow run ID: `gh run list --workflow release --branch <version>`. The
+21. Find the workflow run ID: `gh run list --workflow release --branch <version>`. The
     run may take a few minutes to appear; retry briefly if the list is empty.
-23. Remind the user to approve the workflows.
-24. Wait for it to complete: `gh run watch <ID> --interval 10 --exit-status`.
-25. Check that the GitHub release posted correctly: `gh release view <version>`.
-26. Check that all hoomd-rs crates are published at `<version>`: for each crate listed in
+22. Remind the user to approve the workflows.
+23. Wait for it to complete: `gh run watch <ID> --interval 10 --exit-status`.
+24. Check that the GitHub release posted correctly: `gh release view <version>`.
+25. Check that all hoomd-rs crates are published at `<version>`: for each crate listed in
     `diff_public_api.sh` (`hoomd-<package>`), run `cargo info hoomd-<package> --quiet` in a
     temporary directory (otherwise it would read the version in `Cargo.toml`). The
     crates.io index can take a minute to update; retry before reporting a crate missing.
 
 ## Phase 4: Prepare the release notes template
 
-27. Switch to a new branch: `git switch -c template-release-notes`.
-28. Add this template to `doc/src/release-notes.md` directly below the `# Release Notes`
+26. Switch to a new branch: `git switch -c template-release-notes`.
+27. Add this template to `doc/src/release-notes.md` directly below the `# Release Notes`
     heading, above the `<version>` section:
     ```
     ## Next release
@@ -127,4 +126,4 @@ GitHub release.
 
     *Fixed:*
     ```
-29. Tell the user to commit the change and open the pull request.
+28. Tell the user to commit the change and open the pull request.
