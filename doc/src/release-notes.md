@@ -11,6 +11,9 @@
 
 *Changed:*
 
+* `[hoomd-manifold]`: Optimize `Spherical<4>::to_versor` (#487).
+* `[hoomd-mc]`: Improve translation performance for points on the 2-sphere and 3-sphere (#487).
+
 *Deprecated:*
 
 *Removed:*
@@ -18,6 +21,9 @@
 * `[hoomd-geometry]`: Removed `ConvexSurfaceMesh2d::construct_convex_hull`. Use `ConvexHull::convex_hull` (#426).
 
 *Fixed:*
+
+* `[hoomd-manifold]`: Sample `SphericalDisk<4>` uniformly in volume, independent of the disk center (#487).
+* `[hoomd-spatial]`: Correct conversion from geodesic distances to Euclidean chord distances in `SphericalVecCell` (#487).
 
 ## 1.5.1 (2026-12-02)
 
