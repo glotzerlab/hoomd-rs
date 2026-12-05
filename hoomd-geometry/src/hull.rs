@@ -19,8 +19,8 @@ use hoomd_vector::{Cartesian, Cross, InnerProduct};
 /// The side of an oriented hyperplane a point lies on.
 ///
 /// The vertices of a simplex $`(v_0, \ldots, v_{N-1})`$ in `N`-dimensional space,
-/// along with a query point $`x`$, define a simplex. This simplex spans a hyperplane,
-/// which divides the space into three regions: `Above`, `Below`, and `On` . `Above` is
+/// along with a query point $`x`$, define a simplex. This `N` points span a hyperplane,
+/// which divides the space into three regions: `Above`, `Below`, and `On`. `Above` is
 /// the half-space in which the following determinant is positive:
 ///
 /// ```math
@@ -34,7 +34,7 @@ use hoomd_vector::{Cartesian, Cross, InnerProduct};
 /// dimensions, `Above` lies to the left of a directed edge and `Below` lies to the
 /// right. [`Side::On`] is exact up to floating-point precision, and indicates that the
 /// point lies in the hyperplane itself, collinear with an edge or coplanar with a
-/// a triangle.
+/// triangle.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 #[expect(clippy::exhaustive_enums, reason = "Variants describe all of space.")]
 pub enum Side {
@@ -53,7 +53,7 @@ pub enum Side {
 /// Signed zeros both map to [`Side::On`]. Any non-finite value maps to `None`.
 #[inline]
 fn sign(value: f64) -> Option<Side> {
-    let ordering = value.partial_cmp(&0.0)?;
+    let ordering = (value + 0.0).total_cmp(&0.0); // -0.0 should also be Side::On
     if !value.is_finite() {
         return None;
     }
@@ -224,7 +224,7 @@ where
     /// Check on which side of the facet a point lies.
     ///
     /// Returns [`Side::Above`] when `point` lies strictly on the positive side
-    /// of the the facet (determined by vertex order), [`Side::Below`] when
+    /// of the facet (determined by vertex order), [`Side::Below`] when
     /// it lies strictly on the opposite side, and [`Side::On`] when it lies
     /// exactly in the hyperplane.
     ///
@@ -308,9 +308,10 @@ pub trait ConvexHull<const N: usize> {
     /// order: counter-clockwise in two dimensions, and in the order of the
     /// input in three dimensions and higher. Each facet is a set of indices
     /// into the given points: an edge (`Facet<2>`) in two dimensions and a
-    /// triangle (`Facet<3>`) in three. The facets are bound to the given
-    /// points; resolve the vertices of a facet with [`Facet::as_simplex`].
-    /// Facets are oriented with outward normals: every point of the hull lies
+    /// triangle (`Facet<3>`) in three. The facets are bound to the input point set,
+    /// so you may resolve the vertices of a facet with [`Facet::as_simplex`]. A simple
+    /// way to get facet indices solely into the hull's points is to compute the hull
+    /// twice. Facets are oriented with outward normals: every point of the hull lies
     /// [`Side::Below`] or [`Side::On`] each of them.
     ///
     /// # Errors
@@ -365,6 +366,9 @@ impl ConvexHull<2> for [Cartesian<2>] {
     /// Returns [`Error::NotFinite`] when any coordinate of the input is not finite,
     /// and [`Error::DegeneratePolytope`] when the points do not span the plane
     /// (fewer than three points, or all collinear).
+    /// # Panics
+    ///
+    /// Panics if the orientation determinant becomes non-finite during sorting.
     #[inline]
     fn convex_hull(&self) -> Result<(Vec<Cartesian<2>>, Vec<Facet<'_, 2>>), Error> {
         // Pair each point with its index, so that the facets can refer to the input pts
@@ -383,22 +387,18 @@ impl ConvexHull<2> for [Cartesian<2>] {
         // as it is always on the hull.
         let anchor_idx = points
             .iter()
-            .position_min_by(|(a, _), (b, _)| {
-                // Compare y-coordinates, then x.
-                a[1].total_cmp(&b[1]).then(a[0].total_cmp(&b[0]))
-            })
+            .position_min_by(|(a, _), (b, _)| compare_y_then_x(a, b))
             .expect("there are at least three points");
         points.swap(0, anchor_idx);
         let anchor = points[0].0;
+        points.retain(|&(point, index)| point != anchor || index == anchor_idx);
+        if points.len() < 3 {
+            return Err(Error::DegeneratePolytope);
+        }
 
-        // Sort the remainder of the slice in-place
-        points[1..].sort_unstable_by(|&(a, _), &(b, _)| {
-            let (a0, a1) = get_graham_key(a, anchor);
-            let (b0, b1) = get_graham_key(b, anchor);
-            a0.total_cmp(&b0).then(a1.total_cmp(&b1))
-        });
+        points[1..].sort_unstable_by(|(a, _), (b, _)| compare_graham_rays(anchor, a, b));
 
-        // Now vertices[..2] is an edge on the hull. Initialize counters for the hull length
+        // Now points[..2] is an edge on the hull. Initialize counters for the hull length
         // and number of vertices on the hull
         let mut n_vertices_on_hull = 2;
         let mut next_candidate = 2;
@@ -413,7 +413,7 @@ impl ConvexHull<2> for [Cartesian<2>] {
                 if Cartesian::<2>::orientation(&[p, n], &c)? == Side::Above {
                     break;
                 }
-                // Point n is not to the left of the edge, so it lies inside the hull
+                // Point c is not to the left of the edge, so it lies inside the hull
                 n_vertices_on_hull -= 1;
             }
             // Swap the vertex c onto the end of the hull, extending it by one
@@ -441,11 +441,25 @@ impl ConvexHull<2> for [Cartesian<2>] {
     }
 }
 
-/// Get the key for a lexicographic order of points with respect to an anchor.
+/// Lexographically compare a pair of points by `(y, x)`, ignoring signed zeros.
 #[inline]
-fn get_graham_key(p: Cartesian<2>, anchor: Cartesian<2>) -> (f64, f64) {
-    let diff = p - anchor;
-    (f64::atan2(diff[1], diff[0]), diff.dot(&diff))
+fn compare_y_then_x(a: &Cartesian<2>, b: &Cartesian<2>) -> Ordering {
+    (a[1] + 0.0)
+        .total_cmp(&(b[1] + 0.0))
+        .then_with(|| (a[0] + 0.0).total_cmp(&(b[0] + 0.0)))
+}
+
+/// Compare nonzero rays from the lowest, leftmost point in polar order.
+#[inline]
+fn compare_graham_rays(anchor: Cartesian<2>, a: &Cartesian<2>, b: &Cartesian<2>) -> Ordering {
+    match Cartesian::<2>::orientation(&[anchor, *a], b)
+        .expect("Graham scan orientation must be finite")
+    {
+        Side::Above => Ordering::Less,
+        Side::Below => Ordering::Greater,
+        // Increasing y, then x, orders points on the same ray nearest first.
+        Side::On => compare_y_then_x(a, b),
+    }
 }
 
 impl ConvexHull<3> for [Cartesian<3>] {
@@ -626,7 +640,7 @@ pub(crate) fn incremental_hull(
 /// Returns [`Error::DegeneratePolytope`] when all points coincide, all are colinear, or
 /// all are coplanar.
 fn initial_tetrahedron(points: &[Cartesian<3>]) -> Result<(usize, usize, usize, usize), Error> {
-    // a is the lowest, leftmost point in the set
+    // a is the lowest point in the set ordered by x, y, then z
     let a = points
         .iter()
         .position_min_by(|x, y| {
@@ -1632,6 +1646,22 @@ mod tests {
         check!(sign(-1.0) == Some(Side::Below));
         check!(sign(f64::MIN_POSITIVE) == Some(Side::Above));
         check!(sign(-f64::MIN_POSITIVE) == Some(Side::Below));
+    }
+
+    #[test]
+    fn test_hull_nearly_collinear_edge() {
+        let points = [[0.0, 0.0], [1.0, 0.0], [-1e-20, 1.0], [0.0, 2.0]].map(Cartesian::from);
+        let (vertices, facets) = points.convex_hull().unwrap();
+
+        check!(vertices == [points[0], points[1], points[3], points[2]]);
+        for facet in &facets {
+            for point in &points {
+                check!(matches!(
+                    facet.orientation(point),
+                    Ok(Side::Below | Side::On)
+                ));
+            }
+        }
     }
 
     #[rstest]

@@ -600,7 +600,6 @@ impl<const N: usize> Distribution<Cartesian<N>> for Hypercuboid<N> {
 }
 
 #[cfg(test)]
-#[expect(clippy::used_underscore_binding, reason = "Required for const tests.")]
 mod tests {
     use super::*;
     use approxim::assert_relative_eq;

@@ -789,10 +789,6 @@ where
     }
 }
 
-#[expect(
-    clippy::used_underscore_binding,
-    reason = "Used for const parameterization."
-)]
 #[cfg(test)]
 mod tests {
     use assert2::{assert, check};

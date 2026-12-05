@@ -4,8 +4,9 @@ There are more *hoomd-rs* crates not highlighted in this user guide.
 Here are links to the documentation for every *hoomd-rs* crate:
 
 - [hoomd-bevy](../api/hoomd_bevy/index.html): Facilitate visual, interactive simulations.
-- [hoomd-gsd](../api/hoomd_gsd/index.html): Read and write GSD files.
+- [hoomd-derive](../api/hoomd_derive/index.html): Derive macros for *hoomd-rs* traits.
 - [hoomd-geometry](../api/hoomd_geometry/index.html): Define geometric shapes and operate on them.
+- [hoomd-gsd](../api/hoomd_gsd/index.html): Read and write GSD files.
 - [hoomd-interaction](../api/hoomd_interaction/index.html): Define interaction models and apply them to the system's microstate.
 - [hoomd-linear-algebra](../api/hoomd_linear_algebra/index.html): Linear algebra methods used by other *hoomd-rs* crates.
 - [hoomd-manifold](../api/hoomd_manifold/index.html): Define points in curved space and operate on them.

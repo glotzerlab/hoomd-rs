@@ -1,7 +1,7 @@
 # Melt an ideal hexagonal structure of hexagons
 
 <script type="module">
-import init from 'https://glotzerlab.github.io/hoomd-rs/mc-examples/crystal-stability.js'
+import init from './crystal-stability.js'
 {{#include ../../scripts/init-wasm-canvas.js}}
 </script>
 {{#include ../../scripts/canvas.html}}

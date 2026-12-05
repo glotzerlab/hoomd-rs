@@ -1,7 +1,7 @@
 # Polydisperse Hard Disk Model
 
 <script type="module">
-import init from 'https://glotzerlab.github.io/hoomd-rs/mc-tutorial/polydisperse-hard-disk-model.js'
+import init from './polydisperse-hard-disk-model.js'
 {{#include ../../scripts/init-wasm-canvas.js}}
 </script>
 {{#include ../../scripts/canvas.html}}
