@@ -17,7 +17,7 @@ use hoomd_interaction::{
     univariate::{Boxcar, Expanded, OverlapPenalty},
 };
 use hoomd_mc::{
-    QuickCompress, QuickInsert, Rotate, Sweep, Translate, TuneOptions,
+    Count, QuickCompress, QuickInsert, Rotate, Sweep, Translate, TuneOptions,
     UniformIn,
 };
 use hoomd_microstate::{
@@ -35,6 +35,9 @@ type Orientation = Angle;
 type BodyProperties = OrientedPoint<PositionVector, Orientation>;
 type SiteProperties = OrientedPoint<PositionVector, Orientation>;
 // ANCHOR_END: type_aliases
+
+const INITIALIZE_TUNE_EVERY_STEPS: u64 = 100;
+const EQUILIBRATE_TUNE_EVERY_STEPS: u64 = 2_000;
 
 // ANCHOR: place_seed
 impl SeededSelfAssembly {
@@ -206,6 +209,8 @@ impl SeededSelfAssembly {
             hamiltonian,
             translate_sweep,
             rotate_sweep,
+            translate_tune_count: Count::default(),
+            rotate_tune_count: Count::default(),
             quick_insert,
             quick_compress,
             macrostate,
@@ -229,47 +234,38 @@ impl SeededSelfAssembly {
                 .apply(&mut self.microstate, &self.overlap_penalty_hamiltonian);
         }
 
-        self.translate_sweep.apply_with_filter(
-            &mut self.microstate,
-            &self.overlap_penalty_hamiltonian,
-            &Isothermal { temperature: 1.0 },
-            |body| body.tag >= self.seed_size,
-        );
-
-        self.rotate_sweep.apply_with_filter(
-            &mut self.microstate,
-            &self.overlap_penalty_hamiltonian,
-            &Isothermal { temperature: 1.0 },
-            |body| body.tag >= self.seed_size,
-        );
-        // ANCHOR_END: initialize
-
-        // ANCHOR: tune
         if self.quick_compress.is_complete() {
-            self.translate_sweep.tune_with_options_and_filter(
-                &self.microstate,
-                &self.hamiltonian,
-                &self.macrostate,
-                &TuneOptions::default(),
-                |body| body.tag >= self.seed_size,
-            );
-            self.rotate_sweep.tune_with_options_and_filter(
-                &self.microstate,
-                &self.hamiltonian,
-                &self.macrostate,
-                &TuneOptions::default(),
-                |body| body.tag >= self.seed_size,
-            );
-
             self.phase = Phase::Equilibrate;
             println!(
                 "Initialization complete at step {}.",
                 self.microstate.step()
             );
-        }
-        // ANCHOR_END: tune
 
-        // ANCHOR: initialize_remainder
+            return Ok(());
+        }
+
+        self.translate_tune_count += self.translate_sweep.apply_with_filter(
+            &mut self.microstate,
+            &self.overlap_penalty_hamiltonian,
+            &Isothermal { temperature: 1.0 },
+            |body| body.tag >= self.seed_size,
+        );
+
+        self.rotate_tune_count += self.rotate_sweep.apply_with_filter(
+            &mut self.microstate,
+            &self.overlap_penalty_hamiltonian,
+            &Isothermal { temperature: 1.0 },
+            |body| body.tag >= self.seed_size,
+        );
+
+        if self
+            .microstate
+            .step()
+            .is_multiple_of(INITIALIZE_TUNE_EVERY_STEPS)
+        {
+            self.tune_move_sizes();
+        }
+
         if self.step() >= 20_000 {
             let n = self.microstate.bodies().len();
             let target_n = self.quick_insert.target();
@@ -282,26 +278,57 @@ impl SeededSelfAssembly {
 
         Ok(())
     }
-    // ANCHOR_END: initialize_remainder
+    // ANCHOR_END: initialize
 
     // ANCHOR: equilibrate
     fn equilibrate(&mut self) {
-        self.translate_sweep.apply_with_filter(
+        self.translate_tune_count += self.translate_sweep.apply_with_filter(
             &mut self.microstate,
             &self.hamiltonian,
             &self.macrostate,
             |body| body.tag >= self.seed_size,
         );
 
-        self.rotate_sweep.apply_with_filter(
+        self.rotate_tune_count += self.rotate_sweep.apply_with_filter(
             &mut self.microstate,
             &self.hamiltonian,
             &self.macrostate,
             |body| body.tag >= self.seed_size,
         );
+
+        if self
+            .microstate
+            .step()
+            .is_multiple_of(EQUILIBRATE_TUNE_EVERY_STEPS)
+        {
+            self.tune_move_sizes();
+        }
+    }
+    // ANCHOR_END: equilibrate
+
+    /// Adjust the trial move sizes to achieve the target acceptance ratio.
+    fn tune_move_sizes(&mut self) {
+        let tune_options = TuneOptions::default();
+
+        if self.translate_tune_count.total() > tune_options.samples as u64 {
+            hoomd_mc::tune_by_scaling(
+                &mut self.translate_sweep.0,
+                tune_options.target_acceptance,
+                &self.translate_tune_count,
+            );
+            self.translate_tune_count = Count::default();
+        }
+
+        if self.rotate_tune_count.total() > tune_options.samples as u64 {
+            hoomd_mc::tune_by_scaling(
+                &mut self.rotate_sweep.0,
+                tune_options.target_acceptance,
+                &self.rotate_tune_count,
+            );
+            self.rotate_tune_count = Count::default();
+        }
     }
 }
-// ANCHOR_END: equilibrate
 
 #[cfg_attr(feature = "bevy", derive(Resource))]
 struct SeededSelfAssembly {
@@ -318,6 +345,10 @@ struct SeededSelfAssembly {
     translate_sweep: Sweep<Translate<PositionVector>>,
     /// Trial moves to apply.
     rotate_sweep: Sweep<Rotate<Orientation>>,
+    /// Translate move counts since the last tuning.
+    translate_tune_count: Count,
+    /// Rotate move counts since the last tuning.
+    rotate_tune_count: Count,
     /// Temperature set point.
     macrostate: Isothermal,
     /// Quick insert algorithm.

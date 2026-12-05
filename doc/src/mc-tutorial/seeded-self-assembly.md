@@ -1,7 +1,7 @@
 # Seeded Self-Assembly
 
 <script type="module">
-import init from 'https://glotzerlab.github.io/hoomd-rs/mc-tutorial/seeded-self-assembly.js'
+import init from './seeded-self-assembly.js'
 {{#include ../../scripts/init-wasm-canvas.js}}
 </script>
 {{#include ../../scripts/canvas.html}}
@@ -99,8 +99,6 @@ tracks the number of bodies in the crystal seed.
 
 ### Initialize
 
-#### QuickInsert, QuickCompress, and Apply Trial Moves
-
 As in [Patchy Particle Self-Assembly], the `initialize()` method inserts bodies
 randomly, then compresses the simulation to the target density:
 ```rust,ignore
@@ -118,20 +116,11 @@ and sites (`body.item.sites`). The filter must be applied separately
 in `quick_compress.apply`, `translate_sweep.apply_with_filter`, and
 `rotate_sweep.apply_with_filter`.
 
-#### Tune Trial Move Sizes
+The filtered sweeps return the move counts of only the non-seed bodies. As in
+[Hard Ellipse Self-Assembly], accumulate these counts and periodically call
+`tune_move_sizes` to tune the trial move sizes while the simulation progresses.
 
-After initializing, tune the trial move sizes with the same filter:
-```rust,ignore
-{{#rustdoc_include ../../../examples/mc-tutorial/seeded-self-assembly.rs:tune}}
-```
-
-#### More Initialization
-
-The remainder of the `initialize` method is identical to that in [Patchy
-Particle Self-Assembly]:
-```rust,ignore
-{{#rustdoc_include ../../../examples/mc-tutorial/seeded-self-assembly.rs:initialize_remainder}}
-```
+[Hard Ellipse Self-Assembly]: hard-ellipse-self-assembly.md
 
 ### Equilibrate
 

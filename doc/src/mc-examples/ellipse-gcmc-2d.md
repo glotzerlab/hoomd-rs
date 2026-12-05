@@ -1,7 +1,7 @@
 # Grand canonical ensemble simulation of ellipses (2D)
 
 <script type="module">
-import init from 'https://glotzerlab.github.io/hoomd-rs/mc-examples/ellipse-gcmc-2d.js'
+import init from './ellipse-gcmc-2d.js'
 {{#include ../../scripts/init-wasm-canvas.js}}
 </script>
 {{#include ../../scripts/canvas.html}}

@@ -1,5 +1,5 @@
 [tool.bumpversion]
-current_version = "1.4.0"
+current_version = "1.5.1"
 
 [[tool.bumpversion.files]]
 filename = "Cargo.toml"
@@ -73,6 +73,11 @@ search = "/{current_version}/"
 replace = "/{new_version}/"
 
 [[tool.bumpversion.files]]
+filename = "hoomd-order/README.md"
+search = "/{current_version}/"
+replace = "/{new_version}/"
+
+[[tool.bumpversion.files]]
 filename = "hoomd-rand/README.md"
 search = "/{current_version}/"
 replace = "/{new_version}/"
@@ -94,6 +99,11 @@ replace = "/{new_version}/"
 
 [[tool.bumpversion.files]]
 filename = "hoomd-vector/README.md"
+search = "/{current_version}/"
+replace = "/{new_version}/"
+
+[[tool.bumpversion.files]]
+filename = "hoomd-workspace/README.md"
 search = "/{current_version}/"
 replace = "/{new_version}/"
 

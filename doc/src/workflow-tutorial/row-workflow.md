@@ -40,7 +40,7 @@ to correctly configure the number of threads:
 ```toml
 launchers = ["rayon"]
 ```
-also set `threads_per_process` to a non-default value:
+Also set `threads_per_process` to a non-default value:
 ```toml
 resources.threads_per_process = 1
 ```
@@ -52,11 +52,13 @@ resources.threads_per_process = 1
 > *extremely slowly*.
 
 How should you choose `threads_per_process`? Most of *hoomd-rs* uses only
-1 thread, so start thre. In the current release, only `hoomd_mc::ParallelSweep`
+1 thread, so start there. In the current release, only `hoomd_mc::ParallelSweep`
 and `hoomd_md::UpdateNetForce*` use multiple threads. Benchmark and see how your
 model scales before submitting a set of jobs to a cluster. You would waste your own
 time if you requested `threads_per_process=32`, but your model ran even
-faster with `threads_per_process=8`.
+faster with `threads_per_process=8`. You can run
+`RAYON_NUM_THREADS=<N> target/release/action benchmark <directory>` to test the
+simulation model's performance.
 
 ### Maximum Size
 

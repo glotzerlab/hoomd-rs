@@ -1,7 +1,7 @@
 # Patchy Body (2D)
 
 <script type="module">
-import init from 'https://glotzerlab.github.io/hoomd-rs/md-examples/patchy-body-2d.js'
+import init from './patchy-body-2d.js'
 {{#include ../../scripts/init-wasm-canvas.js}}
 </script>
 {{#include ../../scripts/canvas.html}}

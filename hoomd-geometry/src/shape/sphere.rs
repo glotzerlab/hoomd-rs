@@ -459,10 +459,6 @@ impl<const N: usize> Distribution<Cartesian<N>> for Hypersphere<N> {
 
 #[cfg(test)]
 #[expect(
-    clippy::used_underscore_binding,
-    reason = "Used in test parameterization."
-)]
-#[expect(
     clippy::unreadable_literal,
     reason = "exact test results need not be readable"
 )]
