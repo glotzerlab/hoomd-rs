@@ -129,7 +129,7 @@ impl<T> VecWithTags<T> {
 
     /// True when any items are stored.
     #[cfg(test)]
-    fn is_empty(&self) -> bool {
+    const fn is_empty(&self) -> bool {
         self.items.is_empty()
     }
 
