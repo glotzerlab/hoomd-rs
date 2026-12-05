@@ -8,6 +8,8 @@
 * `[hoomd-geometry]`: New `ConvexSurfaceMesh3d` type for explicit convex faceted bodies in three dimensions (#426).
 * `[hoomd-geometry]`: Add `ConvexPolyhedron::icosahedron` and `ConvexPolyhedron::dodecahedron` (#426).
 * `[hoomd-geometry]`: Add `Error::NotFinite`, returned by convex hull construction when a coordinate is not finite (#426).
+* `[hoomd-geometry]`: Add an internal four-dimensional orientation predicate with an exact arithmetic fallback (#427).
+* `[hoomd-utility]`: Add `Dyad` to exactly decompose finite floating point numbers into an integer mantissa and a power-of-two exponent (#427).
 
 *Changed:*
 
