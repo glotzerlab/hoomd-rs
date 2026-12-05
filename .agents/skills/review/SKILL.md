@@ -1,6 +1,6 @@
 ---
 name: review
-description: Review code changes.
+description: Review hoomd-rs code changes.
 disable-model-invocation: true
 ---
 
