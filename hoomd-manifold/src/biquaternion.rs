@@ -548,8 +548,8 @@ impl MulAssign<f64> for Biquaternion {
     #[inline]
     fn mul_assign(&mut self, rhs: f64) {
         let rhs_complex = Complex::new(rhs, 0.0);
-        for n in 0..3 {
-            self.vector[n] *= rhs_complex;
+        for component in &mut self.vector {
+            *component *= rhs_complex;
         }
         self.scalar *= rhs_complex;
     }
@@ -592,8 +592,8 @@ impl DivAssign<f64> for Biquaternion {
     #[inline]
     fn div_assign(&mut self, rhs: f64) {
         let rhs_complex = Complex::new(rhs, 0.0);
-        for n in 0..3 {
-            self.vector[n] /= rhs_complex;
+        for component in &mut self.vector {
+            *component /= rhs_complex;
         }
         self.scalar /= rhs_complex;
     }

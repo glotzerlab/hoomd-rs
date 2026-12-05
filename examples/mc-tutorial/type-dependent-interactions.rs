@@ -18,7 +18,7 @@ use hoomd_interaction::{
     },
 };
 use hoomd_mc::{
-    QuickCompress, QuickInsert, Sweep, Translate, Trial, Tune, TuneOptions,
+    Count, QuickCompress, QuickInsert, Sweep, Translate, Trial, TuneOptions,
     UniformIn,
 };
 use hoomd_microstate::{AppendMicrostate, Site};
@@ -37,6 +37,9 @@ use hoomd_vector::{Cartesian, Metric};
 type PositionVector = Cartesian<2>;
 type BodyProperties = Point<PositionVector>;
 // ANCHOR_END: type_aliases
+
+const INITIALIZE_TUNE_EVERY_STEPS: u64 = 100;
+const EQUILIBRATE_TUNE_EVERY_STEPS: u64 = 2_000;
 
 // ANCHOR: type
 #[derive(Clone, Copy, Default, PartialEq, VariantNames)]
@@ -201,6 +204,7 @@ impl TypeDependentInteractions {
             overlap_penalty_hamiltonian,
             hamiltonian,
             translate_sweep,
+            translate_tune_count: Count::default(),
             quick_insert_a,
             quick_insert_b,
             quick_compress,
@@ -223,6 +227,8 @@ struct TypeDependentInteractions {
     hamiltonian: PairwiseCutoff<SitePairInteraction>,
     /// Trial moves to apply.
     translate_sweep: Sweep<Translate<PositionVector>>,
+    /// Translate move counts since the last tuning.
+    translate_tune_count: Count,
     /// Temperature set point.
     macrostate: Isothermal,
     /// Quick insert algorithm for A bodies.
@@ -281,25 +287,28 @@ impl TypeDependentInteractions {
                 .apply(&mut self.microstate, &self.overlap_penalty_hamiltonian);
         }
 
-        self.translate_sweep.apply(
-            &mut self.microstate,
-            &self.overlap_penalty_hamiltonian,
-            &Isothermal { temperature: 1.0 },
-        );
-
         if self.quick_compress.is_complete() {
-            self.translate_sweep.tune_with_options(
-                &self.microstate,
-                &self.hamiltonian,
-                &self.macrostate,
-                &TuneOptions::default(),
-            );
-
             self.phase = Phase::Equilibrate;
             println!(
                 "Initialization complete at step {}.",
                 self.microstate.step()
             );
+
+            return Ok(());
+        }
+
+        self.translate_tune_count += self.translate_sweep.apply(
+            &mut self.microstate,
+            &self.overlap_penalty_hamiltonian,
+            &Isothermal { temperature: 1.0 },
+        );
+
+        if self
+            .microstate
+            .step()
+            .is_multiple_of(INITIALIZE_TUNE_EVERY_STEPS)
+        {
+            self.tune_move_sizes();
         }
 
         if self.step() >= 20_000 {
@@ -317,11 +326,33 @@ impl TypeDependentInteractions {
     }
 
     fn equilibrate(&mut self) {
-        self.translate_sweep.apply(
+        self.translate_tune_count += self.translate_sweep.apply(
             &mut self.microstate,
             &self.hamiltonian,
             &self.macrostate,
         );
+
+        if self
+            .microstate
+            .step()
+            .is_multiple_of(EQUILIBRATE_TUNE_EVERY_STEPS)
+        {
+            self.tune_move_sizes();
+        }
+    }
+
+    /// Adjust the trial move sizes to achieve the target acceptance ratio.
+    fn tune_move_sizes(&mut self) {
+        let tune_options = TuneOptions::default();
+
+        if self.translate_tune_count.total() > tune_options.samples as u64 {
+            hoomd_mc::tune_by_scaling(
+                &mut self.translate_sweep.0,
+                tune_options.target_acceptance,
+                &self.translate_tune_count,
+            );
+            self.translate_tune_count = Count::default();
+        }
     }
 }
 

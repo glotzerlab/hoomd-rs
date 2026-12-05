@@ -1,7 +1,7 @@
 # Multi-site patchy shapes
 
 <script type="module">
-import init from 'https://glotzerlab.github.io/hoomd-rs/mc-examples/multi-site-patchy-shapes.js'
+import init from './multi-site-patchy-shapes.js'
 {{#include ../../scripts/init-wasm-canvas.js}}
 </script>
 {{#include ../../scripts/canvas.html}}
