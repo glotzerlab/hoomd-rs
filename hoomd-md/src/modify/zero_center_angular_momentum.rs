@@ -334,3 +334,162 @@ where
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use approxim::{assert_abs_diff_eq, assert_relative_eq};
+    use hoomd_microstate::property::{DynamicPoint, Point};
+    use rstest::*;
+
+    type Body2d = Body<DynamicPoint<Cartesian<2>>, Point<Cartesian<2>>>;
+
+    fn body_2d(position: [f64; 2], mass: f64, momentum: [f64; 2]) -> Body2d {
+        Body::single_site(
+            DynamicPoint {
+                position: position.into(),
+                mass,
+                momentum: momentum.into(),
+                ..Default::default()
+            },
+            Point::default(),
+        )
+    }
+
+    /// Total angular momentum about the bodies' center of mass.
+    fn angular_momentum(bodies: &[Tagged<Body2d>]) -> f64 {
+        let mut weighted_position = Cartesian::default();
+        let mut total_mass = 0.0;
+        for body in bodies {
+            let properties = &body.item.properties;
+            weighted_position += properties.position * properties.mass;
+            total_mass += properties.mass;
+        }
+        let center = weighted_position / total_mass;
+
+        bodies
+            .iter()
+            .map(|body| {
+                let properties = &body.item.properties;
+                (properties.position - center).wedge(&properties.momentum)
+            })
+            .sum()
+    }
+
+    fn total_momentum(bodies: &[Tagged<Body2d>]) -> Cartesian<2> {
+        bodies.iter().fold(Cartesian::default(), |sum, body| {
+            sum + body.item.properties.momentum
+        })
+    }
+
+    #[rstest]
+    fn two_bodies_stop_rotation(
+        #[values(1.0, 2.0)] mass_a: f64,
+        #[values([0.0, 1.0], [1.0, -1.0])] momentum_a: [f64; 2],
+        #[values(1.0, 0.5)] mass_b: f64,
+        #[values([0.0, -1.0], [0.5, 1.5])] momentum_b: [f64; 2],
+    ) -> anyhow::Result<()> {
+        let mut microstate = Microstate::builder()
+            .bodies([
+                body_2d([1.0, 0.0], mass_a, momentum_a),
+                body_2d([-1.0, 0.0], mass_b, momentum_b),
+            ])
+            .try_build()?;
+
+        microstate.zero_center_angular_momentum();
+
+        assert_abs_diff_eq!(
+            angular_momentum(microstate.bodies()),
+            0.0,
+            epsilon = 1e-14
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn many_bodies_stop_rotation_and_conserve_momentum() -> anyhow::Result<()> {
+        let mut microstate = Microstate::builder()
+            .bodies([
+                body_2d([1.0, 2.0], 1.0, [0.3, -1.2]),
+                body_2d([-2.0, 0.5], 2.5, [1.1, 0.4]),
+                body_2d([0.5, -1.5], 0.7, [-0.8, 2.0]),
+                body_2d([3.0, 1.0], 1.3, [0.0, -0.6]),
+            ])
+            .try_build()?;
+        let initial_momentum = total_momentum(microstate.bodies());
+        assert!(angular_momentum(microstate.bodies()).abs() > 1.0);
+
+        microstate.zero_center_angular_momentum();
+
+        assert_abs_diff_eq!(
+            angular_momentum(microstate.bodies()),
+            0.0,
+            epsilon = 1e-13
+        );
+        // A rigid-rotation correction about the center of mass does not change
+        // the total linear momentum.
+        assert_abs_diff_eq!(
+            total_momentum(microstate.bodies()),
+            initial_momentum,
+            epsilon = 1e-13
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn no_rotation_is_unchanged() -> anyhow::Result<()> {
+        // Purely translating bodies have no angular momentum about the center of mass.
+        let mut microstate = Microstate::builder()
+            .bodies([
+                body_2d([1.0, 0.0], 1.0, [0.5, 0.25]),
+                body_2d([-1.0, 0.0], 1.0, [0.5, 0.25]),
+            ])
+            .try_build()?;
+
+        microstate.zero_center_angular_momentum();
+
+        for body in microstate.bodies() {
+            assert_relative_eq!(body.item.properties.momentum, [0.5, 0.25].into());
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn zero_moment_of_inertia_is_unchanged() -> anyhow::Result<()> {
+        // A single body sits at the center of mass, so the system moment of
+        // inertia is zero.
+        let mut microstate = Microstate::builder()
+            .bodies([body_2d([1.0, -2.0], 1.0, [0.5, 1.0])])
+            .try_build()?;
+
+        microstate.zero_center_angular_momentum();
+
+        let momentum = microstate.bodies()[0].item.properties.momentum;
+        assert_relative_eq!(momentum, [0.5, 1.0].into());
+        Ok(())
+    }
+
+    #[test]
+    fn filter_selects_bodies() -> anyhow::Result<()> {
+        let mut microstate = Microstate::builder()
+            .bodies([
+                body_2d([1.0, 0.0], 1.0, [0.0, 1.0]),
+                body_2d([-1.0, 0.0], 1.0, [0.0, -1.0]),
+                body_2d([0.0, 3.0], 1.0, [2.0, 0.0]),
+            ])
+            .try_build()?;
+
+        microstate.zero_center_angular_momentum_with_filter(|b| b.tag < 2);
+
+        assert_abs_diff_eq!(
+            angular_momentum(&microstate.bodies()[..2]),
+            0.0,
+            epsilon = 1e-14
+        );
+        assert_relative_eq!(
+            microstate.bodies()[2].item.properties.momentum,
+            [2.0, 0.0].into()
+        );
+        Ok(())
+    }
+}
