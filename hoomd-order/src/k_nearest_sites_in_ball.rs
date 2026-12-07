@@ -243,12 +243,18 @@ where
 
     /// Filter candidates before selecting up to *k* nearest sites.
     ///
+    /// Use `iter_sites_filtered` when you want to select the *k* nearest sites
+    /// that meet some criteria, such as having type A.
+    ///
     /// # Examples
     /// ```
     /// use hoomd_microstate::{
     ///     Body, Microstate, Transform,
     ///     property::{Point, Position},
     /// };
+    /// use approxim::assert_relative_eq;
+    /// use num_complex::Complex;
+    ///
     /// use hoomd_order::{KAtic, KNearestSitesInBall};
     /// use hoomd_vector::Cartesian;
     ///
@@ -257,8 +263,8 @@ where
     ///
     /// #[derive(Clone, Copy, Default, PartialEq)]
     /// enum SiteType {
-    ///     #[default]
     ///     A,
+    ///     #[default]
     ///     B,
     /// }
     ///
@@ -319,7 +325,15 @@ where
     ///     },
     /// ))?;
     ///
-    /// let near_site_0 = KNearestSitesInBall::near_site(&microstate, 0, 1.5, 4);
+    /// let near_site_0 = KNearestSitesInBall::near_site(&microstate, 0, 1.5, 2);
+    ///
+    /// assert_eq!(
+    ///     near_site_0
+    ///         .iter_sites_filtered(|s| s.properties.site_type == SiteType::A)
+    ///         .map(|s| s.site_tag)
+    ///         .collect::<Vec<_>>(),
+    ///     [5, 6],
+    /// );
     ///
     /// let k_atic = KAtic { k: 4.0 };
     /// let psi_0_a = k_atic.psi_k(
@@ -328,6 +342,7 @@ where
     ///         .iter_sites_filtered(|s| s.properties.site_type == SiteType::A)
     ///         .map(|s| *s.properties.position()),
     /// );
+    /// assert_relative_eq!(psi_0_a, Complex::new(-1.0, 0.0), epsilon = 1e-12);
     /// # Ok(())
     /// # }
     /// ```
@@ -363,6 +378,9 @@ where
     ///
     /// # Example
     /// ```
+    /// use approxim::assert_relative_eq;
+    /// use num_complex::Complex;
+    ///
     /// use hoomd_microstate::{Body, Microstate};
     /// use hoomd_order::{KAtic, KNearestSitesInBall};
     /// use hoomd_vector::Cartesian;
@@ -382,6 +400,7 @@ where
     ///     near_site_0.point(),
     ///     near_site_0.iter_site_positions().copied(),
     /// );
+    /// assert_relative_eq!(psi_0, Complex::new(1.0, 0.0), epsilon = 1e-12);
     /// # Ok(())
     /// # }
     /// ```
