@@ -49,7 +49,6 @@ where
     pub net_virial: V::Tensor,
 
     /// The translational drag coefficient.
-    #[serde(default)]
     pub drag: f64,
 }
 

@@ -106,11 +106,9 @@ where
     pub net_torque: V::Bivector,
 
     /// The translational drag coefficient.
-    #[serde(default)]
     pub drag: f64,
     
     /// The rotational drag coefficient(s).
-    #[serde(default)]
     pub rotational_drag: R::RotationalDrag,
 }
 
