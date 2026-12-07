@@ -8,9 +8,14 @@
 * `[hoomd-geometry]`: New `ConvexSurfaceMesh3d` type for explicit convex faceted bodies in three dimensions (#426).
 * `[hoomd-geometry]`: Add `ConvexPolyhedron::icosahedron` and `ConvexPolyhedron::dodecahedron` (#426).
 * `[hoomd-geometry]`: Add `Error::NotFinite`, returned by convex hull construction when a coordinate is not finite (#426).
+* `[hoomd-manifold]`: Add sampling of `Hyperbolic<4>` points with `HyperbolicDisk<4>` (#461).
+* `[hoomd-mc]`: Add `Translate` trial moves for `Point<Hyperbolic<4>>` in three-dimensional hyperbolic space (#461).
+* `[hoomd-microstate]`: Implement `AppendMicrostate` for `Point<Hyperbolic<4>>`, writing positions in the Poincaré ball representation (#461).
 
 *Changed:*
 
+* `[hoomd-manifold]`: Make `HyperbolicDisk` generic over the embedding dimension. Existing type annotations must use `HyperbolicDisk<3>` (#461).
+* `[hoomd-manifold]`: Replace `Biquaternion.components` with separate `vector` and `scalar` fields. This also changes the serialized representation (#461).
 * `[hoomd-manifold]`: Optimize `Spherical<4>::to_versor` (#487).
 * `[hoomd-mc]`: Improve translation performance for points on the 2-sphere and 3-sphere (#487).
 * Many existing functions across several crates can now be used in const contexts (#492).
