@@ -214,6 +214,13 @@ impl Langevin {
             *body_properties.net_force_mut() += f_drag + f_rand;
             let position = *body_properties.position();
             *body_properties.net_virial_mut() += (f_drag + f_rand).outer(&position);
+
+            microstate
+                .update_body_properties(body_index, body_properties)
+                .expect(
+                    "Bodies and sites should remain in simulation boundary.\n
+                Add interactions that prevent sites from moving outside the boundary.",
+                );
         }
     }
 }
@@ -334,7 +341,7 @@ impl Langevin {
         should_update_body: F,
     )
     where
-        V: Wedge,
+        V: Wedge + Copy,
         R: DragAndRandomTorque<NetTorque = V::Bivector>,
         B: Transform<S>
             + Clone
@@ -371,6 +378,13 @@ impl Langevin {
 
             // Apply drag and random torques
             *body_properties.net_torque_mut() += t_drag + t_rand;
+
+            microstate
+                .update_body_properties(body_index, body_properties)
+                .expect(
+                    "Bodies and sites should remain in simulation boundary.\n
+                Add interactions that prevent sites from moving outside the boundary.",
+                );
         }
     }
 }
