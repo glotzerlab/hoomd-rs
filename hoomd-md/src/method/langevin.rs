@@ -266,8 +266,12 @@ impl DragAndRandomTorque for Angle {
         rng: &mut R,
     ) -> (Self::NetTorque, Self::NetTorque) {
         // Calculate the drag torque
-        let angular_velocity = angular_momentum / moment_of_inertia;
-        let t_drag = angular_velocity * rotational_drag * -1.0;
+        let angular_velocity = if *moment_of_inertia == 0.0 { 0.0 } else {
+            angular_momentum / moment_of_inertia
+        };
+        let t_drag = if *moment_of_inertia == 0.0 { 0.0 } else {
+            angular_velocity * rotational_drag * -1.0
+        };
 
         // Pick a random torque
         let uniform = Uniform::new_inclusive(-1.0, 1.0).unwrap();
@@ -277,7 +281,9 @@ impl DragAndRandomTorque for Angle {
             } else {
                 0.0
             };
-        let t_rand = magnitude * uniform.sample(rng);
+        let t_rand = if *moment_of_inertia == 0.0 { 0.0 } else {
+            magnitude * uniform.sample(rng)
+        };
 
         (t_drag, t_rand)
     }
@@ -301,10 +307,22 @@ impl DragAndRandomTorque for Versor {
     ) -> (Self::NetTorque, Self::NetTorque) {
         // Calculate the drag torque
         let angular_velocity = Cartesian::<3>::from(
-            core::array::from_fn(|i| angular_momentum[i] / moment_of_inertia[i])
+            core::array::from_fn(|i| {
+                if moment_of_inertia[i] == 0.0 {
+                    0.0
+                } else {
+                    angular_momentum[i] / moment_of_inertia[i]
+                }
+            })
         );
         let t_drag = Cartesian::<3>::from(
-            core::array::from_fn(|i| angular_velocity[i] * rotational_drag[i] * -1.0)
+            core::array::from_fn(|i| {
+                if moment_of_inertia[i] == 0.0 {
+                    0.0
+                } else {
+                    angular_velocity[i] * rotational_drag[i] * -1.0
+                }
+            })
         );
 
         // Pick a random torque
