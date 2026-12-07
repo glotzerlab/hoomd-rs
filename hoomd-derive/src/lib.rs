@@ -303,6 +303,11 @@ pub fn total_energy_derive(input: TokenStream) -> TokenStream {
 
 /// Automatically add all fields and implement all property traits for `hoomd_microstate::property::DynamicPoint`.
 ///
+/// [!NOTE] To use this macro, you must also add this on the next line:
+/// ```
+/// #[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+/// ```
+/// 
 /// Arguments:
 /// * `V`: The vector type to use for position, etc.  This type must implement
 ///   [`Default`], `hoomd_vector::Vector`, and `hoomd_vector::Outer`, and its
@@ -405,9 +410,6 @@ pub fn derive_dynamic_point(input: TokenStream, annotated_item: TokenStream) -> 
     // Add derive macro calls
     target_struct.attrs.push(syn::parse_quote! {
         #[derive(
-            Clone, Copy, Debug, PartialEq,
-            serde::Serialize,
-            serde::Deserialize,
             hoomd_microstate::property::Position,
             hoomd_microstate::property::Mass,
             hoomd_microstate::property::Momentum,
@@ -467,6 +469,11 @@ pub fn derive_dynamic_point(input: TokenStream, annotated_item: TokenStream) -> 
 }
 
 /// Automatically add all fields and implement all property traits for `hoomd_microstate::property::DynamicOrientedPoint`.
+///
+/// [!NOTE] To use this macro, you must also add this on the next line:
+/// ```
+/// #[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+/// ```
 ///
 /// Arguments:
 /// * `V`: The vector type to use for position, etc. This type must implement
@@ -594,9 +601,6 @@ pub fn derive_dynamic_oriented_point(input: TokenStream, annotated_item: TokenSt
     // Add derive macro calls
     target_struct.attrs.push(syn::parse_quote! {
         #[derive(
-            Clone, Copy, Debug, PartialEq,
-            serde::Serialize,
-            serde::Deserialize,
             hoomd_microstate::property::Position,
             hoomd_microstate::property::Orientation,
             hoomd_microstate::property::Mass,

@@ -34,6 +34,7 @@ use hoomd_vector::{Cartesian, Outer, Angle};
 // }
 
 #[derive_dynamic_oriented_point(Cartesian::<2>, Angle)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 struct MyDynamicOrientedPoint<'a> {
     int: i32,
     float: f64,
