@@ -424,10 +424,7 @@ impl<const D: usize, const BITS: usize> MortonCell<D, BITS> {
 
     /// The image of `b` that is closest to `a` across the periodic boundary.
     #[inline]
-    fn min_image_distance2(&self, a: &Cartesian<D>, b: &Cartesian<D>) -> f64 {
-        let length = self.box_length.get();
-        let displacement = *a - *b;
-        let image = displacement.map(|x| x - length * (x / length).round());
-        image.dot(&image)
+    fn min_image(&self, a: &Cartesian<D>, b: &Cartesian<D>) -> Cartesian<D> {
+        *a + self.wrap(*b - *a)
     }
 }
