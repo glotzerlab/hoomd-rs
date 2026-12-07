@@ -248,11 +248,11 @@ where
     ///
     /// # Examples
     /// ```
+    /// use approxim::assert_relative_eq;
     /// use hoomd_microstate::{
     ///     Body, Microstate, Transform,
     ///     property::{Point, Position},
     /// };
-    /// use approxim::assert_relative_eq;
     /// use num_complex::Complex;
     ///
     /// use hoomd_order::{KAtic, KNearestSitesInBall};

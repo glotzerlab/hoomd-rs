@@ -42,10 +42,8 @@ use hoomd_vector::Cartesian;
 /// }
 /// let neighbors = KNearestSitesInBall::near_site(&microstate, 0, 1.5, 4);
 /// let k_atic = KAtic { k: 4.0 };
-/// let psi = k_atic.psi_k(
-///     neighbors.point(),
-///     neighbors.iter_site_positions().copied(),
-/// );
+/// let psi = k_atic
+///     .psi_k(neighbors.point(), neighbors.iter_site_positions().copied());
 ///
 /// assert_relative_eq!(psi, Complex::new(1.0, 0.0), epsilon = 1e-12);
 /// # Ok(())
@@ -152,10 +150,8 @@ impl KAtic {
     /// }
     /// let neighbors = KNearestSitesInBall::near_site(&microstate, 0, 1.5, 4);
     /// let k_atic = KAtic { k: 4.0 };
-    /// let psi = k_atic.psi_k(
-    ///     neighbors.point(),
-    ///     neighbors.iter_site_positions().copied(),
-    /// );
+    /// let psi = k_atic
+    ///     .psi_k(neighbors.point(), neighbors.iter_site_positions().copied());
     ///
     /// assert_relative_eq!(psi, Complex::new(1.0, 0.0), epsilon = 1e-12);
     /// # Ok(())
