@@ -190,7 +190,7 @@ where
     /// # Example
     /// ```
     /// use hoomd_microstate::{Body, Microstate};
-    /// use hoomd_order::SitesInBall;
+    /// use hoomd_order::KNearestSitesInBall;
     /// use hoomd_vector::Cartesian;
     ///
     /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -199,8 +199,12 @@ where
     /// microstate.add_body(Body::point(Cartesian::from([1.0, 0.0])))?;
     /// microstate.add_body(Body::point(Cartesian::from([2.0, 0.0])))?;
     ///
-    /// let near_position_1_0 =
-    ///     SitesInBall::near_point(&microstate, [1.0, 0.0].into(), 1.5)?;
+    /// let near_position_1_0 = KNearestSitesInBall::near_point(
+    ///     &microstate,
+    ///     [1.0, 0.0].into(),
+    ///     1.5,
+    ///     6,
+    /// )?;
     /// assert_eq!(near_position_1_0.iter_sites().count(), 3);
     /// # Ok(())
     /// # }
@@ -333,21 +337,25 @@ where
         F: FnMut(&Site<S>) -> bool,
     {
         let candidates = self.sites_in_ball.iter_sites();
-        let mut nearest = Vec::new();
-        if self.k != 0 {
-            nearest.extend(candidates.filter(|site| predicate(site)).map(|site| {
-                (
-                    self.point().distance_squared(site.properties.position()),
-                    site,
-                )
-            }));
-            nearest.sort_by(|(distance_a, site_a), (distance_b, site_b)| {
-                distance_a
-                    .total_cmp(distance_b)
-                    .then_with(|| site_a.site_tag.cmp(&site_b.site_tag))
-            });
-            nearest.truncate(self.k);
-        }
+        let mut nearest: Vec<_> = if self.k == 0 {
+            Vec::new()
+        } else {
+            candidates
+                .filter(|site| predicate(site))
+                .map(|site| {
+                    (
+                        self.point().distance_squared(site.properties.position()),
+                        site,
+                    )
+                })
+                .collect()
+        };
+        nearest.sort_by(|(distance_a, site_a), (distance_b, site_b)| {
+            distance_a
+                .total_cmp(distance_b)
+                .then_with(|| site_a.site_tag.cmp(&site_b.site_tag))
+        });
+        nearest.truncate(self.k);
         nearest.into_iter().map(|(_, site)| site)
     }
 
@@ -501,7 +509,9 @@ mod tests {
     }
 
     #[test]
-    #[should_panic(expected = "query r must be less than or equal to the boundary's maximum interaction range")]
+    #[should_panic(
+        expected = "query r must be less than or equal to the boundary's maximum interaction range"
+    )]
     fn radius_exceeds_interaction_range() {
         let boundary =
             Periodic::new(1.0, Rectangle::with_equal_edges(10.0.try_into().unwrap())).unwrap();
