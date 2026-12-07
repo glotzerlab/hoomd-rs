@@ -501,7 +501,7 @@ mod tests {
     }
 
     #[test]
-    #[should_panic(expected = "query r must be less than or equal")]
+    #[should_panic(expected = "query r must be less than or equal to the boundary's maximum interaction range")]
     fn radius_exceeds_interaction_range() {
         let boundary =
             Periodic::new(1.0, Rectangle::with_equal_edges(10.0.try_into().unwrap())).unwrap();
