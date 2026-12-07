@@ -13,7 +13,7 @@ use hoomd_interaction::{
     univariate::OverlapPenalty,
 };
 use hoomd_mc::{
-    QuickCompress, QuickInsert, Rotate, Sweep, Translate, Trial, Tune,
+    Count, QuickCompress, QuickInsert, Rotate, Sweep, Translate, Trial,
     TuneOptions, UniformIn,
 };
 use hoomd_microstate::{
@@ -23,9 +23,13 @@ use hoomd_microstate::{
 };
 use hoomd_simulation::{Simulation, macrostate::Isothermal};
 use hoomd_spatial::VecCell;
+use hoomd_utility::positive_real;
 use hoomd_vector::{self, Cartesian, Rotate as _, Rotation, Versor};
 
 type BodyProperties = OrientedPoint<Cartesian<2>, Versor>;
+
+const INITIALIZE_TUNE_EVERY_STEPS: u64 = 100;
+const EQUILIBRATE_TUNE_EVERY_STEPS: u64 = 2_000;
 
 #[derive(Clone, Copy, Default, Position, Orientation)]
 struct SiteProperties {
@@ -85,6 +89,7 @@ impl GenerateGhosts<SiteProperties> for Boundary {
         self.0.maximum_interaction_range()
     }
 
+    #[inline(always)]
     fn generate_ghosts(
         &self,
         site_properties: &SiteProperties,
@@ -148,13 +153,13 @@ impl Quasi2dCapsuleSelfAssembly {
         let initial_number_density = 0.12;
         let target_number_density = 0.22;
         let n_bodies = 256;
-        let maximum_distance = 0.04;
-        let maximum_rotation = 0.04;
+        const MAXIMUM_DISTANCE: f64 = 0.04;
+        const MAXIMUM_ROTATION: f64 = 0.04;
         let macrostate = Isothermal { temperature: 1.0 };
 
         let capsule = Capsule {
-            radius: 1.0.try_into()?,
-            height: 5.0.try_into()?,
+            radius: positive_real!(1.0),
+            height: positive_real!(5.0),
         };
         let hamiltonian = PairwiseCutoff(HardShape(capsule.clone()));
 
@@ -178,11 +183,11 @@ impl Quasi2dCapsuleSelfAssembly {
             .try_build()?;
 
         let translate =
-            Translate::with_maximum_distance(maximum_distance.try_into()?);
+            Translate::with_maximum_distance(positive_real!(MAXIMUM_DISTANCE));
         let translate_sweep = Sweep(translate);
 
         let rotate =
-            Rotate::with_maximum_rotation(maximum_rotation.try_into()?);
+            Rotate::with_maximum_rotation(positive_real!(MAXIMUM_ROTATION));
         let rotate_sweep = Sweep(rotate);
 
         let distribution = UniformIn {
@@ -199,7 +204,7 @@ impl Quasi2dCapsuleSelfAssembly {
             interaction: ApproximateShapeOverlap::new(
                 Convex(capsule),
                 OverlapPenalty::default(),
-                0.01.try_into()?,
+                positive_real!(0.01),
             ),
             r_cut: hamiltonian.maximum_interaction_range(),
         };
@@ -213,6 +218,8 @@ impl Quasi2dCapsuleSelfAssembly {
             hamiltonian,
             translate_sweep,
             rotate_sweep,
+            translate_tune_count: Count::default(),
+            rotate_tune_count: Count::default(),
             quick_compress,
             quick_insert,
             macrostate,
@@ -236,6 +243,10 @@ struct Quasi2dCapsuleSelfAssembly {
     translate_sweep: Sweep<Translate<Cartesian<2>>>,
     /// Trial moves to apply.
     rotate_sweep: Sweep<Rotate<Versor>>,
+    /// Translate move counts since the last tuning.
+    translate_tune_count: Count,
+    /// Rotate move counts since the last tuning.
+    rotate_tune_count: Count,
     /// Temperature set point.
     macrostate: Isothermal,
     /// Quick compress algorithm.
@@ -291,37 +302,34 @@ impl Quasi2dCapsuleSelfAssembly {
                 .apply(&mut self.microstate, &self.overlap_penalty_hamiltonian);
         }
 
-        self.translate_sweep.apply(
-            &mut self.microstate,
-            &self.overlap_penalty_hamiltonian,
-            &Isothermal { temperature: 1.0 },
-        );
-
-        self.rotate_sweep.apply(
-            &mut self.microstate,
-            &self.overlap_penalty_hamiltonian,
-            &Isothermal { temperature: 1.0 },
-        );
-
         if self.quick_compress.is_complete() {
-            self.translate_sweep.tune_with_options(
-                &self.microstate,
-                &self.hamiltonian,
-                &self.macrostate,
-                &TuneOptions::default(),
-            );
-            self.rotate_sweep.tune_with_options(
-                &self.microstate,
-                &self.hamiltonian,
-                &self.macrostate,
-                &TuneOptions::default(),
-            );
-
             self.phase = Phase::Equilibrate;
             println!(
                 "Initialization complete at step {}.",
                 self.microstate.step()
             );
+
+            return Ok(());
+        }
+
+        self.translate_tune_count += self.translate_sweep.apply(
+            &mut self.microstate,
+            &self.overlap_penalty_hamiltonian,
+            &Isothermal { temperature: 1.0 },
+        );
+
+        self.rotate_tune_count += self.rotate_sweep.apply(
+            &mut self.microstate,
+            &self.overlap_penalty_hamiltonian,
+            &Isothermal { temperature: 1.0 },
+        );
+
+        if self
+            .microstate
+            .step()
+            .is_multiple_of(INITIALIZE_TUNE_EVERY_STEPS)
+        {
+            self.tune_move_sizes();
         }
 
         if self.step() >= 20_000 {
@@ -338,17 +346,48 @@ impl Quasi2dCapsuleSelfAssembly {
     }
 
     fn equilibrate(&mut self) {
-        self.translate_sweep.apply(
+        self.translate_tune_count += self.translate_sweep.apply(
             &mut self.microstate,
             &self.hamiltonian,
             &self.macrostate,
         );
 
-        self.rotate_sweep.apply(
+        self.rotate_tune_count += self.rotate_sweep.apply(
             &mut self.microstate,
             &self.hamiltonian,
             &self.macrostate,
         );
+
+        if self
+            .microstate
+            .step()
+            .is_multiple_of(EQUILIBRATE_TUNE_EVERY_STEPS)
+        {
+            self.tune_move_sizes();
+        }
+    }
+
+    /// Adjust the trial move sizes to achieve the target acceptance ratio.
+    fn tune_move_sizes(&mut self) {
+        let tune_options = TuneOptions::default();
+
+        if self.translate_tune_count.total() > tune_options.samples as u64 {
+            hoomd_mc::tune_by_scaling(
+                &mut self.translate_sweep.0,
+                tune_options.target_acceptance,
+                &self.translate_tune_count,
+            );
+            self.translate_tune_count = Count::default();
+        }
+
+        if self.rotate_tune_count.total() > tune_options.samples as u64 {
+            hoomd_mc::tune_by_scaling(
+                &mut self.rotate_sweep.0,
+                tune_options.target_acceptance,
+                &self.rotate_tune_count,
+            );
+            self.rotate_tune_count = Count::default();
+        }
     }
 }
 

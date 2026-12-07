@@ -4,15 +4,98 @@
 
 *Added:*
 
-*Changed:*
+* `[hoomd-geometry]`: New `ConvexHull` trait that computes convex hulls of points in two and three dimensions (#426).
+* `[hoomd-geometry]`: New `ConvexSurfaceMesh3d` type for explicit convex faceted bodies in three dimensions (#426).
+* `[hoomd-geometry]`: Add `ConvexPolyhedron::icosahedron` and `ConvexPolyhedron::dodecahedron` (#426).
+* `[hoomd-geometry]`: Add `Error::NotFinite`, returned by convex hull construction when a coordinate is not finite (#426).
 
-`[tutorials]`:  The workflow tutorial now uses `hoomd-workspace` (#403).
+*Changed:*
 
 *Deprecated:*
 
 *Removed:*
 
+* `[hoomd-geometry]`: Removed `ConvexSurfaceMesh2d::construct_convex_hull`. Use `ConvexHull::convex_hull` (#426).
+
 *Fixed:*
+
+## 1.5.1 (2026-12-02)
+
+*Changed:*
+
+* `[documentation]`: Continually tune move sizes in the tutorials and examples (#511).
+* `[documentation]`: Demonstrate optional state point parameters in the workflow tutorial (#511).
+
+*Fixed:*
+
+* `[hoomd-mc]`: Fix `QuickCompress` default parameters (#512).
+
+## 1.5.0 (2026-11-30)
+
+*Highlights:*
+
+**hoomd-rs 1.5** adds the new `hoomd-order` crate, which computes order parameters such as Steinhardt, *k-atic*, spherical harmonics, and rotational autocorrelation. It also adds the `PinPositions` and `PinOrientations` external potentials for Frenkel–Ladd free energy calculations. More shapes now support scaling, point containment tests, and point mapping, and GSD files can now store particle shapes for visualization.
+
+*Added:*
+
+* `[hoomd-geometry]`: Implement `Scale` for `Capsule`, `ConvexPolytope`, `Cylinder`, and `Hyperellipsoid` (#484).
+* `[hoomd-geometry]`: Implement `IsPointInside` for `Capsule`, `Cylinder`, and `Hyperellipsoid` (#484).
+* `[hoomd-geometry]`: Implement `MapPoint` for `Cylinder` and `Hyperellipsoid` (#484).
+* `[hoomd-gsd]`: Add `Frame::particles_type_shapes` to write `particles/type_shapes` (#477).
+* `[hoomd-interaction]`: Add `PinPositions` and `PinOrientations` harmonic external potentials for Frenkel–Ladd free energy calculations (#486).
+* `[hoomd-microstate]`: Implement `IsPointInside` for `Open`, `Closed`, and `Periodic` (#420).
+* `[hoomd-microstate]`: Add `GenerateMinimumImageCandidates` to generate periodic image candidates within the boundary's maximum allowable interaction range. Implement it for Cartesian periodic boundaries, `Open`, `Closed`, and `OpenSpherical` (#486).
+* `[hoomd-microstate]`: Implement `MaximumAllowableInteractionRange` for `Open`, `Closed`, and `Periodic` (#486).
+* `[hoomd-order]`: Add the `hoomd-order` crate. It implements rotational autocorrelation, spherical harmonics, Steinhardt and *k-atic* order parameters, neighbor queries, and neighbor averaging (#293, #420, #481).
+* `[hoomd-utility]`: Implement `Add`, `AddAssign`, `cbrt`, and `sqrt` for `PositiveReal` (#466).
+* `[hoomd-vector]`: Implement `from_spherical_coordinates` for `Unit<Cartesian<3>>` (#293).
+* `[hoomd-vector]`: Add `RotationalDistance` and implement it for `Angle` and `Versor` to compute the smallest angle separating two rotations (#486).
+* `[hoomd-workspace]`: Explain how to add new optional fields to state points (#482).
+
+*Changed:*
+
+* `[examples]`: Load interactive examples from readthedocs. Previous versions of examples will now be visible when you view the documentation for a specific version (#494).
+* `[hoomd-gsd]`: Remove the 63 character type name limit (#477).
+* `[hoomd-mc]`: Make the `TuneOptions` fields public so users can set non-default values (#483).
+* `[hoomd-microstate]`: Panic in `iter_sites_near` when the search radius is larger than the boundary's maximum interaction range. Adds a `C: GenerateGhosts<S>` bound to some implementations, but all boundaries must already implement `GenerateGhosts<S>` (#420).
+
+*Fixed:*
+
+* `[benchmarks]`: Fix inconsistencies in the output (#489).
+* `[hoomd-geometry]`: Fix `Hyperparallelepiped::fractional`, `is_point_inside`, and `MapPoint` when using rotated boxes (#495).
+* `[hoomd-mc]`: `ParallelSweep` no longer separately tracks `TrialStatus::Invalid` moves, fixing a subtle inconsistency in the statistics of parallel MC simulations. Moves proposed in empty cells are marked with the new `TrialStatus::EmptySpace` to keep move counts reasonable (#490).
+* `[hoomd-microstate]`: Generate ghosts for wrapped positions that lie on or slightly outside sheared periodic boundaries due to floating point round-off (#486).
+* `[hoomd-microstate]`: Fix `Periodic<Hyperparallelepiped>` ghost generation when using rotated boxes (#495).
+
+## 1.4.0 (2026-10-26)
+
+*Highlights:*
+
+**hoomd-rs 1.4** brings a number of performance improvements, bug fixes, and new features. It fixes a critical bug where *hoomd-rs* processes would sometimes freeze when writing GSD files. It also includes new functionality to enable the cell list data structure in spherical space and to support rotations in 4D.
+
+*Added:*
+
+* `[hoomd-microstate]`: Add the `max_ghosts_12`, `max_ghosts_16`, `max_ghosts_32`, and `max_ghosts_64` cargo features that set the maximum number of ghosts per site. The largest enabled feature is used when multiple are set simultaneously.
+* `[hoomd-microstate]`: Add the `OpenSpherical` boundary condition for use with the `SphericalVecCell` data structure (#313).
+* `[hoomd-spatial]`: Add `SphericalVecCell` that can perform efficient spatial searches in spherical space (#313).
+* `[hoomd-utility]`: Add the `positive_real` macro that generates compile-time-checked `PositiveReal` values (#421).
+* `[hoomd-vector]`: Add the `DoubleVersor` type for rotations of `Cartesian<4>` (#346)
+* `[hoomd-mc]`: Add `DoubleVersor` sampling distribution for MC moves in 4D (#346)
+
+*Changed:*
+
+* `[hoomd-geometry]`: `MinkowskiDifference::composite_support_mapping` is now `inline(always)` for better performance (#416).
+* `[hoomd-interaction]`: `Isotropic::site_pair_energy` now compares squared distances in the pre-filter step (#416).
+* `[hoomd-microstate]`: Lower the default maximum number of ghosts per site from 12 to 8. This covers 2D and 3D Cartesian periodic boundaries and the 8-8 tiling. Simulations with the 12-12 hyperbolic tiling must now enable the `max_ghosts_12` feature, as do higher-dimensional Cartesian simulations.
+* `[hoomd-spatial]`: `PointsIterator::next` is now `inline(always)` for better performance (#416).
+* `[tutorials]`: The workflow tutorial now uses `hoomd-workspace` (#403).
+* `[hoomd-microstate]`: `Periodic<Hypercuboid<N>>::GenerateGhosts` now works for arbitrary dimension (#338)
+
+*Fixed:*
+
+* `[hoomd-linear-algebra]`: `Matrix::add_assign` no longer uses excess memory (#416).
+* `[hoomd-geometry]`: `Simplex3::IntersectsAt` now matches Xenocollide in all cases (#458).
+* `[hoomd-gsd]`: Fix random hang when writing GSD files (#467).
 
 ## 1.3.0 (2026-08-26)
 

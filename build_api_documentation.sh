@@ -11,10 +11,10 @@
 set -euo pipefail
 
 export RUSTDOCFLAGS="--html-in-header google_analytics.html --html-in-header katex.html"
-for package in workspace derive linear-algebra simulation utility rand vector gsd manifold spatial \
-               geometry microstate interaction mc bevy md
+for package in derive linear-algebra simulation utility rand vector gsd manifold spatial \
+               geometry microstate interaction mc bevy md workspace order
 do
-  cargo doc --package hoomd-$package --lib --no-deps
+  cargo doc --package hoomd-$package --lib --no-deps "$@"
   cp katex.html hoomd-$package/
   cp README.md hoomd-$package/
 done

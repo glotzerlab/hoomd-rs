@@ -1,22 +1,19 @@
 // Copyright (c) 2024-2026 The Regents of the University of Michigan.
 // Part of hoomd-rs, released under the BSD 3-Clause License.
 
-//! Implement periodic boundary conditions for hyperparallelepipeds in cartesian space.
+//! Implement periodic boundary conditions for hyperparallelepipeds in Cartesian space.
 
 use std::array;
 
 use crate::{
     boundary::{
-        Error, GenerateGhosts, MAX_GHOSTS, MaximumAllowableInteractionRange, Periodic, Wrap,
+        Error, GenerateGhosts, GenerateMinimumImageCandidates, MAX_GHOSTS,
+        MaximumAllowableInteractionRange, Periodic, Wrap,
     },
     property::Position,
 };
 use arrayvec::ArrayVec;
-use hoomd_geometry::{IsPointInside, shape::Hyperparallelepiped};
-use hoomd_linear_algebra::{
-    MatMul,
-    matrix::{Matrix, qr},
-};
+use hoomd_geometry::shape::Hyperparallelepiped;
 use hoomd_vector::Cartesian;
 use itertools::Itertools;
 
@@ -26,7 +23,7 @@ impl<const N: usize> MaximumAllowableInteractionRange for Hyperparallelepiped<N>
     /// While theoretically to avoid self-interaction the interaction distance
     /// may be as large as 1/2 the smallest box vector, we choose to take the maximum
     /// interaction range to be 1/2 the smallest perpendicular distance between pairs
-    /// of parallel faces in order to avoid having to generating more than one ghost
+    /// of parallel faces in order to avoid having to generate more than one ghost
     /// per particle.
     #[inline]
     fn maximum_allowable_interaction_range(&self) -> f64 {
@@ -42,7 +39,12 @@ impl<P, const N: usize> Wrap<P> for Periodic<Hyperparallelepiped<N>>
 where
     P: Position<Position = Cartesian<N>>,
 {
-    /// Wrap any cartesian vector to the inside of the given hyperparallelepiped.
+    /// Wrap any Cartesian vector to the inside of the given hyperparallelepiped.
+    ///
+    /// *Nominally*, wrapped points will be greater than or equal to the left
+    /// boundary and less than the right. However, callers must be resilient
+    /// to floating point round-off errors that result in points exactly on
+    /// the right boundary or slightly outside of either.
     ///
     /// # Example
     ///
@@ -68,49 +70,36 @@ where
     /// # Ok(())
     /// # }
     /// ```
-    #[inline]
+    #[inline(always)]
     fn wrap(&self, properties: P) -> Result<P, Error> {
         let mut properties = properties;
         let r = properties.position_mut();
 
-        let a = Matrix::<N, N> {
-            rows: self.shape.edge_vectors().map(|v| v.coordinates),
-        }
-        .transpose();
-
-        let fractional = qr::qr_solve(&a, &r.to_column_matrix());
-
-        let position_offset = a.matmul(&fractional.map_elements(f64::round));
-        *r -= Cartesian::from_column_matrix(&position_offset);
+        let fractional = self.shape.fractional(*r);
+        *r -= self.shape.absolute(fractional.map(f64::round));
 
         Ok(properties)
     }
 }
 
-impl<S, const N: usize> GenerateGhosts<S> for Periodic<Hyperparallelepiped<N>>
-where
-    S: Position<Position = Cartesian<N>> + Copy + Default,
-{
-    #[inline]
-    fn maximum_interaction_range(&self) -> f64 {
-        self.maximum_interaction_range
-    }
-
-    /// Place periodic images of sites near the edge of the periodic boundary.
-    #[inline]
-    fn generate_ghosts(&self, site_properties: &S) -> ArrayVec<S, MAX_GHOSTS> {
+impl<const N: usize> Periodic<Hyperparallelepiped<N>> {
+    /// Generate ghosts within a given range.
+    #[inline(always)]
+    fn generate_ghosts_in_range<S>(
+        &self,
+        site_properties: &S,
+        range: f64,
+    ) -> ArrayVec<S, MAX_GHOSTS>
+    where
+        S: Position<Position = Cartesian<N>> + Copy + Default,
+    {
         let mut result = ArrayVec::new();
 
         let r = site_properties.position();
 
-        if !self.shape.is_point_inside(r) {
-            return result;
-        }
-
         // Determine fractional coordinates of "twilight zones," where ghosts must be generated
         let plane_distances = self.shape.nearest_plane_distances();
-        let fractional_cutoffs: [f64; N] =
-            array::from_fn(|i| self.maximum_interaction_range() / plane_distances[i].get());
+        let fractional_cutoffs: [f64; N] = array::from_fn(|i| range / plane_distances[i].get());
         let fractional_coordinate = self.shape.fractional(*r);
 
         // For each axis, determine if the particle is near the negative or positive face.
@@ -144,12 +133,45 @@ where
     }
 }
 
+impl<S, const N: usize> GenerateGhosts<S> for Periodic<Hyperparallelepiped<N>>
+where
+    S: Position<Position = Cartesian<N>> + Copy + Default,
+{
+    #[inline]
+    fn maximum_interaction_range(&self) -> f64 {
+        self.maximum_interaction_range
+    }
+
+    /// Place periodic images of sites near the edge of the periodic boundary.
+    #[inline(always)]
+    fn generate_ghosts(&self, site_properties: &S) -> ArrayVec<S, MAX_GHOSTS> {
+        self.generate_ghosts_in_range(site_properties, self.maximum_interaction_range)
+    }
+}
+
+impl<S, const N: usize> GenerateMinimumImageCandidates<S> for Periodic<Hyperparallelepiped<N>>
+where
+    S: Position<Position = Cartesian<N>> + Copy + Default,
+{
+    /// Place periodic images of sites near the edge of the periodic boundary.
+    #[inline(always)]
+    fn generate_minimum_image_candidates(&self, site_properties: &S) -> ArrayVec<S, MAX_GHOSTS> {
+        self.generate_ghosts_in_range(
+            site_properties,
+            self.shape.maximum_allowable_interaction_range(),
+        )
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::property::Point;
     use approxim::assert_relative_eq;
-    use hoomd_geometry::shape::{Hyperparallelepiped, Triclinic};
+    use hoomd_geometry::{
+        IsPointInside,
+        shape::{Hyperparallelepiped, Triclinic},
+    };
     use hoomd_vector::Cartesian;
     use rstest::{fixture, rstest};
 
@@ -208,6 +230,83 @@ mod tests {
             ghosts.is_empty(),
             "Interior point should not generate ghosts"
         );
+
+        let candidates = periodic.generate_minimum_image_candidates(&Point::new(abs_pos));
+        assert!(!candidates.is_empty());
+    }
+
+    #[test]
+    fn unequal_edges_candidates() -> anyhow::Result<()> {
+        let hyperparallelepiped = hyper_from_triclinic(&Triclinic {
+            extents: [20.0.try_into()?, 10.0.try_into()?, 100.0.try_into()?],
+            tilt_factors: [0.2, 0.3, 0.4],
+        });
+        let periodic =
+            Periodic::new(0.0, hyperparallelepiped).expect("hard-coded range should be valid");
+
+        // only one image is within a distance of 4.642383454426295 from the narrowest face
+        let point = Point::new(periodic.shape.absolute([0.0, -0.48, 0.0].into()));
+        assert!(periodic.is_point_inside(point.position()));
+        let candidates = periodic.generate_minimum_image_candidates(&point);
+        assert_eq!(candidates.len(), 1);
+        assert_relative_eq!(
+            candidates[0].position(),
+            &periodic.shape.absolute([0.0, 0.52, 0.0].into())
+        );
+
+        // 3 images within a distance of 4.642383454426295 from an edge
+        let point = Point::new(periodic.shape.absolute([0.0, 0.48, -0.48].into()));
+        assert!(periodic.is_point_inside(point.position()));
+        let candidates = periodic.generate_minimum_image_candidates(&point);
+        assert_eq!(candidates.len(), 3);
+        assert_relative_eq!(
+            candidates[0].position(),
+            &periodic.shape.absolute([0.0, -0.52, -0.48].into())
+        );
+        assert_relative_eq!(
+            candidates[1].position(),
+            &periodic.shape.absolute([0.0, 0.48, 0.52].into())
+        );
+        assert_relative_eq!(
+            candidates[2].position(),
+            &periodic.shape.absolute([0.0, -0.52, 0.52].into())
+        );
+
+        // 7 images within a distance of 4.642383454426295 from a vertex
+        let point = Point::new(periodic.shape.absolute([-0.48, 0.48, -0.48].into()));
+        assert!(periodic.is_point_inside(point.position()));
+        let candidates = periodic.generate_minimum_image_candidates(&point);
+        assert_eq!(candidates.len(), 7);
+        assert_relative_eq!(
+            candidates[0].position(),
+            &periodic.shape.absolute([0.52, 0.48, -0.48].into())
+        );
+        assert_relative_eq!(
+            candidates[1].position(),
+            &periodic.shape.absolute([-0.48, -0.52, -0.48].into())
+        );
+        assert_relative_eq!(
+            candidates[2].position(),
+            &periodic.shape.absolute([-0.48, 0.48, 0.52].into())
+        );
+        assert_relative_eq!(
+            candidates[3].position(),
+            &periodic.shape.absolute([0.52, -0.52, -0.48].into())
+        );
+        assert_relative_eq!(
+            candidates[4].position(),
+            &periodic.shape.absolute([0.52, 0.48, 0.52].into())
+        );
+        assert_relative_eq!(
+            candidates[5].position(),
+            &periodic.shape.absolute([-0.48, -0.52, 0.52].into())
+        );
+        assert_relative_eq!(
+            candidates[6].position(),
+            &periodic.shape.absolute([0.52, -0.52, 0.52].into())
+        );
+
+        Ok(())
     }
 
     #[rstest]
@@ -220,6 +319,21 @@ mod tests {
 
         let ghosts = periodic.generate_ghosts(&abs_point);
         assert!(!ghosts.is_empty(), "Should generate ghosts near face");
+    }
+
+    #[test]
+    fn wrap_rotated_square() {
+        let square = Hyperparallelepiped::new([[0.0, 10.0].into(), [-10.0, 0.0].into()]);
+        let periodic = Periodic::new(1.0, square).expect("valid periodic hyperparallelepiped");
+
+        let wrapped = periodic
+            .wrap(Point::new(Cartesian::from([6.0, -13.0])))
+            .expect("wrap should succeed");
+        assert_relative_eq!(wrapped.position, Cartesian::from([-4.0, -3.0]));
+
+        let ghosts = periodic.generate_ghosts(&Point::new(Cartesian::from([4.5, 0.0])));
+        assert_eq!(ghosts.len(), 1);
+        assert_relative_eq!(ghosts[0].position, Cartesian::from([-5.5, 0.0]));
     }
 
     #[test]

@@ -28,9 +28,9 @@ use crate::{IsPointInside, MapPoint, Scale, SupportMapping, Volume};
 /// generalization of a parallelogram in 2D and parallelepiped in 3D. Points
 /// $` \vec{r} `$ inside a hyperparallelepiped can be expressed by
 /// ```math
-/// \vec{r} = \sum_i \lambda_i \vec{e}_i
+/// \vec{r} = \sum_i \lambda_i \vec{a}_i
 /// ```
-/// where $` \vec{e}_i `$ are the edge vectors each $` \lambda_i `$ is in
+/// where $` \vec{a}_i `$ are the edge vectors and each $` \lambda_i `$ is in
 /// the interval $` [ -0.5, 0.5 ) `$.
 ///
 /// The shape can be used as the box geometry for simulations, but users should
@@ -68,14 +68,13 @@ pub struct Hyperparallelepiped<const N: usize> {
 impl<const N: usize> Hyperparallelepiped<N> {
     /// Construct a new hyperparallelepiped from N edge vectors.
     ///
-    /// Hyperparallelepiped construction is expensive because it computes the
-    /// QR decomposition of a matrix. Once construction is complete, operations
-    /// such as [`fractional`], [`is_point_inside`], and [`map_point`] are very
-    /// efficient.
+    /// Hyperparallelepiped construction computes and caches the QR decomposition
+    /// of the edge-vector matrix for [`volume`] and [`nearest_plane_distances`].
+    /// Conversion from absolute to fractional coordinates computes a new
+    /// decomposition on each call.
     ///
-    /// [`fractional`]: Self::fractional
-    /// [`is_point_inside`]: IsPointInside::is_point_inside
-    /// [`map_point`]: MapPoint::map_point
+    /// [`volume`]: Volume::volume
+    /// [`nearest_plane_distances`]: Self::nearest_plane_distances
     ///
     /// # Example
     ///
@@ -106,14 +105,10 @@ impl<const N: usize> Hyperparallelepiped<N> {
         &self.edge_vectors
     }
 
-    /// Compute and cache the QR factorization of the edge-vector matrix.
+    /// Compute the QR factorization of the edge-vector matrix.
     ///
     /// The edge vectors are assembled into an N×N matrix $`\mathbf{A}`$ whose *columns*
-    /// are the edge vectors, and the result is stored in `self.qr`. This
-    /// factorization is later used by [`fractional`](Self::fractional),
-    /// [`is_point_inside`](IsPointInside::is_point_inside), and
-    /// [`map_point`](MapPoint::map_point) to solve the linear system
-    /// $`\mathbf{A} \vec{s} = \vec{r}`$.
+    /// are the edge vectors.
     #[inline]
     fn calculate_qr(edge_vectors: &[Cartesian<N>; N]) -> Matrix<N, N> {
         let box_matrix = Matrix {
@@ -212,7 +207,12 @@ impl<const N: usize> Hyperparallelepiped<N> {
     /// ```
     #[inline]
     pub fn fractional(&self, absolute: Cartesian<N>) -> Cartesian<N> {
-        Cartesian::from_column_matrix(&qr::qr_solve(&self.qr, &absolute.to_column_matrix()))
+        let a = Matrix {
+            rows: self.edge_vectors.map(|v| v.coordinates),
+        }
+        .transpose();
+
+        Cartesian::from_column_matrix(&qr::qr_solve(&a, &absolute.to_column_matrix()))
     }
 
     /// Convert fractional coordinates to absolute position.
@@ -260,7 +260,7 @@ impl<const N: usize> Hyperparallelepiped<N> {
     /// The perpendicular distance between faces can be found using the reciprocal
     /// lattice construction. Let $`\vec{b}_i`$ be a normal vector to the face spanned
     /// by all edge vectors except $`\vec{a}_i`$. Then
-    /// $`h_k = \lVert \operatorname{proj}_{b_k}(\vec{a}_k) \rVert`$.
+    /// $`h_k = \lVert \operatorname{proj}_{\vec{b}_k}(\vec{a}_k) \rVert`$.
     ///
     /// For the edge-vector matrix $`\mathbf{A}`$, write the QR decomposition
     /// $`\mathbf{A} = \mathbf{Q}\mathbf{R}`$. Since $`\mathbf{Q}`$ is orthogonal,
@@ -278,7 +278,7 @@ impl<const N: usize> Hyperparallelepiped<N> {
     /// # Returns
     ///
     /// An array of N [`PositiveReal`] values $`[h_0, h_1, \dots, h_{N-1}]`$, where $`h_k`$ is
-    /// the perpendicular distance from the origin to the $`k`$-th bounding hyperplane.
+    /// the perpendicular distance between the $`k`$-th pair of bounding hyperplanes.
     ///
     /// # Example
     ///
@@ -436,14 +436,14 @@ impl<const N: usize> SupportMapping<Cartesian<N>> for Hyperparallelepiped<N> {
     /// Compute the support mapping of the hyperparallelepiped in a given direction.
     ///
     /// The support mapping returns the point on (or inside) the shape that has
-    /// the greatest dot product with the query direction $`d`$. For a
+    /// the greatest dot product with the query direction $`\vec{d}`$. For a
     /// hyperparallelepiped this is computed by choosing, for each edge vector
     /// $`\vec{a}_i`$, the vertex $`\pm 1/2  \vec{a}_i`$ whose sign matches the sign of
     /// $`\vec{a}_i \cdot \vec{d} `$ and summing the contributions:
     ///
     /// ```math
-    /// h(\mathbf{d}) = \frac{1}{2} \sum_{i=0}^{N-1}
-    ///     \operatorname{sgn}(\mathbf{a}_i \cdot \mathbf{d})\, \mathbf{a}_i
+    /// h(\vec{d}) = \frac{1}{2} \sum_{i=0}^{N-1}
+    ///     \operatorname{sgn}(\vec{a}_i \cdot \vec{d})\, \vec{a}_i
     /// ```
     ///
     /// # Example
@@ -499,12 +499,9 @@ impl<const N: usize> IsPointInside<Cartesian<N>> for Hyperparallelepiped<N> {
     /// ```
     #[inline]
     fn is_point_inside(&self, point: &Cartesian<N>) -> bool {
-        let fractional = qr::qr_solve(&self.qr, &point.to_column_matrix());
-
-        fractional
-            .rows
+        self.fractional(*point)
             .into_iter()
-            .all(|x| -0.5 <= x[0] && x[0] < 0.5)
+            .all(|x| (-0.5..0.5).contains(&x))
     }
 }
 
@@ -708,6 +705,49 @@ mod tests {
     }
 
     #[test]
+    fn fractional_known_values_rotated_2d() {
+        let b = Hyperparallelepiped::new([[0.0, 10.0].into(), [-10.0, 0.0].into()]);
+        let frac = b.fractional([4.5, 0.0].into());
+        assert_relative_eq!(frac, Cartesian::from([0.0, -0.45]), epsilon = 1e-14);
+    }
+
+    #[test]
+    fn fractional_round_trip_rotated_2d() {
+        // Rotate a 4×6 rectangle by 30 degrees.
+        let b = Hyperparallelepiped::new([
+            [2.0 * f64::sqrt(3.0), 2.0].into(),
+            [-3.0, 3.0 * f64::sqrt(3.0)].into(),
+        ]);
+        for coordinates in [[0.25, -0.375], [-0.49, 0.49], [1.2, -0.8]] {
+            let frac = Cartesian::from(coordinates);
+            let absolute = b.absolute(frac);
+            let frac_back = b.fractional(absolute);
+            assert_relative_eq!(frac_back, frac, epsilon = 1e-14);
+            assert_relative_eq!(b.absolute(frac_back), absolute, epsilon = 1e-14);
+        }
+    }
+
+    #[test]
+    fn fractional_round_trip_rotated_3d() {
+        let b = Hyperparallelepiped::new([
+            [2.0, 3.0, 6.0].into(),
+            [-3.0, -2.0, 2.0].into(),
+            [6.0, -6.0, 1.0].into(),
+        ]);
+        for coordinates in [
+            [0.25, -0.375, 0.125],
+            [-0.49, 0.49, -0.49],
+            [1.2, -0.8, 0.9],
+        ] {
+            let frac = Cartesian::from(coordinates);
+            let absolute = b.absolute(frac);
+            let frac_back = b.fractional(absolute);
+            assert_relative_eq!(frac_back, frac, epsilon = 1e-14);
+            assert_relative_eq!(b.absolute(frac_back), absolute, epsilon = 1e-14);
+        }
+    }
+
+    #[test]
     fn absolute_origin_maps_to_origin() {
         let b = ortho_box_3d(5.0, 7.0, 9.0);
         let origin = Cartesian::from([0.0, 0.0, 0.0]);
@@ -765,6 +805,25 @@ mod tests {
             Hyperparallelepiped::new([Cartesian::from([4.0, 0.0]), Cartesian::from([1.0, 4.0])]);
         // Fractional origin maps to Cartesian (0,0) — must be inside
         assert!(b.is_point_inside(&Cartesian::from([0.0, 0.0])));
+    }
+
+    #[test]
+    fn is_point_inside_rotated_2d() {
+        let b = Hyperparallelepiped::new([[0.0, 4.0].into(), [-6.0, 0.0].into()]);
+        assert!(b.is_point_inside(&[-2.9, 1.9].into()));
+        assert!(!b.is_point_inside(&[0.0, 2.25].into()));
+        assert!(b.is_point_inside(&[0.0, -2.0].into()));
+        assert!(b.is_point_inside(&[3.0, 0.0].into()));
+        assert!(!b.is_point_inside(&[0.0, 2.0].into()));
+        assert!(!b.is_point_inside(&[-3.0, 0.0].into()));
+
+        let b = Hyperparallelepiped::new([
+            [2.0 * f64::sqrt(3.0), 2.0].into(),
+            [-3.0, 3.0 * f64::sqrt(3.0)].into(),
+        ]);
+        assert!(b.is_point_inside(&b.absolute([0.4, -0.4].into())));
+        assert!(!b.is_point_inside(&b.absolute([0.6, 0.0].into())));
+        assert!(!b.is_point_inside(&b.absolute([0.0, -0.6].into())));
     }
 
     // ------------------------------------------------------------------

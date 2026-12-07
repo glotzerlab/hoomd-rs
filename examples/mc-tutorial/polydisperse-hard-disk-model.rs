@@ -17,8 +17,8 @@ use hoomd_interaction::{
     univariate::{Expanded, OverlapPenalty, UnivariateEnergy},
 };
 use hoomd_mc::{
-    BodyDistribution, QuickCompress, QuickInsert, Sweep, Translate, Trial,
-    Tune, TuneOptions,
+    BodyDistribution, Count, QuickCompress, QuickInsert, Sweep, Translate,
+    Trial, TuneOptions,
 };
 use hoomd_microstate::{
     AppendMicrostate, Body, Microstate, SiteKey, Transform,
@@ -27,6 +27,7 @@ use hoomd_microstate::{
 };
 use hoomd_simulation::{Simulation, macrostate::Isothermal};
 use hoomd_spatial::VecCell;
+use hoomd_utility::positive_real;
 use hoomd_utility::valid::PositiveReal;
 use hoomd_vector::{Cartesian, Metric};
 // ANCHOR_END: use
@@ -35,6 +36,9 @@ use hoomd_vector::{Cartesian, Metric};
 type PositionVector = Cartesian<2>;
 type BodyProperties = Point<PositionVector>;
 // ANCHOR_END: type_aliases
+
+const INITIALIZE_TUNE_EVERY_STEPS: u64 = 100;
+const EQUILIBRATE_TUNE_EVERY_STEPS: u64 = 2_000;
 
 // ANCHOR: site_properties
 #[derive(Clone, Copy, Default, Position)]
@@ -69,7 +73,7 @@ impl SitePairEnergy<SiteProperties> for SitePairInteraction {
     fn site_pair_energy(&self, a: &SiteProperties, b: &SiteProperties) -> f64 {
         let r = a.position().distance(b.position());
 
-        if r < a.radius.get() + b.radius.get() {
+        if r < (a.radius + b.radius).get() {
             f64::INFINITY
         } else {
             0.0
@@ -104,7 +108,7 @@ impl SitePairEnergy<SiteProperties> for SitePairOverlapPenalty {
     fn site_pair_energy(&self, a: &SiteProperties, b: &SiteProperties) -> f64 {
         let r = a.position().distance(b.position());
         let pair_interaction = Expanded {
-            delta: a.radius.get() + b.radius.get(),
+            delta: (a.radius + b.radius).get(),
             f: OverlapPenalty::default(),
         };
         pair_interaction.energy(r)
@@ -187,7 +191,7 @@ impl PolydisperseHardDiskModel {
         let initial_packing_fraction = 0.6;
         let target_packing_fraction = 0.72;
         let n_disks = 64_usize.pow(2);
-        let maximum_distance = 0.07;
+        const MAXIMUM_DISTANCE: f64 = 0.07;
         let macrostate = Isothermal { temperature: 1.0 };
         // ANCHOR_END: parameters
 
@@ -246,7 +250,7 @@ impl PolydisperseHardDiskModel {
         // ANCHOR_END: quick_insert
 
         let translate =
-            Translate::with_maximum_distance(maximum_distance.try_into()?);
+            Translate::with_maximum_distance(positive_real!(MAXIMUM_DISTANCE));
         let translate_sweep = Sweep(translate);
 
         let target_box_volume = total_particle_area / target_packing_fraction;
@@ -258,6 +262,7 @@ impl PolydisperseHardDiskModel {
             microstate,
             hamiltonian,
             translate_sweep,
+            translate_tune_count: Count::default(),
             quick_insert,
             quick_compress,
             overlap_penalty_hamiltonian,
@@ -281,6 +286,8 @@ struct PolydisperseHardDiskModel {
     hamiltonian: PairwiseCutoff<SitePairInteraction>,
     /// Trial moves to apply.
     translate_sweep: Sweep<Translate<PositionVector>>,
+    /// Translate move counts since the last tuning.
+    translate_tune_count: Count,
     /// Temperature set point.
     macrostate: Isothermal,
     /// Quick compress algorithm
@@ -332,25 +339,28 @@ impl PolydisperseHardDiskModel {
                 .apply(&mut self.microstate, &self.overlap_penalty_hamiltonian);
         }
 
-        self.translate_sweep.apply(
-            &mut self.microstate,
-            &self.overlap_penalty_hamiltonian,
-            &Isothermal { temperature: 1.0 },
-        );
-
         if self.quick_compress.is_complete() {
-            self.translate_sweep.tune_with_options(
-                &self.microstate,
-                &self.hamiltonian,
-                &self.macrostate,
-                &TuneOptions::default(),
-            );
-
             self.phase = Phase::Equilibrate;
             println!(
                 "Initialization complete at step {}.",
                 self.microstate.step()
             );
+
+            return Ok(());
+        }
+
+        self.translate_tune_count += self.translate_sweep.apply(
+            &mut self.microstate,
+            &self.overlap_penalty_hamiltonian,
+            &Isothermal { temperature: 1.0 },
+        );
+
+        if self
+            .microstate
+            .step()
+            .is_multiple_of(INITIALIZE_TUNE_EVERY_STEPS)
+        {
+            self.tune_move_sizes();
         }
 
         if self.step() >= 20_000 {
@@ -367,11 +377,33 @@ impl PolydisperseHardDiskModel {
     }
 
     fn equilibrate(&mut self) {
-        self.translate_sweep.apply(
+        self.translate_tune_count += self.translate_sweep.apply(
             &mut self.microstate,
             &self.hamiltonian,
             &self.macrostate,
         );
+
+        if self
+            .microstate
+            .step()
+            .is_multiple_of(EQUILIBRATE_TUNE_EVERY_STEPS)
+        {
+            self.tune_move_sizes();
+        }
+    }
+
+    /// Adjust the trial move sizes to achieve the target acceptance ratio.
+    fn tune_move_sizes(&mut self) {
+        let tune_options = TuneOptions::default();
+
+        if self.translate_tune_count.total() > tune_options.samples as u64 {
+            hoomd_mc::tune_by_scaling(
+                &mut self.translate_sweep.0,
+                tune_options.target_acceptance,
+                &self.translate_tune_count,
+            );
+            self.translate_tune_count = Count::default();
+        }
     }
 }
 

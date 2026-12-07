@@ -210,7 +210,7 @@ impl<const N: usize> Hypersphere<N> {
     where
         V: InnerProduct,
     {
-        (v_ij).norm_squared() <= (other.radius.get() + self.radius.get()).powi(2)
+        (v_ij).norm_squared() <= (other.radius + self.radius).get().powi(2)
     }
 }
 
@@ -260,7 +260,7 @@ where
 {
     #[inline]
     fn intersects_at(&self, other: &Hypersphere<N>, v_ij: &V, _o_ij: &R) -> bool {
-        (v_ij).norm_squared() <= (other.radius.get() + self.radius.get()).powi(2)
+        (v_ij).norm_squared() <= (other.radius + self.radius).get().powi(2)
     }
 }
 
@@ -458,10 +458,6 @@ impl<const N: usize> Distribution<Cartesian<N>> for Hypersphere<N> {
 }
 
 #[cfg(test)]
-#[expect(
-    clippy::used_underscore_binding,
-    reason = "Used in test parameterization."
-)]
 #[expect(
     clippy::unreadable_literal,
     reason = "exact test results need not be readable"

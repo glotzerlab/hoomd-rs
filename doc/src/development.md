@@ -127,24 +127,11 @@ via the `file://` URL.
 > **DO NOT COMMIT** the generated `.wasm` or `.js` files to the repository.
 > These will be compiled by CI when needed.
 
-> [!TIP]
-> You can locally test how an example will appear with:
-> ```js
-> import init from './{example-name}.js'
-> ```
-
-> [!IMPORTANT]
-> The import line must be
-> ```js
-> import init from 'https://glotzerlab.github.io/hoomd-rs/{example-directory}/{example-name}.js'
-> ```
-> to appear in the published documentation.
-
 [the WASM chapter in the bevy cheat book]: https://bevy-cheatbook.github.io/platforms/wasm.html
 
 ## Release Process
 
-To make a new release:
+Before you start.
 
 - [ ] Run `./diff_public_api.sh` (which uses [cargo-public-api]) to help determine
   whether this should be a *patch*, *minor*, or *major* release.
@@ -153,10 +140,18 @@ To make a new release:
   * *major* release: Often needed when APIs are changed and removed, though
     [it is very complicated]. Our user base is small enough that conservatively
     making a *major* release is fine when there is any doubt.
+- If this is a major release:
+  - [ ] Check the [dependency dashboard] and approve any breaking changes to
+    public dependencies.
+  - [ ] Note the new versions in `compatibility.md`.
+  - [ ] Wait for the renovate PRs to merge before continuing.
+  - Do **NOT** update these dependencies for minor or patch releases.
+
+[dependency dashboard]: https://github.com/glotzerlab/hoomd-rs/issues/75
+
+To make a new release:
+
 - [ ] Make a new `release-{X.Y.Z}` branch (where `{X.Y.Z}` is the new version).
-
-On that branch, take the following steps (committing after each step when needed):
-
 - [ ] Run `prek autoupdate --freeze`.
 - [ ] Check for new or duplicate contributors since the last release:
   ```shell

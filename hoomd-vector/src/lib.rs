@@ -152,6 +152,23 @@
 //! rotation. [`RotationMatrix::rotate`] is typically several times faster than
 //! [`Versor::rotate`].
 //!
+//! [`DoubleVersor`] implements rotations on [`Cartesian<4>`] vectors:
+//! ```
+//! use approxim::assert_relative_eq;
+//! use hoomd_vector::{Cartesian, DoubleVersor, Rotate, Versor};
+//! use std::f64::consts::PI;
+//!
+//! # fn main() -> Result<(), Box<dyn std::error::Error>> {
+//! let a = Cartesian::from([1.0, 2.0, 0.0, 0.0]);
+//! let v = DoubleVersor {
+//!     q_l: Versor::from_axis_angle([1.0, 0.0, 0.0].try_into()?, PI),
+//!     q_r: Versor::default(),
+//! };
+//! assert_relative_eq!(v.rotate(&a), [-2.0, 1.0, 0.0, 0.0].into());
+//! # Ok(())
+//! # }
+//! ```
+//!
 //! # Random distributions
 //!
 //! `hoomd_vector` interoperates with [`rand`] to generate random vectors and rotations.
@@ -163,6 +180,8 @@
 //! - Angles are uniformly sampled from the half-open interval `[0, 2π)`
 //! - Versors are uniformly sampled from the surface of the `3-Sphere`, which doubly
 //!   covers `SO(3)`, the manifold of rotations in three dimensions.
+//! - Double versors are sampled as independent pairs of versors, which uniformly
+//!   covers `SO(4)`, the manifold of rotations in four dimensions.
 //!
 //! ```
 //! use hoomd_vector::{Angle, Cartesian, Versor};
@@ -205,10 +224,12 @@
 mod angle;
 mod cartesian;
 pub mod distribution;
+mod doubleversor;
 mod quaternion;
 
 pub use angle::Angle;
 pub use cartesian::{Cartesian, RotationMatrix};
+pub use doubleversor::DoubleVersor;
 pub use quaternion::{Quaternion, Versor};
 
 use serde::{Deserialize, Serialize};
@@ -799,6 +820,37 @@ pub trait Rotation: Copy {
     /// ```
     #[must_use]
     fn combine(&self, other: &Self) -> Self;
+}
+
+/// The distance between two rotations.
+///
+/// The `RotationalDistance` trait describes rotations where one can calculate
+/// the smallest rotation angle $` \Delta \theta `$ that rotates one to the
+/// other.
+///
+/// * [`Angle`]: $` \Delta \theta = (\theta_2 - \theta_1) \bmod 2\pi `$ wrapped to
+///   the range $` [0, \pi] `$.
+/// * [`Versor`]: $` \Delta \theta = 2 d(\mathbf{q}_0, \mathbf{q}_1) `$ wrapped to
+///   the range $` [0, \pi] `$ where *d* is given by [`arc_distance`].
+///
+/// [`arc_distance`]: Versor::arc_distance
+///
+/// # Example
+///
+/// ```
+/// use approxim::assert_relative_eq;
+/// use hoomd_vector::{Angle, RotationalDistance};
+/// use std::f64::consts::PI;
+///
+/// let a = Angle::from(PI / 4.0);
+/// let b = Angle::from(PI);
+///
+/// assert_relative_eq!(a.rotational_distance(&b), PI - PI / 4.0);
+/// assert_relative_eq!(a.rotational_distance(&b), b.rotational_distance(&a));
+/// ```
+pub trait RotationalDistance {
+    /// Compute the rotational distance between `self` and `reference_orientation`.
+    fn rotational_distance(&self, reference_orientation: &Self) -> f64;
 }
 
 /// Get the relative position and orientation given pairs of positions and orientations.
