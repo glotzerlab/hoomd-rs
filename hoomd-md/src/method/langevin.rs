@@ -537,10 +537,11 @@ where
 mod tests {
     use hoomd_derive::derive_dynamic_oriented_point;
     use hoomd_geometry::shape::{Cuboid, Rectangle};
-    use hoomd_interaction::{MaximumInteractionRange, PairwiseCutoff, Rigid, pairwise::Isotropic, univariate::LennardJones};
+    use hoomd_interaction::{MaximumInteractionRange, PairwiseCutoff, Rigid, Zero, pairwise::Isotropic, univariate::LennardJones};
     use hoomd_microstate::{boundary::{MaximumAllowableInteractionRange, Periodic}, property::{DynamicOrientedPoint, Point}};
     use hoomd_simulation::macrostate::Isothermal;
     use hoomd_spatial::VecCell;
+    use hoomd_vector::InnerProduct;
     use super::*;
     use crate::modify::{
         ThermalizeMomentum,
@@ -834,6 +835,47 @@ mod tests {
         // Ensure the extra data is still there
         assert_eq!("Jimothy", microstate.bodies()[0].item.properties.name);
         assert_eq!("Jimothy", microstate.bodies()[1].item.properties.name);
+
+        Ok(())
+    }
+
+    /// Ensure that momentum changes even at zero temperature.
+    #[test]
+    fn test_momentum_jiggle() -> anyhow::Result<()> {
+        // Interaction model
+        let interaction_model = Rigid(Zero);
+
+        // Build microstate
+        let mut microstate = Microstate::new();
+        microstate.add_body(Body::single_site(
+            DynamicOrientedPoint::<_, Versor>::default(),
+            Point::default(),
+        ))?;
+
+        // Macrostate and related
+        let high_temperature = 100.0;
+        let low_temperature = 0.01;
+        let macrostate = Isothermal { temperature: low_temperature };
+
+        microstate.thermalize_momentum(high_temperature);
+        microstate.thermalize_angular_momentum(high_temperature);
+
+        // Integrate.
+        let initial_momentum = microstate.bodies()[0].item.properties.momentum().clone();
+        let initial_angular_momentum = microstate.bodies()[0].item.properties.angular_momentum().clone();
+        let mut langevin = Langevin{ delta_t: 0.001 };
+        for _ in 0..1000 {
+            langevin.integrate_translation_and_rotation(
+                &mut microstate,
+                &macrostate,
+                &interaction_model
+            );
+            microstate.increment_step();
+        }
+
+        // Ensure the momentum has decreased
+        assert!(initial_momentum.norm() > microstate.bodies()[0].item.properties.momentum().norm());
+        assert!(initial_angular_momentum.norm() > microstate.bodies()[0].item.properties.angular_momentum().norm());
 
         Ok(())
     }
