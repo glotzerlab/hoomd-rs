@@ -8,7 +8,7 @@
 )]
 
 use hoomd_utility::valid::PositiveReal;
-use hoomd_vector::{Cartesian, InnerProduct};
+use hoomd_vector::{Cartesian, Metric};
 use std::fmt;
 
 /// Z-order (Morton) key of a D-dimensional cell coordinate.
@@ -169,6 +169,7 @@ impl<const D: usize> MortonCell<D> {
         Self::cells_per_axis_of(self.half_extent)
     }
 
+    /// Cells per axis, `2 * half_extent + 1`.
     #[inline]
     const fn cells_per_axis_of(half_extent: u32) -> usize {
         2 * half_extent as usize + 1
@@ -333,7 +334,11 @@ impl<const D: usize> MortonCell<D> {
             let run = &self.particle_ids
                 [self.cell_offsets[cell] as usize..self.cell_offsets[cell + 1] as usize];
             found.extend(run.iter().filter_map(|&id| {
-                (self.min_image_distance2(&positions[id as usize], &point) <= r2).then_some(id)
+                (self
+                    .min_image(&point, &positions[id as usize])
+                    .distance_squared(&point)
+                    <= r2)
+                    .then_some(id)
             }));
         }
         found
@@ -379,6 +384,13 @@ impl<const D: usize> MortonCell<D> {
         cell
     }
 
+    /// Wraps a displacement to its minimum image across the periodic boundary.
+    #[inline]
+    fn wrap(&self, displacement: Cartesian<D>) -> Cartesian<D> {
+        let length = self.box_length.get();
+        displacement.map(|x| x - length * (x / length).round())
+    }
+
     /// Folds a cell coordinate into `[0, cells_per_axis)`, as across a
     /// periodic boundary.
     #[inline]
@@ -387,7 +399,7 @@ impl<const D: usize> MortonCell<D> {
         u32::try_from(cell.rem_euclid(cells)).expect("rem_euclid is non-negative")
     }
 
-    /// Squared minimum-image distance between two points in the periodic box.
+    /// The image of `b` that is closest to `a` across the periodic boundary.
     #[inline]
     fn min_image_distance2(&self, a: &Cartesian<D>, b: &Cartesian<D>) -> f64 {
         let length = self.box_length.get();
