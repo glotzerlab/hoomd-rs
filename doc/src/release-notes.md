@@ -8,6 +8,7 @@
 * `[hoomd-geometry]`: New `ConvexSurfaceMesh3d` type for explicit convex faceted bodies in three dimensions (#426).
 * `[hoomd-geometry]`: Add `ConvexPolyhedron::icosahedron` and `ConvexPolyhedron::dodecahedron` (#426).
 * `[hoomd-geometry]`: Add `Error::NotFinite`, returned by convex hull construction when a coordinate is not finite (#426).
+* `[hoomd-order]`: Add `KNearestSitesInBall` that finds up to the *k* nearest sites in a ball (#519).
 
 *Changed:*
 
