@@ -35,7 +35,6 @@ use hoomd_vector::{Cartesian, Outer};
 #[derive_dynamic_point(Cartesian::<3>)]
 #[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 struct MyDynamicPoint<'a> {
-// struct MyBodyProperties{
     int: i32,
     float: f64,
     arr: [f64; 3],

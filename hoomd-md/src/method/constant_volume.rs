@@ -643,15 +643,6 @@ where
             body_properties.moment_of_inertia(),
         );
 
-        // let q = *body_properties.orientation().get();
-        // let s = *body_properties.angular_momentum();
-        //
-        // let mut p = q * Quaternion::pure(s) * 2.0;
-        //
-        // p += (q * Quaternion::pure(net_torque)) * delta_t;
-        // 
-        // *body_properties.angular_momentum_mut() = ((q.conjugate() * p) * 0.5).vector;
-
         *body_properties.angular_momentum_mut() = angular_momentum;
 
         microstate
