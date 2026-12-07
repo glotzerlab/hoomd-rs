@@ -3791,7 +3791,6 @@ version = "1.5.1"
 dependencies = [
  "proc-macro2",
  "quote",
- "serde",
  "syn 3.0.10",
 ]
 
