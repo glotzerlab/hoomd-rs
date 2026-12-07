@@ -366,6 +366,8 @@ where
                 Add interactions that prevent sites from moving outside the boundary.",
                 );
         }
+
+        microstate.increment_substep();
     }
 
     /// Do nothing. (There is no second step in brownian dynamics.)
@@ -410,7 +412,6 @@ where
         should_integrate_body: F,
     ) {
         let mut rng = microstate.counter().make_rng();
-        microstate.increment_substep();
 
         for body_index in 0..microstate.bodies().len() {
             let body = &microstate.bodies()[body_index];
@@ -443,6 +444,8 @@ where
                 Add interactions that prevent sites from moving outside the boundary.",
                 );
         }
+
+        microstate.increment_substep();
     }
 
     /// Do nothing. (There is no second step in brownian dynamics.)
