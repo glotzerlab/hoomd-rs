@@ -166,6 +166,14 @@ pub trait LocalTrial<B> {
     fn propose<R: Rng>(&self, rng: &mut R, body_properties: B) -> B;
 }
 
+/// Propose a new configuration for the boundary.
+/// TODO:
+pub trait BoundaryTrial<C> {
+    /// Propose a new configuration for the boundary.
+    #[must_use]
+    fn propose<R: Rng>(&self, rng: &mut R, body_properties: C) -> C;
+}
+
 /// Accepted and rejected trial moves.
 ///
 /// A [`Trial`] reports the number moves it accepts and rejects via `Count` (or
