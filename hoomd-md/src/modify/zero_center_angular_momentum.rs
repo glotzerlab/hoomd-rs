@@ -96,7 +96,11 @@ impl ZeroCenterRotation for Cartesian<2> {
         center_angular_momentum: &Self::AngularMomentum,
         center_moment_of_inertia: &Self::MomentOfInertia,
     ) -> Self::AngularMomentum {
-        center_angular_momentum / center_moment_of_inertia
+        if *center_moment_of_inertia > 0.0 {
+            center_angular_momentum / center_moment_of_inertia
+        } else {
+            0.0
+        }
     }
 
     /// Calculate the correction term for a body's momentum.
@@ -118,7 +122,7 @@ impl ZeroCenterRotation for Cartesian<2> {
         center_angular_velocity: &Self::AngularMomentum,
         mass: &f64,
     ) -> Self {
-        body_position_relative_to_center.perpendicular() * *center_angular_velocity * *mass
+        body_position_relative_to_center.perpendicular() * *center_angular_velocity * *mass * -1.0
     }
 }
 
