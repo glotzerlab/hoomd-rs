@@ -1,6 +1,13 @@
 //! Periodic cell list indexed along a Z-order curve.
+//!
+//! <div class="warning">
+//!
+//! `MortonCell` is only defined for hypercubic boundary conditions!
+//!
+//! </div>
+//!
 
-// Cell keys and counts are bounded by `cell_count <= 2^30`, and particles by
+// Cell keys fit in `u32` by construction, and particles are bounded by
 // `u32::MAX`, so narrowing casts of them cannot lose bits.
 #![expect(
     clippy::cast_possible_truncation,
@@ -13,6 +20,11 @@ use std::fmt;
 
 /// Z-order (Morton) key of a D-dimensional cell coordinate.
 ///
+/// Width of a [`zorder`] key, and the default `BITS` of [`MortonCell`].
+pub const KEY_BITS: usize = u32::BITS as usize;
+
+/// Z-order (Morton) key of a D-dimensional cell coordinate.
+///
 /// <div class="warning">
 ///
 /// `MortonCell` is only defined for hypercubic boundary conditions!
@@ -21,21 +33,22 @@ use std::fmt;
 ///
 /// `coords` holds one coordinate per axis, each in `[0, 2^bits)`. Bit `i` of axis `d`
 /// becomes key bit `D * i + d`, so axis 0 varies fastest and sorting keys in ascending
-/// order visits the `(2^bits)^D` grid in Z-order.
+/// order visits the `(2^bits)^D` grid in Z-order. The key is a `u32`, so
+/// `D * bits` must not exceed [`KEY_BITS`].
 ///
 /// # Panics
 ///
-/// Panics if `bits` is zero, if `D * bits` exceeds the 64 bits of the key, or
-/// if a coordinate is out of range.
+/// Panics if `bits` is zero, if `D * bits` exceeds [`KEY_BITS`], or if a
+/// coordinate is out of range.
 #[inline]
 #[must_use]
-pub fn zorder<const D: usize>(coords: [u64; D], bits: u32) -> u64 {
+pub fn zorder<const D: usize>(coords: [u32; D], bits: u32) -> u32 {
     assert!(
-        bits > 0 && u64::from(bits) * D as u64 <= 64,
-        "zorder: D * bits must be between 1 and 64"
+        bits > 0 && bits as usize * D <= KEY_BITS,
+        "zorder: D * bits must be between 1 and KEY_BITS"
     );
-    // With fewer than 64 bits every coordinate must fit in `bits`.
-    if bits < 64 {
+    // With fewer than `u32::BITS` bits every coordinate must fit in `bits`.
+    if bits < u32::BITS {
         assert!(
             coords.iter().all(|&c| c >> bits == 0),
             "zorder: coordinate outside [0, 2^bits)"
@@ -56,7 +69,7 @@ pub fn zorder<const D: usize>(coords: [u64; D], bits: u32) -> u64 {
 pub enum CellError {
     /// `half_extent` was zero, leaving no cells on any axis.
     EmptyGrid,
-    /// The padded cell count would exceed 2^30.
+    /// The padded cell count would not fit in a `BITS`-wide key.
     TooManyCells,
     /// The box side length, `cells_per_axis * cell_width`, is not finite.
     BoxTooLarge,
@@ -67,7 +80,7 @@ impl fmt::Display for CellError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let reason = match self {
             Self::EmptyGrid => "half_extent must be at least one",
-            Self::TooManyCells => "too many cells (more than 2^30)",
+            Self::TooManyCells => "too many cells for the key width",
             Self::BoxTooLarge => "the box side length is not finite",
         };
         write!(f, "MortonCell: {reason}")
@@ -83,6 +96,8 @@ impl std::error::Error for CellError {}
 /// cells with integer coordinates in `[-half_extent, half_extent]`. The axis is padded
 /// to `side = 2^bits` cells so that a cell's Z-order key ([`zorder`]) of its shifted
 /// coordinates is also its index into `cell_offsets`; padded cells are always empty.
+/// `BITS` caps `D * bits` so that a grid too large for the key is rejected by
+/// [`new`](Self::new); it must not exceed [`KEY_BITS`].
 ///
 /// Particles are stored in compressed sparse row form: `particle_ids` holds particle
 /// indices grouped by cell, and cell `k` spans
@@ -90,14 +105,14 @@ impl std::error::Error for CellError {}
 /// rather than points, so `ball_query` and `neighbors` take the same `positions` that
 /// were used to [`rebuild`](Self::rebuild) the neighbor list.
 #[derive(Debug, Clone, PartialEq)]
-pub struct MortonCell<const D: usize> {
+pub struct MortonCell<const D: usize, const BITS: usize = KEY_BITS> {
     /// The width of each cell.
     cell_width: PositiveReal,
     /// Side length of the cubic box, `cells_per_axis * cell_width`.
     box_length: PositiveReal,
     /// The shape of `keys_map` is `(half_extent * 2 + 1).powi(D)`.
     half_extent: u32,
-    /// Base-2 digits per axis in the Z-order key.
+    /// Base-2 digits per axis in the Z-order key, `D * bits <= BITS`.
     bits: u32,
     /// Number of cells including padding, `side^D`.
     cell_count: usize,
@@ -107,27 +122,35 @@ pub struct MortonCell<const D: usize> {
     particle_ids: Vec<u32>,
 }
 
-impl<const D: usize> MortonCell<D> {
+impl<const D: usize, const BITS: usize> MortonCell<D, BITS> {
     /// Creates an empty cell list.
     ///
     /// # Errors
     ///
     /// Returns [`CellError::EmptyGrid`] for a zero `half_extent`,
-    /// [`CellError::TooManyCells`] if the padded cell count exceeds 2^30, or
+    /// [`CellError::TooManyCells`] if `D * bits` exceeds `BITS`, or
     /// [`CellError::BoxTooLarge`] if the box side length overflows.
+    ///
+    /// # Panics
+    ///
+    /// Panics if `BITS` exceeds [`KEY_BITS`].
     #[inline]
     pub fn new(cell_width: PositiveReal, half_extent: u32) -> Result<Self, CellError> {
         if half_extent == 0 {
             return Err(CellError::EmptyGrid);
         }
         // Pad the axis to a power of two so a cell's Z-order key is also its index
-        // into `cell_offsets`. Refuse more than 2^30 cells to prevent overflows.
+        // into `cell_offsets`. Refuse keys wider than `BITS`.
+        assert!(
+            BITS <= KEY_BITS,
+            "MortonCell: BITS must not exceed KEY_BITS"
+        );
         let cells_per_axis = Self::cells_per_axis_of(half_extent);
         let bits = cells_per_axis.next_power_of_two().trailing_zeros();
-        if bits as usize * D > 30 {
+        if bits as usize * D > BITS {
             return Err(CellError::TooManyCells);
         }
-        let cell_count = 1 << (bits as usize * D);
+        let cell_count = 1_usize << (bits as usize * D);
         let box_length = PositiveReal::from_f64(cells_per_axis as f64 * cell_width.get())
             .map_err(|_| CellError::BoxTooLarge)?;
         Ok(Self {
@@ -243,8 +266,8 @@ impl<const D: usize> MortonCell<D> {
     /// Z-order key of a cell, which doubles as its index into `cell_offsets`.
     #[inline]
     #[must_use]
-    pub fn cell_key(&self, coords: [u32; D]) -> u64 {
-        zorder(coords.map(u64::from), self.bits)
+    pub fn cell_key(&self, coords: [u32; D]) -> u32 {
+        zorder(coords, self.bits)
     }
 
     /// Key of the cell holding `point`.
@@ -254,7 +277,7 @@ impl<const D: usize> MortonCell<D> {
     /// Panics if a coordinate of `point` is not finite.
     #[inline]
     #[must_use]
-    pub fn cell_index(&self, point: Cartesian<D>) -> u64 {
+    pub fn cell_index(&self, point: Cartesian<D>) -> u32 {
         self.cell_key(self.cell_coords(point))
     }
 
@@ -265,8 +288,8 @@ impl<const D: usize> MortonCell<D> {
     /// Panics if `cell` is not a cell key.
     #[inline]
     #[must_use]
-    pub fn cell_particles(&self, cell: u64) -> &[u32] {
-        let cell = usize::try_from(cell).expect("MortonCell: cell index out of range");
+    pub fn cell_particles(&self, cell: u32) -> &[u32] {
+        let cell = cell as usize;
         let run = self
             .cell_offsets
             .get(cell..=cell + 1)
@@ -287,7 +310,7 @@ impl<const D: usize> MortonCell<D> {
         );
         // Counting sort by cell key. Count each particle one slot to the right
         // of its cell, so the prefix sum gives start offsets.
-        let keys: Vec<u64> = positions.iter().map(|p| self.cell_index(*p)).collect();
+        let keys: Vec<u32> = positions.iter().map(|p| self.cell_index(*p)).collect();
         self.clear();
         for &key in &keys {
             self.cell_offsets[key as usize + 1] += 1;
