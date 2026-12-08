@@ -225,12 +225,6 @@ impl ZeroCenterRotation for Cartesian<3> {
     }
 }
 
-/// Remove collective rotational motion about the system's center of mass.
-///
-/// The momentum of each body is adjusted to zero out the overall angular
-/// momentum of the system about its center of mass, following a procedure that
-/// is bound to the type representing position and momentum through the trait
-/// [`ZeroCenterRotation`].
 impl<V, B, S, X, C> ZeroCenterAngularMomentum<B, S> for Microstate<B, S, X, C>
 where
     V: Default
@@ -249,6 +243,12 @@ where
     <V as ZeroCenterRotation>::FullMomentOfInertia: Default + std::ops::AddAssign,
     <V as ZeroCenterRotation>::AngularMomentum: Default,
 {
+    /// Remove collective rotational motion about the system's center of mass.
+    ///
+    /// The momentum of each body is adjusted to zero out the overall angular
+    /// momentum of the system about its center of mass, following a procedure that
+    /// is bound to the type representing position and momentum through the trait
+    /// [`ZeroCenterRotation`].
     #[inline]
     fn zero_center_angular_momentum_with_filter<F: Fn(&Tagged<Body<B, S>>) -> bool>(
         &mut self,
