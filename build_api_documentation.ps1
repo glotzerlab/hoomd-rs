@@ -35,7 +35,7 @@ $packages = @(
 
 foreach ($package in $packages) {
   cargo doc --package "hoomd-$package" --lib --no-deps
+  if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }  # ensure non-zero exit stops the script
   Copy-Item .\katex.html "hoomd-$package\"
   Copy-Item .\README.md "hoomd-$package\"
-  if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }  # ensure non-zero exit stops the script
 }
