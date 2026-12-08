@@ -11,7 +11,7 @@ use crate::Thermostat;
 use hoomd_simulation::macrostate::Temperature;
 use hoomd_utility::valid::PositiveReal;
 
-/// Stochastic momentum rescaling based on an extended ensemble.
+/// Momentum rescaling via an extended ensemble.
 ///
 /// `MartynaTuckermanTobiasKlein` implements the Nosé-Hoover thermostat
 /// ([Nosé 1984], [Hoover 1985]) following [Martyna et al. 1994] and
@@ -233,7 +233,7 @@ impl MartynaTuckermanTobiasKlein {
 
     /// Calculate the thermostat's energy.
     ///
-    /// See above for the hamiltonian.
+    /// See above for the Hamiltonian.
     #[inline]
     fn thermostat_energy(&self, temperature_set_point: f64, degrees_of_freedom: usize) -> f64 {
         (degrees_of_freedom as f64)

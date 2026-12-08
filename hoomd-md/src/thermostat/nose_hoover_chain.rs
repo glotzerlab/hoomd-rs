@@ -12,7 +12,7 @@ use crate::Thermostat;
 use hoomd_simulation::macrostate::Temperature;
 use hoomd_utility::valid::PositiveReal;
 
-/// Stochastic momentum rescaling via a chain of extended ensembles.
+/// Momentum rescaling via a chain of extended ensembles.
 ///
 /// `NoséHooverChain` extends the Nosé-Hoover thermostat ([Nosé 1984],
 /// [Hoover 1985]) following [Martyna et al. 1992] and [Tuckerman et al. 2006].
