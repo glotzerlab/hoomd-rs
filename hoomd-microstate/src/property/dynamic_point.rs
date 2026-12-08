@@ -240,10 +240,12 @@ impl<V: Outer> NetVirial for DynamicPoint<V> {
 }
 
 impl<V: Outer> Drag for DynamicPoint<V> {
+    #[inline]
     fn drag(&self) -> &f64 {
         &self.drag
     }
 
+    #[inline]
     fn drag_mut(&mut self) -> &mut f64 {
         &mut self.drag
     }

@@ -48,6 +48,7 @@ impl ThermalizeRotation for Angle {
     /// ```math
     /// \lang L \cdot L \rang = k T I
     /// ```
+    #[inline]
     fn thermalize<R: Rng + ?Sized>(
         temperature: &f64,
         moment_of_inertia: &Self::MomentOfInertia,
@@ -83,6 +84,7 @@ impl ThermalizeRotation for Versor {
     ///
     /// for each component $` j `$ of the angular momentum vector and the
     /// diagonalized moment of inertia.
+    #[inline]
     fn thermalize<R: Rng + ?Sized>(
         temperature: &f64,
         moment_of_inertia: &Self::MomentOfInertia,
@@ -102,14 +104,14 @@ impl ThermalizeRotation for Versor {
         let normal_z = Normal::new(0.0, sigma_z).expect("Normal distribution should be valid.");
 
         if x_nonzero {
-            angular_momentum[0] = normal_x.sample(rng)
-        };
+            angular_momentum[0] = normal_x.sample(rng);
+        }
         if y_nonzero {
-            angular_momentum[1] = normal_y.sample(rng)
-        };
+            angular_momentum[1] = normal_y.sample(rng);
+        }
         if z_nonzero {
-            angular_momentum[2] = normal_z.sample(rng)
-        };
+            angular_momentum[2] = normal_z.sample(rng);
+        }
     }
 }
 

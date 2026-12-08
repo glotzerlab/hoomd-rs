@@ -1,7 +1,7 @@
 // Copyright (c) 2024-2026 The Regents of the University of Michigan.
 // Part of hoomd-rs, released under the BSD 3-Clause License.
 
-//! Test derive_dynamic_point
+//! Test `derive_dynamic_point`
 
 use hoomd_derive::derive_dynamic_point;
 use hoomd_vector::{Cartesian, Outer};
@@ -34,10 +34,10 @@ use hoomd_vector::{Cartesian, Outer};
 // }
 #[derive_dynamic_point(Cartesian::<3>)]
 struct MyDynamicPoint<'a> {
-    int: i32,
-    float: f64,
-    arr: [f64; 3],
-    name: &'a str,
+    pub int: i32,
+    pub float: f64,
+    pub arr: [f64; 3],
+    pub name: &'a str,
 }
 
 #[test]
@@ -53,8 +53,8 @@ fn test_derive_dynamic_point() {
     assert_eq!(mdp1.net_force, Cartesian::<3>::default());
     assert_eq!(mdp1.net_virial, <Cartesian<3> as Outer>::Tensor::default());
     assert_eq!(mdp1.drag, 1.0);
-    assert_eq!(mdp1.int, 0 as i32);
-    assert_eq!(mdp1.float, 0.0 as f64);
+    assert_eq!(mdp1.int, 0_i32);
+    assert_eq!(mdp1.float, 0.0_f64);
     assert_eq!(mdp1.arr, [0.0, 0.0, 0.0]);
     assert_eq!(mdp1.name, "Conrad");
 }
@@ -63,7 +63,7 @@ fn test_derive_dynamic_point() {
 #[derive_dynamic_point(Cartesian::<3>)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct GenericDynamicPoint<T> {
-    extra: T,
+    pub extra: T,
 }
 
 #[test]

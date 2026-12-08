@@ -71,6 +71,7 @@ impl SymplecticIntegrateRotation for Angle {
     ///    ```math
     ///    \theta_i(t + \Delta t) = \theta_i(t) + \frac{L_i\left( t + \frac{\Delta t}{2} \right)}{I_i} \Delta t
     ///    ```
+    #[inline]
     fn half_step_one(
         delta_t: f64,
         net_torque: &Self::NetTorque,
@@ -98,6 +99,7 @@ impl SymplecticIntegrateRotation for Angle {
     /// ```math
     /// L_i(t + \Delta t) = L_i\left( t + \frac{\Delta t}{2} \right) + \tau_i \left(t + \frac{\Delta t}{2} \right) \frac{\Delta t}{2}
     /// ```
+    #[inline]
     fn half_step_two(
         delta_t: f64,
         net_torque: &Self::NetTorque,
@@ -242,6 +244,7 @@ impl SymplecticIntegrateRotation for Versor {
     ///        ```
     ///
     /// [rotational kinetic energy]: crate::compute::RotationalKineticEnergy
+    #[inline]
     fn half_step_one(
         delta_t: f64,
         net_torque: &Self::NetTorque,
@@ -402,6 +405,7 @@ impl SymplecticIntegrateRotation for Versor {
     ///    \vec{L} &= (L_x, L_y, L_z)
     ///    \end{align*}
     ///    ```
+    #[inline]
     fn half_step_two(
         delta_t: f64,
         net_torque: &Self::NetTorque,

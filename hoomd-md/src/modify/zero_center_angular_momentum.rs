@@ -70,6 +70,7 @@ impl ZeroCenterRotation for Cartesian<2> {
     ///
     /// where $` \vec{r}_i' = \vec{r}_i - \vec{r}_{com} `$ is the position of
     /// the body relative to the system's center of mass.
+    #[inline]
     fn body_contribution_to_center_moment_of_inertia(
         body_position_relative_to_center: &Self,
         mass: &f64,
@@ -84,6 +85,7 @@ impl ZeroCenterRotation for Cartesian<2> {
     /// ```math
     /// \omega_{sys} = L_{sys} / I_{sys}
     /// ```
+    #[inline]
     fn system_center_angular_velocity(
         center_angular_momentum: &Self::AngularMomentum,
         center_moment_of_inertia: &Self::MomentOfInertia,
@@ -109,6 +111,7 @@ impl ZeroCenterRotation for Cartesian<2> {
     /// where $` \vec{r}_i' = \vec{r}_i - \vec{r}_{com} `$ is the position of
     /// the body relative to the system's center of mass and the matrix rotates
     /// the vector counterclockwise by $` \pi/2 `$ radians.
+    #[inline]
     fn body_momentum_correction(
         body_position_relative_to_center: &Self,
         center_angular_velocity: &Self::AngularMomentum,
@@ -141,6 +144,7 @@ impl ZeroCenterRotation for Cartesian<3> {
     ///
     /// where $` \vec{r}_i' = \vec{r}_i - \vec{r}_{com} `$ is the position of
     /// the body relative to the system's center of mass.
+    #[inline]
     fn body_contribution_to_center_moment_of_inertia(
         body_position_relative_to_center: &Self,
         mass: &f64,
@@ -168,6 +172,7 @@ impl ZeroCenterRotation for Cartesian<3> {
     /// angular momentum vector.
     ///
     /// [singular value decomposition]: https://en.wikipedia.org/wiki/Singular_value_decomposition
+    #[inline]
     fn system_center_angular_velocity(
         center_angular_momentum: &Self::AngularMomentum,
         center_moment_of_inertia: &Self::FullMomentOfInertia,
@@ -193,9 +198,9 @@ impl ZeroCenterRotation for Cartesian<3> {
             .matmul(&vt.transpose())
             .matmul(&s_inv_dense)
             .matmul(&u.transpose());
-        let center_angular_velocity = Cartesian::from(omega.rows[0]);
+        
 
-        center_angular_velocity
+        Cartesian::from(omega.rows[0])
     }
 
     /// Calculate the correction term for a body's momentum.
@@ -211,6 +216,7 @@ impl ZeroCenterRotation for Cartesian<3> {
     ///
     /// where $` \vec{r}_i' = \vec{r}_i - \vec{r}_{com} `$ is the position of
     /// the body relative to the system's center of mass.
+    #[inline]
     fn body_momentum_correction(
         body_position_relative_to_center: &Self,
         center_angular_velocity: &Self::AngularMomentum,
@@ -244,6 +250,7 @@ where
     <V as ZeroCenterRotation>::FullMomentOfInertia: Default + std::ops::AddAssign,
     <V as ZeroCenterRotation>::AngularMomentum: Default,
 {
+    #[inline]
     fn zero_center_angular_momentum_with_filter<F: Fn(&Tagged<Body<B, S>>) -> bool>(
         &mut self,
         should_zero_body: F,

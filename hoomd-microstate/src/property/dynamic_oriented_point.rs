@@ -20,14 +20,17 @@ impl RotationalMotionTypes for Angle {
     type AngularMomentum = f64;
     type RotationalDrag = f64;
 
+    #[inline]
     fn default_moment_of_inertia() -> Self::MomentOfInertia {
         1.0
     }
 
+    #[inline]
     fn default_angular_momentum() -> Self::AngularMomentum {
         0.0
     }
 
+    #[inline]
     fn default_rotational_drag() -> Self::RotationalDrag {
         1.0
     }
@@ -38,14 +41,17 @@ impl RotationalMotionTypes for Versor {
     type AngularMomentum = Cartesian<3>;
     type RotationalDrag = [f64; 3];
 
+    #[inline]
     fn default_moment_of_inertia() -> Self::MomentOfInertia {
         [1.0; 3]
     }
 
+    #[inline]
     fn default_angular_momentum() -> Self::AngularMomentum {
         Cartesian::from([0.0; 3])
     }
 
+    #[inline]
     fn default_rotational_drag() -> Self::RotationalDrag {
         [1.0; 3]
     }
@@ -461,10 +467,12 @@ where
     V: Wedge + Outer,
     R: RotationalMotionTypes,
 {
+    #[inline]
     fn drag(&self) -> &f64 {
         &self.drag
     }
 
+    #[inline]
     fn drag_mut(&mut self) -> &mut f64 {
         &mut self.drag
     }
@@ -477,10 +485,12 @@ where
 {
     type RotationalDrag = <R as RotationalMotionTypes>::RotationalDrag;
 
+    #[inline]
     fn rotational_drag(&self) -> &Self::RotationalDrag {
         &self.rotational_drag
     }
 
+    #[inline]
     fn rotational_drag_mut(&mut self) -> &mut Self::RotationalDrag {
         &mut self.rotational_drag
     }
