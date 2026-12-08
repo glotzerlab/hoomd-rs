@@ -18,33 +18,49 @@ use hoomd_vector::Cartesian;
 ///
 /// # Examples
 ///
-/// Compute $` \psi_4 `$ for a single arrangement of points:
+/// Compute $` \psi_4 `$ using the four nearest neighbors of a site:
 /// ```
 /// use approxim::assert_relative_eq;
 /// use num_complex::Complex;
 ///
-/// use hoomd_order::KAtic;
+/// use hoomd_microstate::{Body, Microstate};
+/// use hoomd_order::{KAtic, KNearestSitesInBall};
+/// use hoomd_vector::Cartesian;
 ///
-/// let r = [0.0, 0.0].into();
-/// let neighbors = [
-///     [1.0, 0.0].into(),
-///     [0.0, 1.0].into(),
-///     [-1.0, 0.0].into(),
-///     [0.0, -1.0].into(),
-/// ];
-/// let k_atic = hoomd_order::KAtic { k: 4.0 };
-/// let psi = k_atic.psi_k(&r, neighbors);
+/// # fn main() -> Result<(), Box<dyn std::error::Error>> {
+/// let mut microstate = Microstate::new();
+/// for position in [
+///     [0.0, 0.0],
+///     [1.0, 0.0],
+///     [0.0, 1.0],
+///     [-1.0, 0.0],
+///     [0.0, -1.0],
+///     [1.0, 1.0],
+///     [-1.0, -1.0],
+/// ] {
+///     microstate.add_body(Body::point(Cartesian::from(position)))?;
+/// }
+/// let neighbors = KNearestSitesInBall::near_site(&microstate, 0, 1.5, 4);
+/// let k_atic = KAtic { k: 4.0 };
+/// let psi = k_atic
+///     .psi_k(neighbors.point(), neighbors.iter_site_positions().copied());
 ///
 /// assert_relative_eq!(psi, Complex::new(1.0, 0.0), epsilon = 1e-12);
+/// # Ok(())
+/// # }
 /// ```
 ///
-/// Compute $` \psi_4 `$ for all sites in a microstate:
+/// Compute $` \psi_4 `$ using the four nearest neighbors of each site in a
+/// square lattice:
 /// ```
 /// use std::collections::HashMap;
 ///
+/// use approxim::assert_relative_eq;
+/// use num_complex::Complex;
+///
 /// use hoomd_geometry::shape::Rectangle;
 /// use hoomd_microstate::{Body, Microstate, Replicate, boundary::Periodic};
-/// use hoomd_order::{KAtic, SitesInBall};
+/// use hoomd_order::{KAtic, KNearestSitesInBall};
 /// use hoomd_spatial::VecCell;
 /// use hoomd_vector::Cartesian;
 ///
@@ -70,14 +86,15 @@ use hoomd_vector::Cartesian;
 ///         maximum_interaction_range,
 ///     )?;
 ///
-/// let k_atic = hoomd_order::KAtic { k: 4.0 };
+/// let k_atic = KAtic { k: 4.0 };
 ///
 /// let mut psi_4 = HashMap::new();
 /// for (site_index, site) in microstate.sites().iter().enumerate() {
-///     let neighbors = SitesInBall::near_site(
+///     let neighbors = KNearestSitesInBall::near_site(
 ///         &microstate,
 ///         site_index,
 ///         order_maximum_neighbor_distance,
+///         4,
 ///     );
 ///     psi_4.insert(
 ///         site.site_tag,
@@ -86,6 +103,9 @@ use hoomd_vector::Cartesian;
 ///             neighbors.iter_site_positions().copied(),
 ///         ),
 ///     );
+/// }
+/// for psi in psi_4.values() {
+///     assert_relative_eq!(*psi, Complex::new(1.0, 0.0), epsilon = 1e-12);
 /// }
 /// # Ok(())
 /// # }
@@ -106,24 +126,36 @@ impl KAtic {
     ///
     /// # Example
     ///
-    /// Compute $` \psi_4 `$ for a single arrangement of points:
+    /// Compute $` \psi_4 `$ using the four nearest neighbors of a site:
     /// ```
     /// use approxim::assert_relative_eq;
     /// use num_complex::Complex;
     ///
-    /// use hoomd_order::KAtic;
+    /// use hoomd_microstate::{Body, Microstate};
+    /// use hoomd_order::{KAtic, KNearestSitesInBall};
+    /// use hoomd_vector::Cartesian;
     ///
-    /// let r = [0.0, 0.0].into();
-    /// let neighbors = [
-    ///     [1.0, 0.0].into(),
-    ///     [0.0, 1.0].into(),
-    ///     [-1.0, 0.0].into(),
-    ///     [0.0, -1.0].into(),
-    /// ];
-    /// let k_atic = hoomd_order::KAtic { k: 4.0 };
-    /// let psi = k_atic.psi_k(&r, neighbors);
+    /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
+    /// let mut microstate = Microstate::new();
+    /// for position in [
+    ///     [0.0, 0.0],
+    ///     [1.0, 0.0],
+    ///     [0.0, 1.0],
+    ///     [-1.0, 0.0],
+    ///     [0.0, -1.0],
+    ///     [1.0, 1.0],
+    ///     [-1.0, -1.0],
+    /// ] {
+    ///     microstate.add_body(Body::point(Cartesian::from(position)))?;
+    /// }
+    /// let neighbors = KNearestSitesInBall::near_site(&microstate, 0, 1.5, 4);
+    /// let k_atic = KAtic { k: 4.0 };
+    /// let psi = k_atic
+    ///     .psi_k(neighbors.point(), neighbors.iter_site_positions().copied());
     ///
     /// assert_relative_eq!(psi, Complex::new(1.0, 0.0), epsilon = 1e-12);
+    /// # Ok(())
+    /// # }
     /// ```
     #[inline]
     pub fn psi_k<I: IntoIterator<Item = Cartesian<2>>>(

@@ -17,6 +17,14 @@ use crate::{
     vec_cell::{PointsIterator, VecCell, VecCellBuilder},
 };
 
+/// Euclidean (chord) distance between two points on the unit sphere separated
+/// by the geodesic distance `theta`: $`2\sin(\theta/2)`$, saturating at the
+/// diameter for $`\theta \ge \pi`$.
+#[inline]
+fn geodesic_to_chord(theta: f64) -> f64 {
+    2.0 * (theta.clamp(0.0, PI) / 2.0).sin()
+}
+
 /// Implement [`VecCell`] for [`Spherical`] bodies.
 ///
 /// `Spherical<N>` bodies exist on the surface of an $`(N-1)`$-sphere embedded
@@ -68,10 +76,9 @@ where
         mut self,
         spherical_nominal_search_radius: PositiveReal,
     ) -> Self {
-        self.0.nominal_search_radius = (spherical_nominal_search_radius.get().clamp(0.0, PI / 2.0))
-            .sin()
+        self.0.nominal_search_radius = geodesic_to_chord(spherical_nominal_search_radius.get())
             .try_into()
-            .expect("clamp ensures number is positive");
+            .expect("chord length of a positive geodesic distance is positive");
         self
     }
 
@@ -84,14 +91,14 @@ where
     #[inline]
     #[must_use]
     pub fn spherical_maximum_search_radius(mut self, spherical_maximum_search_radius: f64) -> Self {
-        self.0.maximum_search_radius = (spherical_maximum_search_radius.clamp(0.0, PI / 2.0)).sin();
+        self.0.maximum_search_radius = geodesic_to_chord(spherical_maximum_search_radius);
         self
     }
 
     /// Choose the search radius from a given Euclidean search radius.
     #[inline]
     #[must_use]
-    pub fn euclidean_nominal_search_radius(
+    pub const fn euclidean_nominal_search_radius(
         mut self,
         euclidean_nominal_search_radius: PositiveReal,
     ) -> Self {
@@ -107,7 +114,10 @@ where
     /// than the maximum.
     #[inline]
     #[must_use]
-    pub fn euclidean_maximum_search_radius(mut self, euclidean_maximum_search_radius: f64) -> Self {
+    pub const fn euclidean_maximum_search_radius(
+        mut self,
+        euclidean_maximum_search_radius: f64,
+    ) -> Self {
         self.0.maximum_search_radius = euclidean_maximum_search_radius;
         self
     }
@@ -166,7 +176,7 @@ where
     /// ```
     #[inline]
     fn with_search_radius(radius: PositiveReal) -> Self {
-        let euclidean_radius = (radius.get().clamp(0.0, PI / 2.0)).sin();
+        let euclidean_radius = geodesic_to_chord(radius.get());
         Self::builder()
             .euclidean_nominal_search_radius(
                 PositiveReal::try_from(euclidean_radius)
@@ -434,8 +444,8 @@ where
     /// of the *nominal search radius*.
     #[inline(always)]
     fn points_near_ball(&self, position: &Spherical<D>, radius: f64) -> impl Iterator<Item = K> {
-        // convert spherical distance to Euclidean distance
-        let euclidean_radius = radius.asin();
+        // convert geodesic distance to Euclidean (chord) distance
+        let euclidean_radius = geodesic_to_chord(radius);
         VecCell::<K, D>::points_near_ball(&self.0, position.point(), euclidean_radius)
     }
 }
@@ -552,14 +562,18 @@ mod tests {
         let spherical_cell_list = SphericalVecCell::<usize, 3>::with_search_radius(
             (PI / 2.0).try_into().expect("hard-coded positive number"),
         );
-        assert!(spherical_cell_list.0.cell_width.get() == 1.0);
+        assert_relative_eq!(
+            spherical_cell_list.0.cell_width.get(),
+            2.0_f64.sqrt(),
+            epsilon = 1e-12
+        );
 
         let spherical_cell_list = SphericalVecCell::<usize, 3>::with_search_radius(
             (PI / 4.0).try_into().expect("hard-coded positive number"),
         );
         assert_relative_eq!(
             spherical_cell_list.0.cell_width.get(),
-            (0.5_f64).sqrt(),
+            2.0 * (PI / 8.0).sin(),
             epsilon = 1e-12
         );
     }
@@ -569,14 +583,18 @@ mod tests {
         let spherical_cell_list = SphericalVecCell::<usize, 4>::with_search_radius(
             (PI / 2.0).try_into().expect("hard-coded positive number"),
         );
-        assert!(spherical_cell_list.0.cell_width.get() == 1.0);
+        assert_relative_eq!(
+            spherical_cell_list.0.cell_width.get(),
+            2.0_f64.sqrt(),
+            epsilon = 1e-12
+        );
 
         let spherical_cell_list = SphericalVecCell::<usize, 4>::with_search_radius(
             (PI / 4.0).try_into().expect("hard-coded positive number"),
         );
         assert_relative_eq!(
             spherical_cell_list.0.cell_width.get(),
-            (0.5_f64).sqrt(),
+            2.0 * (PI / 8.0).sin(),
             epsilon = 1e-12
         );
     }

@@ -12,11 +12,11 @@
 //!
 //! ## Spherical points
 //!
-//! [`Spherical<N>`] describes a point on an $`(N-1)`$-sphere of radius R embedded in
+//! [`Spherical<N>`] describes a point on an $`(N-1)`$-sphere of unit radius embedded in
 //! [`Cartesian<N>`]. The components of a point on an $`N`$-sphere
 //! satisfy
 //! ```math
-//! \sum_{i=1}^{N+1}x_i^2 = R^2
+//! \sum_{i=1}^{N+1}x_i^2 = 1
 //! ```
 //! [`Spherical`] implements a distance metric through the trait
 //! [`Metric`] which calculates the geodesic distance on the

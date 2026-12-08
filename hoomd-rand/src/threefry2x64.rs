@@ -37,7 +37,7 @@ pub struct ThreeFry2x64Core<const R: usize> {
 }
 /// Mixing function for the `ThreeFry2x64` PRNG.
 #[inline]
-pub(crate) fn mix2x64(state: &mut [u64; 2], round_key: u32) {
+pub(crate) const fn mix2x64(state: &mut [u64; 2], round_key: u32) {
     state[0] = state[0].wrapping_add(state[1]);
     state[1] = state[1].rotate_left(round_key) ^ state[0];
 }
@@ -95,7 +95,7 @@ impl<const R: usize> ThreeFry2x64Rng<R> {
     }
     /// Set the lowest 64 bytes of the counter to a stream.
     #[inline]
-    pub fn set_stream_from_u64(&mut self, stream: u64) {
+    pub const fn set_stream_from_u64(&mut self, stream: u64) {
         self.0.core.counter = [0, stream];
     }
 }

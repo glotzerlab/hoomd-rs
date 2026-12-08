@@ -50,9 +50,12 @@
 //! Each type's documentation includes complete examples:
 //! * [`SitesInBall`]: Find all sites in a [`Microstate`] with positions inside
 //!   a ball of radius *r*.
+//! * [`KNearestSitesInBall`]: Find up to the *k* nearest sites inside a ball.
 //!
 //! You can fine tune these queries by calling `iter_sites` and apply further
 //! filtering, mapping, or otherwise manipulating the iterator chain.
+//! For nearest-*k* queries, use [`KNearestSitesInBall::iter_sites_filtered`] to
+//! filter candidates before limiting the result to *k* sites.
 //!
 //! # Handling results
 //!
@@ -136,6 +139,9 @@ pub use rotational_autocorrelation::RotationalAutocorrelation;
 
 mod sites_in_ball;
 pub use sites_in_ball::SitesInBall;
+
+mod k_nearest_sites_in_ball;
+pub use k_nearest_sites_in_ball::KNearestSitesInBall;
 
 mod average_over_neighbors;
 pub use average_over_neighbors::AverageOverNeighbors;

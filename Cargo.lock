@@ -3876,6 +3876,7 @@ dependencies = [
  "num-complex",
  "paste",
  "rand 0.10.4",
+ "rand_distr",
  "rstest",
  "serde",
  "serde_with",
