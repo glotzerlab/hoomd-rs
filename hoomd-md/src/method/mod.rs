@@ -43,7 +43,7 @@ pub trait SymplecticIntegrateRotation: RotationalMotionTypes {
         delta_t: f64,
         net_torque: &Self::NetTorque,
         angular_momentum: &mut Self::AngularMomentum,
-        orientation: & Self,
+        orientation: &Self,
         moment_of_inertia: &Self::MomentOfInertia,
     );
 }
@@ -80,7 +80,7 @@ impl SymplecticIntegrateRotation for Angle {
     ) {
         // Return early if there is no rotational degree of freedom.
         if *moment_of_inertia == 0.0 {
-            return
+            return;
         }
 
         *angular_momentum += net_torque * 0.5 * delta_t;
@@ -102,12 +102,12 @@ impl SymplecticIntegrateRotation for Angle {
         delta_t: f64,
         net_torque: &Self::NetTorque,
         angular_momentum: &mut Self::AngularMomentum,
-        _orientation: & Self,
+        _orientation: &Self,
         moment_of_inertia: &Self::MomentOfInertia,
     ) {
         // Return early if there is no rotational degree of freedom.
         if *moment_of_inertia == 0.0 {
-            return
+            return;
         }
 
         *angular_momentum += net_torque * 0.5 * delta_t;
@@ -258,7 +258,7 @@ impl SymplecticIntegrateRotation for Versor {
 
         // If there are no active degrees of freedom, return early.
         if active_dof.iter().all(|&i| !i) {
-            return
+            return;
         }
 
         // Limited numerical precision might lead to non-zero torques about axes
@@ -340,7 +340,6 @@ impl SymplecticIntegrateRotation for Versor {
 
         *orientation = q.to_versor().expect("body orientation should be non-zero");
         *angular_momentum = ((q.conjugate() * p) * 0.5).vector;
-
     }
 
     /// Integrate angular momentum forward a half step.
@@ -407,7 +406,7 @@ impl SymplecticIntegrateRotation for Versor {
         delta_t: f64,
         net_torque: &Self::NetTorque,
         angular_momentum: &mut Self::AngularMomentum,
-        orientation: & Self,
+        orientation: &Self,
         moment_of_inertia: &Self::MomentOfInertia,
     ) {
         // Transform net torque to the body frame and calculate which of the
@@ -417,7 +416,7 @@ impl SymplecticIntegrateRotation for Versor {
 
         // If there are no active degrees of freedom, return early.
         if active_dof.iter().all(|&i| !i) {
-            return
+            return;
         }
 
         // Limited numerical precision might lead to non-zero torques about axes

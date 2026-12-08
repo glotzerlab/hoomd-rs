@@ -6,17 +6,9 @@
 use super::ZeroCenterAngularMomentum;
 use hoomd_linear_algebra::{GeneralMatrix, MatMul, matrix::Matrix};
 use hoomd_microstate::{
-    Body,
-    Microstate,
-    SiteKey,
-    Tagged,
-    Transform,
+    Body, Microstate, SiteKey, Tagged, Transform,
     boundary::{GenerateGhosts, Wrap},
-    property::{
-        Mass,
-        Momentum,
-        Position,
-    },
+    property::{Mass, Momentum, Position},
 };
 use hoomd_spatial::PointUpdate;
 use hoomd_vector::{Cartesian, InnerProduct, Outer, Wedge};
@@ -130,7 +122,7 @@ impl ZeroCenterRotation for Cartesian<2> {
 impl ZeroCenterRotation for Cartesian<3> {
     type AngularMomentum = Cartesian<3>;
     type MomentOfInertia = [f64; 3];
-    type FullMomentOfInertia = Matrix<3,3>;
+    type FullMomentOfInertia = Matrix<3, 3>;
 
     /// Calculate the contribution of a body to the system's moment of inertia.
     ///
@@ -244,17 +236,12 @@ where
         + std::ops::DivAssign<f64>
         + std::ops::Mul<f64, Output = V>
         + std::ops::Sub<Output = V>,
-    B: Clone
-        + Transform<S>
-        + Position<Position = V>
-        + Momentum<Momentum = V>
-        + Mass,
+    B: Clone + Transform<S> + Position<Position = V> + Momentum<Momentum = V> + Mass,
     S: Default + Position<Position = V>,
     X: PointUpdate<V, SiteKey>,
     C: Wrap<B> + Wrap<S> + GenerateGhosts<S>,
     V::Bivector: std::ops::AddAssign,
-    <V as ZeroCenterRotation>::FullMomentOfInertia: Default
-        + std::ops::AddAssign,
+    <V as ZeroCenterRotation>::FullMomentOfInertia: Default + std::ops::AddAssign,
     <V as ZeroCenterRotation>::AngularMomentum: Default,
 {
     fn zero_center_angular_momentum_with_filter<F: Fn(&Tagged<Body<B, S>>) -> bool>(
@@ -280,30 +267,31 @@ where
 
         // Calculate the system's overall moment of inertia and angular momentum
         let mut center_angular_momentum = <V as ZeroCenterRotation>::AngularMomentum::default();
-        let mut center_moment_of_inertia = <V as ZeroCenterRotation>::FullMomentOfInertia::default();
+        let mut center_moment_of_inertia =
+            <V as ZeroCenterRotation>::FullMomentOfInertia::default();
 
         for body in self.bodies() {
             if !should_zero_body(body) {
                 continue;
             }
 
-            let body_position_relative_to_center = *body.item.properties.position()
-                - center_of_mass;
+            let body_position_relative_to_center =
+                *body.item.properties.position() - center_of_mass;
 
-            center_angular_momentum += body_position_relative_to_center.wedge(
-                body.item.properties.momentum()
-            );
+            center_angular_momentum +=
+                body_position_relative_to_center.wedge(body.item.properties.momentum());
 
-            center_moment_of_inertia += <V as ZeroCenterRotation>::body_contribution_to_center_moment_of_inertia(
-                &body_position_relative_to_center,
-                &body.item.properties.mass()
-            );
+            center_moment_of_inertia +=
+                <V as ZeroCenterRotation>::body_contribution_to_center_moment_of_inertia(
+                    &body_position_relative_to_center,
+                    &body.item.properties.mass(),
+                );
         }
 
         // Calculate the system's overall angular velocity
         let center_angular_velocity = <V as ZeroCenterRotation>::system_center_angular_velocity(
             &center_angular_momentum,
-            &center_moment_of_inertia
+            &center_moment_of_inertia,
         );
 
         // Using the system's overall angular velocity, modify each body's momentum
@@ -328,8 +316,7 @@ where
             );
 
             // Update the microstate
-            self
-                .update_body_properties(body_index, body_properties)
+            self.update_body_properties(body_index, body_properties)
                 .expect("Bodies and sites should remain in simulation boundary.");
         }
     }
@@ -398,11 +385,7 @@ mod tests {
 
         microstate.zero_center_angular_momentum();
 
-        assert_abs_diff_eq!(
-            angular_momentum(microstate.bodies()),
-            0.0,
-            epsilon = 1e-14
-        );
+        assert_abs_diff_eq!(angular_momentum(microstate.bodies()), 0.0, epsilon = 1e-14);
         Ok(())
     }
 
@@ -421,11 +404,7 @@ mod tests {
 
         microstate.zero_center_angular_momentum();
 
-        assert_abs_diff_eq!(
-            angular_momentum(microstate.bodies()),
-            0.0,
-            epsilon = 1e-13
-        );
+        assert_abs_diff_eq!(angular_momentum(microstate.bodies()), 0.0, epsilon = 1e-13);
         // A rigid-rotation correction about the center of mass does not change
         // the total linear momentum.
         assert_abs_diff_eq!(

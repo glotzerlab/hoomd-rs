@@ -5,15 +5,8 @@
 
 use super::RotationalKineticEnergy;
 use hoomd_microstate::{
-    Body,
-    Microstate,
-    Tagged,
-    property::{
-        AngularMomentum,
-        MomentOfInertia,
-        Orientation,
-        RotationalMotionTypes
-    }
+    Body, Microstate, Tagged,
+    property::{AngularMomentum, MomentOfInertia, Orientation, RotationalMotionTypes},
 };
 use hoomd_vector::{Angle, Versor};
 
@@ -25,8 +18,7 @@ use hoomd_vector::{Angle, Versor};
 /// [`RotationalKineticEnergy`].
 ///
 /// [`Microstate`]: hoomd_microstate::Microstate
-pub trait AggregateEnergyRotation: RotationalMotionTypes
-{
+pub trait AggregateEnergyRotation: RotationalMotionTypes {
     /// Return the contribution of a single body to the system's rotational kinetic energy (and degrees of freedom).
     fn energy_and_dof_per_body(
         moment_of_inertia: &Self::MomentOfInertia,
@@ -95,9 +87,7 @@ impl AggregateEnergyRotation for Versor {
     ) -> (f64, usize) {
         let (mut energy_total, mut dof_count) = (0.0, 0);
 
-        for (momentum, inertia) in
-            angular_momentum.coordinates.iter().zip(moment_of_inertia)
-        {
+        for (momentum, inertia) in angular_momentum.coordinates.iter().zip(moment_of_inertia) {
             if *inertia != 0.0 {
                 energy_total += momentum.powi(2) / (2.0 * inertia);
                 dof_count += 1;
@@ -112,7 +102,7 @@ impl<B, S, X, C> RotationalKineticEnergy<B, S> for Microstate<B, S, X, C>
 where
     B: Orientation<Rotation: AggregateEnergyRotation>
         + MomentOfInertia<MomentOfInertia = <B::Rotation as RotationalMotionTypes>::MomentOfInertia>
-        + AngularMomentum<AngularMomentum = <B::Rotation as RotationalMotionTypes>::AngularMomentum>
+        + AngularMomentum<AngularMomentum = <B::Rotation as RotationalMotionTypes>::AngularMomentum>,
 {
     #[inline]
     fn rotational_kinetic_energy_with_filter<F: Fn(&Tagged<Body<B, S>>) -> bool>(
@@ -123,10 +113,11 @@ where
             .iter()
             .filter(|&body| should_sum_body(body))
             .fold((0.0, 0), |(cum_total, cum_count), body| {
-                let (total, count) = <B::Rotation as AggregateEnergyRotation>::energy_and_dof_per_body(
-                    body.item.properties.moment_of_inertia(),
-                    body.item.properties.angular_momentum()
-                );
+                let (total, count) =
+                    <B::Rotation as AggregateEnergyRotation>::energy_and_dof_per_body(
+                        body.item.properties.moment_of_inertia(),
+                        body.item.properties.angular_momentum(),
+                    );
 
                 (cum_total + total, cum_count + count)
             })

@@ -192,17 +192,8 @@ mod oriented_hyperbolic_point;
 pub use oriented_hyperbolic_point::OrientedHyperbolicPoint;
 
 pub use hoomd_derive::{
-    AngularMomentum,
-    Drag,
-    Mass,
-    MomentOfInertia,
-    Momentum,
-    NetForce,
-    NetTorque,
-    NetVirial,
-    Orientation,
-    Position,
-    RotationalDrag,
+    AngularMomentum, Drag, Mass, MomentOfInertia, Momentum, NetForce, NetTorque, NetVirial,
+    Orientation, Position, RotationalDrag,
 };
 
 /// Locate a site or body in space: $` \vec{r} `$

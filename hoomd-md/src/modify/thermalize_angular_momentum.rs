@@ -5,19 +5,9 @@
 
 use super::ThermalizeAngularMomentum;
 use hoomd_microstate::{
-    Body,
-    Microstate,
-    SiteKey,
-    Tagged,
-    Transform,
+    Body, Microstate, SiteKey, Tagged, Transform,
     boundary::{GenerateGhosts, Wrap},
-    property::{
-        AngularMomentum,
-        MomentOfInertia,
-        Orientation,
-        Position,
-        RotationalMotionTypes
-    },
+    property::{AngularMomentum, MomentOfInertia, Orientation, Position, RotationalMotionTypes},
 };
 use hoomd_spatial::PointUpdate;
 use hoomd_vector::{Angle, Versor};
@@ -37,7 +27,7 @@ pub trait ThermalizeRotation: RotationalMotionTypes {
         temperature: &f64,
         moment_of_inertia: &Self::MomentOfInertia,
         angular_momentum: &mut Self::AngularMomentum,
-        rng: &mut R
+        rng: &mut R,
     );
 }
 
@@ -97,7 +87,7 @@ impl ThermalizeRotation for Versor {
         temperature: &f64,
         moment_of_inertia: &Self::MomentOfInertia,
         angular_momentum: &mut Self::AngularMomentum,
-        rng: &mut R
+        rng: &mut R,
     ) {
         let x_nonzero = moment_of_inertia[0] > 0.0;
         let y_nonzero = moment_of_inertia[1] > 0.0;
@@ -111,9 +101,15 @@ impl ThermalizeRotation for Versor {
         let normal_y = Normal::new(0.0, sigma_y).expect("Normal distribution should be valid.");
         let normal_z = Normal::new(0.0, sigma_z).expect("Normal distribution should be valid.");
 
-        if x_nonzero { angular_momentum[0] = normal_x.sample(rng) };
-        if y_nonzero { angular_momentum[1] = normal_y.sample(rng) };
-        if z_nonzero { angular_momentum[2] = normal_z.sample(rng) };
+        if x_nonzero {
+            angular_momentum[0] = normal_x.sample(rng)
+        };
+        if y_nonzero {
+            angular_momentum[1] = normal_y.sample(rng)
+        };
+        if z_nonzero {
+            angular_momentum[2] = normal_z.sample(rng)
+        };
     }
 }
 
@@ -176,7 +172,7 @@ where
                 &temperature,
                 moment_of_inertia,
                 &mut angular_momentum,
-                &mut rng
+                &mut rng,
             );
 
             *body_properties.angular_momentum_mut() = angular_momentum;
@@ -246,8 +242,8 @@ mod tests {
             let components: Vec<f64> = angular_momenta.iter().map(|m| m[dim]).collect();
 
             let mean = components.iter().sum::<f64>() / (N_BODIES as f64);
-            let variance = components.iter().map(|&v| (v - mean).powi(2)).sum::<f64>()
-                / (N_BODIES - 1) as f64;
+            let variance =
+                components.iter().map(|&v| (v - mean).powi(2)).sum::<f64>() / (N_BODIES - 1) as f64;
 
             assert_abs_diff_eq!(
                 mean,

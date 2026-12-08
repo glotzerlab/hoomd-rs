@@ -39,7 +39,9 @@ struct Named {
 
 #[test]
 fn derive_moment_of_inertia() {
-    let mut test = Named { moment_of_inertia: 15.0 };
+    let mut test = Named {
+        moment_of_inertia: 15.0,
+    };
     assert_eq!(*test.moment_of_inertia(), 15.0);
 
     *test.moment_of_inertia_mut() = 32.0;

@@ -39,7 +39,9 @@ struct Named {
 
 #[test]
 fn derive_angular_momentum() {
-    let mut test = Named { angular_momentum: 15.0 };
+    let mut test = Named {
+        angular_momentum: 15.0,
+    };
     assert_eq!(*test.angular_momentum(), 15.0);
 
     *test.angular_momentum_mut() = 32.0;

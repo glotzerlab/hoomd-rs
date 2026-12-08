@@ -3,8 +3,7 @@
 
 //! Test derive(Momentum)
 
-use hoomd_microstate::property::Momentum;
-use hoomd_microstate::property::Mass;
+use hoomd_microstate::property::{Mass, Momentum};
 use hoomd_vector::Cartesian;
 
 // Compile error
@@ -42,7 +41,10 @@ struct Named {
 
 #[test]
 fn derive_momentum() {
-    let mut test = Named { mass: 0.5, momentum: Cartesian::<2>::from([1.0, 1.0]) };
+    let mut test = Named {
+        mass: 0.5,
+        momentum: Cartesian::<2>::from([1.0, 1.0]),
+    };
     assert_eq!(*test.momentum(), Cartesian::<2>::from([1.0, 1.0]));
     assert_eq!(test.velocity(), Cartesian::<2>::from([2.0, 2.0]));
 

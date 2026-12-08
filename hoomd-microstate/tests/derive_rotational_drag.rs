@@ -39,7 +39,9 @@ struct Named {
 
 #[test]
 fn derive_rotational_drag() {
-    let mut test = Named { rotational_drag: 15.0 };
+    let mut test = Named {
+        rotational_drag: 15.0,
+    };
     assert_eq!(*test.rotational_drag(), 15.0);
 
     *test.rotational_drag_mut() = 32.0;

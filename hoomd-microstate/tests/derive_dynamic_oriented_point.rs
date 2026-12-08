@@ -4,7 +4,7 @@
 //! Test derive_dynamic_oriented_point
 
 use hoomd_derive::derive_dynamic_oriented_point;
-use hoomd_vector::{Cartesian, Outer, Angle};
+use hoomd_vector::{Angle, Cartesian, Outer};
 
 // Compile error
 // #[derive_dynamic_oriented_point(Cartesian::<2>, Angle)]

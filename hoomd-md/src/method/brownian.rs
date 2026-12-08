@@ -7,25 +7,12 @@ use core::array::from_fn;
 use std::ops::{Add, AddAssign};
 
 use hoomd_microstate::{
-    Body,
-    Microstate,
-    SiteKey,
-    Tagged,
-    Transform,
+    Body, Microstate, SiteKey, Tagged, Transform,
     boundary::{GenerateGhosts, Wrap},
     property::{
-        AngularMomentum,
-        Drag,
-        Mass,
-        MomentOfInertia,
-        Momentum,
-        NetForce,
-        NetTorque,
-        Orientation,
-        Position,
-        RotationalDrag,
-        RotationalMotionTypes
-    }
+        AngularMomentum, Drag, Mass, MomentOfInertia, Momentum, NetForce, NetTorque, Orientation,
+        Position, RotationalDrag, RotationalMotionTypes,
+    },
 };
 use hoomd_simulation::macrostate::Temperature;
 use hoomd_spatial::PointUpdate;
@@ -143,11 +130,13 @@ impl BrownianIntegrateRotation for Angle {
         rng: &mut R,
     ) {
         // Pick a random torque in the body frame
-        let normal = Normal::new(
-            0.0,
-            (2.0 * rotational_drag * temperature / delta_t).sqrt(),
-        ).unwrap();
-        let t_rand = if *moment_of_inertia == 0.0 { 0.0 } else { normal.sample(rng) };
+        let normal =
+            Normal::new(0.0, (2.0 * rotational_drag * temperature / delta_t).sqrt()).unwrap();
+        let t_rand = if *moment_of_inertia == 0.0 {
+            0.0
+        } else {
+            normal.sample(rng)
+        };
 
         // Update orientation using the net and random torques
         // TODO: check math (HOOMD-blue had this all in quaternion form)
@@ -157,11 +146,12 @@ impl BrownianIntegrateRotation for Angle {
         *orientation = Angle::from(new_theta).to_reduced();
 
         // Pick a new random angular momentum
-        let normal = Normal::new(
-            0.0,
-            (moment_of_inertia * temperature).sqrt(),
-        ).unwrap();
-        *angular_momentum = if *moment_of_inertia == 0.0 { 0.0 } else { normal.sample(rng) };
+        let normal = Normal::new(0.0, (moment_of_inertia * temperature).sqrt()).unwrap();
+        *angular_momentum = if *moment_of_inertia == 0.0 {
+            0.0
+        } else {
+            normal.sample(rng)
+        };
     }
 }
 
@@ -230,8 +220,13 @@ impl BrownianIntegrateRotation for Versor {
             let normal = Normal::new(
                 0.0,
                 (2.0 * rotational_drag[i] * temperature / delta_t).sqrt(),
-            ).unwrap();
-            let is_zero = if moment_of_inertia[i] == 0.0 { 0.0 } else { 1.0 };
+            )
+            .unwrap();
+            let is_zero = if moment_of_inertia[i] == 0.0 {
+                0.0
+            } else {
+                1.0
+            };
             normal.sample(rng) * is_zero
         }));
 
@@ -243,23 +238,18 @@ impl BrownianIntegrateRotation for Versor {
         let dq_dt = Cartesian::<3>::from(from_fn(|i| {
             (t_rand_sys[i] + net_torque[i]) / rotational_drag[i]
         }));
-        *orientation = (
-            *orientation.get()
-            + (
-                *orientation.get()
-                * Quaternion::pure(dq_dt)
-                * 0.5
-                * delta_t
-            )
-        ).to_versor_unchecked();
+        *orientation = (*orientation.get()
+            + (*orientation.get() * Quaternion::pure(dq_dt) * 0.5 * delta_t))
+            .to_versor_unchecked();
 
         // Pick a new random angular momentum
         *angular_momentum = Cartesian::<3>::from(from_fn(|i| {
-            let normal = Normal::new(
-                0.0,
-                (moment_of_inertia[i] * temperature).sqrt(),
-            ).unwrap();
-            let is_zero = if moment_of_inertia[i] == 0.0 { 0.0 } else { 1.0 };
+            let normal = Normal::new(0.0, (moment_of_inertia[i] * temperature).sqrt()).unwrap();
+            let is_zero = if moment_of_inertia[i] == 0.0 {
+                0.0
+            } else {
+                1.0
+            };
             normal.sample(rng) * is_zero
         }));
     }
@@ -342,9 +332,7 @@ where
             let g = body_properties.drag().clone();
             let uniform = Uniform::new_inclusive(-1.0, 1.0).unwrap();
             let magnitude = (6.0 * macrostate.temperature() * g / self.delta_t).sqrt();
-            let f_rand = Cartesian::<N>::from(
-                from_fn(|_| magnitude * uniform.sample(&mut rng))
-            );
+            let f_rand = Cartesian::<N>::from(from_fn(|_| magnitude * uniform.sample(&mut rng)));
 
             // Update position using the net and random forces
             let net_force = body_properties.net_force().clone();
@@ -354,10 +342,10 @@ where
             let normal = Normal::new(
                 0.0,
                 (macrostate.temperature() * body_properties.mass()).sqrt(),
-            ).unwrap();
-            *body_properties.momentum_mut() = Cartesian::<N>::from(
-                from_fn(|_| normal.sample(&mut rng))
-            );
+            )
+            .unwrap();
+            *body_properties.momentum_mut() =
+                Cartesian::<N>::from(from_fn(|_| normal.sample(&mut rng)));
 
             microstate
                 .update_body_properties(body_index, body_properties)
@@ -376,14 +364,14 @@ where
         _microstate: &mut Microstate<B, S, X, C>,
         _macrostate: &M,
         _should_integrate_body: F,
-    ) {}
+    ) {
+    }
 }
 
 impl<V, R, B, S, X, C, M> RotationalMotion<R, B, S, X, C, M> for Brownian
 where
     V: Wedge + Copy,
-    R: BrownianIntegrateRotation<NetTorque = V::Bivector>
-        + Clone,
+    R: BrownianIntegrateRotation<NetTorque = V::Bivector> + Clone,
     B: Copy
         + Transform<S>
         + Position<Position = V>
@@ -396,16 +384,13 @@ where
     X: PointUpdate<V, SiteKey>,
     C: Wrap<B> + Wrap<S> + GenerateGhosts<S>,
     M: Temperature,
-    V::Bivector: Add<Output = V::Bivector>
-        + AddAssign<V::Bivector>,
+    V::Bivector: Add<Output = V::Bivector> + AddAssign<V::Bivector>,
     R::AngularMomentum: Clone,
 {
     /// Integrate selected body orientations and angular momenta forward a whole step.
     ///
     /// For details, see the implementations for [`BrownianIntegrateRotation`].
-    fn integrate_rotation_half_step_one_with_filter<
-        F: Fn(&Tagged<Body<B, S>>) -> bool
-    >(
+    fn integrate_rotation_half_step_one_with_filter<F: Fn(&Tagged<Body<B, S>>) -> bool>(
         &mut self,
         microstate: &mut Microstate<B, S, X, C>,
         macrostate: &M,
@@ -449,36 +434,39 @@ where
     }
 
     /// Do nothing. (There is no second step in brownian dynamics.)
-    fn integrate_rotation_half_step_two_with_filter<
-        F: Fn(&Tagged<Body<B, S>>) -> bool
-    >(
+    fn integrate_rotation_half_step_two_with_filter<F: Fn(&Tagged<Body<B, S>>) -> bool>(
         &mut self,
         _microstate: &mut Microstate<B, S, X, C>,
         _macrostate: &M,
         _should_integrate_body: F,
-    ) {}
+    ) {
+    }
 }
 
 #[cfg(test)]
 mod tests {
-    use hoomd_geometry::shape::{Cuboid, Rectangle};
-    use hoomd_interaction::{MaximumInteractionRange, PairwiseCutoff, Rigid, pairwise::Isotropic, univariate::LennardJones};
-    use hoomd_microstate::{boundary::{MaximumAllowableInteractionRange, Periodic}, property::{DynamicOrientedPoint, Point}};
-    use hoomd_simulation::macrostate::Isothermal;
-    use hoomd_spatial::VecCell;
     use super::*;
     use crate::modify::{
-        ThermalizeMomentum,
-        ThermalizeAngularMomentum,
+        ThermalizeAngularMomentum, ThermalizeMomentum, ZeroCenterAngularMomentum,
         ZeroCenterMomentum,
-        ZeroCenterAngularMomentum
     };
     use hoomd_derive::derive_dynamic_oriented_point;
+    use hoomd_geometry::shape::{Cuboid, Rectangle};
+    use hoomd_interaction::{
+        MaximumInteractionRange, PairwiseCutoff, Rigid, pairwise::Isotropic,
+        univariate::LennardJones,
+    };
+    use hoomd_microstate::{
+        boundary::{MaximumAllowableInteractionRange, Periodic},
+        property::{DynamicOrientedPoint, Point},
+    };
+    use hoomd_simulation::macrostate::Isothermal;
+    use hoomd_spatial::VecCell;
 
     const R_CUT: f64 = 3.0;
 
     /// Make a simple LJ force using the constant R_CUT.
-    fn make_lj() -> Rigid<PairwiseCutoff<Isotropic<LennardJones::<12, 6>>>> {
+    fn make_lj() -> Rigid<PairwiseCutoff<Isotropic<LennardJones<12, 6>>>> {
         let epsilon = 1.0;
         let sigma = 1.0;
 
@@ -504,12 +492,12 @@ mod tests {
         Periodic<G>: Wrap<B> + Wrap<S> + GenerateGhosts<S>,
     {
         let vec_cell = VecCell::builder()
-            .nominal_search_radius(
-                interaction_model.maximum_interaction_range().try_into()?,
-            )
+            .nominal_search_radius(interaction_model.maximum_interaction_range().try_into()?)
             .build();
-        let boundary =
-            Periodic::new(interaction_model.maximum_interaction_range(), boundary_shape)?;
+        let boundary = Periodic::new(
+            interaction_model.maximum_interaction_range(),
+            boundary_shape,
+        )?;
 
         let mut microstate = Microstate::builder()
             .spatial_data(vec_cell)
@@ -528,7 +516,7 @@ mod tests {
     #[test]
     fn test_brownian() {
         let delta_t = 0.001;
-        let brownian = Brownian{ delta_t };
+        let brownian = Brownian { delta_t };
         assert_eq!(delta_t, brownian.delta_t);
     }
 
@@ -549,12 +537,14 @@ mod tests {
             DynamicOrientedPoint::<_, Angle>::default(),
             Point::default(),
         );
-        let mut microstate = make_microstate::<2, _, _, _, _, VecCell<SiteKey, 2>, Periodic<BoxShape>>(
-            boundary_shape,
-            &mut positions,
-            &interaction_model,
-            body_template
-        ).unwrap();
+        let mut microstate =
+            make_microstate::<2, _, _, _, _, VecCell<SiteKey, 2>, Periodic<BoxShape>>(
+                boundary_shape,
+                &mut positions,
+                &interaction_model,
+                body_template,
+            )
+            .unwrap();
 
         // Macrostate and related
         let temperature = 1.5;
@@ -566,19 +556,21 @@ mod tests {
         microstate.zero_center_momentum();
 
         // Integrate.
-        let mut brownian = Brownian{ delta_t: 0.001 };
+        let mut brownian = Brownian { delta_t: 0.001 };
         for _ in 0..5 {
-            brownian.integrate_translation(
-                &mut microstate,
-                &macrostate,
-                &interaction_model
-            );
+            brownian.integrate_translation(&mut microstate, &macrostate, &interaction_model);
             microstate.increment_step();
         }
 
         // Ensure the positions have changed
-        assert_ne!(positions[0], microstate.bodies()[0].item.properties.position().clone());
-        assert_ne!(positions[1], microstate.bodies()[1].item.properties.position().clone());
+        assert_ne!(
+            positions[0],
+            microstate.bodies()[0].item.properties.position().clone()
+        );
+        assert_ne!(
+            positions[1],
+            microstate.bodies()[1].item.properties.position().clone()
+        );
 
         Ok(())
     }
@@ -599,10 +591,7 @@ mod tests {
         // Build microstate
         type BoxShape = Rectangle;
         let boundary_shape = BoxShape::with_equal_edges((2.5 * R_CUT).try_into()?);
-        let mut positions = [
-            Cartesian::from([-2.0, 0.0]),
-            Cartesian::from([2.0, 0.0]),
-        ];
+        let mut positions = [Cartesian::from([-2.0, 0.0]), Cartesian::from([2.0, 0.0])];
         let body_template = Body::single_site(
             CustomDynamicOrientedPoint {
                 name: "Jimothy",
@@ -610,12 +599,14 @@ mod tests {
             },
             Point::default(),
         );
-        let mut microstate = make_microstate::<2, _, _, _, _, VecCell<SiteKey, 2>, Periodic<BoxShape>>(
-            boundary_shape,
-            &mut positions,
-            &interaction_model,
-            body_template
-        ).unwrap();
+        let mut microstate =
+            make_microstate::<2, _, _, _, _, VecCell<SiteKey, 2>, Periodic<BoxShape>>(
+                boundary_shape,
+                &mut positions,
+                &interaction_model,
+                body_template,
+            )
+            .unwrap();
 
         // Macrostate and related
         let temperature = 1.5;
@@ -627,19 +618,21 @@ mod tests {
         microstate.zero_center_momentum();
 
         // Integrate.
-        let mut brownian = Brownian{ delta_t: 0.001 };
+        let mut brownian = Brownian { delta_t: 0.001 };
         for _ in 0..5 {
-            brownian.integrate_translation(
-                &mut microstate,
-                &macrostate,
-                &interaction_model
-            );
+            brownian.integrate_translation(&mut microstate, &macrostate, &interaction_model);
             microstate.increment_step();
         }
 
         // Ensure the positions have changed
-        assert_ne!(positions[0], microstate.bodies()[0].item.properties.position().clone());
-        assert_ne!(positions[1], microstate.bodies()[1].item.properties.position().clone());
+        assert_ne!(
+            positions[0],
+            microstate.bodies()[0].item.properties.position().clone()
+        );
+        assert_ne!(
+            positions[1],
+            microstate.bodies()[1].item.properties.position().clone()
+        );
 
         // Ensure the extra data is still there
         assert_eq!("Jimothy", microstate.bodies()[0].item.properties.name);
@@ -665,12 +658,14 @@ mod tests {
             DynamicOrientedPoint::<_, Versor>::default(),
             Point::default(),
         );
-        let mut microstate = make_microstate::<3, _, _, _, _, VecCell<SiteKey, 3>, Periodic<BoxShape>>(
-            boundary_shape,
-            &mut positions,
-            &interaction_model,
-            body_template
-        ).unwrap();
+        let mut microstate =
+            make_microstate::<3, _, _, _, _, VecCell<SiteKey, 3>, Periodic<BoxShape>>(
+                boundary_shape,
+                &mut positions,
+                &interaction_model,
+                body_template,
+            )
+            .unwrap();
 
         // Macrostate and related
         let temperature = 1.5;
@@ -684,17 +679,19 @@ mod tests {
         // Integrate.
         let mut brownian = Brownian { delta_t: 0.001 };
         for _ in 0..5 {
-            brownian.integrate_translation(
-                &mut microstate,
-                &macrostate,
-                &interaction_model
-            );
+            brownian.integrate_translation(&mut microstate, &macrostate, &interaction_model);
             microstate.increment_step();
         }
 
         // Ensure the positions have changed
-        assert_ne!(positions[0], microstate.bodies()[0].item.properties.position().clone());
-        assert_ne!(positions[1], microstate.bodies()[1].item.properties.position().clone());
+        assert_ne!(
+            positions[0],
+            microstate.bodies()[0].item.properties.position().clone()
+        );
+        assert_ne!(
+            positions[1],
+            microstate.bodies()[1].item.properties.position().clone()
+        );
 
         Ok(())
     }
@@ -726,12 +723,14 @@ mod tests {
             },
             Point::default(),
         );
-        let mut microstate = make_microstate::<3, _, _, _, _, VecCell<SiteKey, 3>, Periodic<BoxShape>>(
-            boundary_shape,
-            &mut positions,
-            &interaction_model,
-            body_template
-        ).unwrap();
+        let mut microstate =
+            make_microstate::<3, _, _, _, _, VecCell<SiteKey, 3>, Periodic<BoxShape>>(
+                boundary_shape,
+                &mut positions,
+                &interaction_model,
+                body_template,
+            )
+            .unwrap();
 
         // Macrostate and related
         let temperature = 1.5;
@@ -743,19 +742,21 @@ mod tests {
         microstate.zero_center_momentum();
 
         // Integrate.
-        let mut brownian = Brownian{ delta_t: 0.001 };
+        let mut brownian = Brownian { delta_t: 0.001 };
         for _ in 0..5 {
-            brownian.integrate_translation(
-                &mut microstate,
-                &macrostate,
-                &interaction_model
-            );
+            brownian.integrate_translation(&mut microstate, &macrostate, &interaction_model);
             microstate.increment_step();
         }
 
         // Ensure the positions have changed
-        assert_ne!(positions[0], microstate.bodies()[0].item.properties.position().clone());
-        assert_ne!(positions[1], microstate.bodies()[1].item.properties.position().clone());
+        assert_ne!(
+            positions[0],
+            microstate.bodies()[0].item.properties.position().clone()
+        );
+        assert_ne!(
+            positions[1],
+            microstate.bodies()[1].item.properties.position().clone()
+        );
 
         // Ensure the extra data is still there
         assert_eq!("Jimothy", microstate.bodies()[0].item.properties.name);

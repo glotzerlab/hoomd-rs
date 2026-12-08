@@ -4,34 +4,18 @@
 //! Implement `ConstantVolume`.
 
 use serde::{Deserialize, Serialize};
-use std::{ops::MulAssign};
+use std::ops::MulAssign;
 
 use crate::{
-    RotationalKineticEnergy,
-    RotationalMotion,
-    Thermostat,
-    TranslationalKineticEnergy,
-    TranslationalMotion,
-    method::SymplecticIntegrateRotation,
-    thermostat::NoThermostat,
+    RotationalKineticEnergy, RotationalMotion, Thermostat, TranslationalKineticEnergy,
+    TranslationalMotion, method::SymplecticIntegrateRotation, thermostat::NoThermostat,
 };
 use hoomd_microstate::{
-    Body,
-    Microstate,
-    SiteKey,
-    Tagged,
-    Transform,
+    Body, Microstate, SiteKey, Tagged, Transform,
     boundary::{GenerateGhosts, Wrap},
     property::{
-        AngularMomentum,
-        Mass,
-        MomentOfInertia,
-        Momentum,
-        NetForce,
-        NetTorque,
-        Orientation,
-        Position,
-        RotationalMotionTypes,
+        AngularMomentum, Mass, MomentOfInertia, Momentum, NetForce, NetTorque, Orientation,
+        Position, RotationalMotionTypes,
     },
 };
 use hoomd_spatial::PointUpdate;
@@ -268,8 +252,7 @@ pub(crate) fn integrate_translation_half_step_one_with_filter<V, B, S, X, C, TT,
     degrees_of_freedom: usize,
     macrostate: &M,
     should_integrate_body: F,
-)
-where
+) where
     V: Default + Vector,
     B: Position<Position = V>
         + Momentum<Momentum = V>
@@ -336,8 +319,7 @@ pub(crate) fn integrate_translation_half_step_two_with_filter<V, B, S, X, C, TT,
     translational_thermostat: &mut TT,
     macrostate: &M,
     should_integrate_body: F,
-)
-where
+) where
     V: Default + InnerProduct,
     B: Position<Position = V>
         + Momentum<Momentum = V>
@@ -520,14 +502,13 @@ where
 ///
 /// Note: The actual algorithm is used in [`crate::method::SymplecticIntegrateRotation`]
 /// in order to provide separate implementations for 2D and 3D.
-pub(crate) fn integrate_rotation_half_step_one_with_filter<V, R, B, S, X, C, TR, M, F> (
+pub(crate) fn integrate_rotation_half_step_one_with_filter<V, R, B, S, X, C, TR, M, F>(
     delta_t: f64,
     microstate: &mut Microstate<B, S, X, C>,
     rotational_thermostat: &mut TR,
     macrostate: &M,
     should_integrate_body: F,
-)
-where
+) where
     V: Wedge + Copy,
     R: SymplecticIntegrateRotation<NetTorque = V::Bivector> + Clone,
     B: Copy
@@ -599,14 +580,13 @@ where
 ///
 /// Note: The actual algorithm is used in [`crate::method::SymplecticIntegrateRotation`]
 /// in order to provide separate implementations for 2D and 3D.
-pub(crate) fn integrate_rotation_half_step_two_with_filter<V, R, B, S, X, C, TR, M, F> (
+pub(crate) fn integrate_rotation_half_step_two_with_filter<V, R, B, S, X, C, TR, M, F>(
     delta_t: f64,
     microstate: &mut Microstate<B, S, X, C>,
     rotational_thermostat: &mut TR,
     macrostate: &M,
     should_integrate_body: F,
-)
-where
+) where
     V: Wedge + Copy,
     R: SymplecticIntegrateRotation<NetTorque = V::Bivector> + Clone,
     B: Copy
@@ -685,8 +665,7 @@ where
     microstate.increment_substep();
 }
 
-impl<V, R, B, S, X, C, TT, TR, M> RotationalMotion<R, B, S, X, C, M>
-    for ConstantVolume<TT, TR>
+impl<V, R, B, S, X, C, TT, TR, M> RotationalMotion<R, B, S, X, C, M> for ConstantVolume<TT, TR>
 where
     V: Wedge + Copy,
     R: SymplecticIntegrateRotation<NetTorque = V::Bivector> + Clone,
@@ -735,9 +714,7 @@ where
     ///
     /// [`SymplecticIntegrateRotation`]: crate::method::SymplecticIntegrateRotation
     #[inline]
-    fn integrate_rotation_half_step_one_with_filter<
-        F: Fn(&Tagged<Body<B, S>>) -> bool,
-    >(
+    fn integrate_rotation_half_step_one_with_filter<F: Fn(&Tagged<Body<B, S>>) -> bool>(
         &mut self,
         microstate: &mut Microstate<B, S, X, C>,
         macrostate: &M,
@@ -748,7 +725,7 @@ where
             microstate,
             &mut self.rotational_thermostat,
             macrostate,
-            should_integrate_body
+            should_integrate_body,
         );
     }
 
@@ -780,9 +757,7 @@ where
     ///
     /// [rotational kinetic energy]: crate::compute::RotationalKineticEnergy
     #[inline]
-    fn integrate_rotation_half_step_two_with_filter<
-        F: Fn(&Tagged<Body<B, S>>) -> bool,
-    >(
+    fn integrate_rotation_half_step_two_with_filter<F: Fn(&Tagged<Body<B, S>>) -> bool>(
         &mut self,
         microstate: &mut Microstate<B, S, X, C>,
         macrostate: &M,
@@ -793,7 +768,7 @@ where
             microstate,
             &mut self.rotational_thermostat,
             macrostate,
-            should_integrate_body
+            should_integrate_body,
         );
     }
 }
@@ -810,7 +785,7 @@ mod tests {
         Body,
         property::{DynamicOrientedPoint, DynamicPoint, Point},
     };
-    use hoomd_vector::{Outer, Cartesian, Angle};
+    use hoomd_vector::{Angle, Cartesian, Outer};
 
     use approxim::assert_relative_eq;
 

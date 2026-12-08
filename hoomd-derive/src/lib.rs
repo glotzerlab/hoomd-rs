@@ -16,19 +16,12 @@
 )]
 
 use proc_macro::TokenStream;
-use syn::{
-    DeriveInput,
-    Fields,
-    Generics,
-    ItemStruct,
-    Token,
-    Type,
-    WhereClause,
-    parse::{Parse, ParseStream},
-    parse_macro_input,
-    parse_quote
-};
 use quote::quote;
+use syn::{
+    DeriveInput, Fields, Generics, ItemStruct, Token, Type, WhereClause,
+    parse::{Parse, ParseStream},
+    parse_macro_input, parse_quote,
+};
 
 mod angular_momentum;
 mod delta_energy_insert;
@@ -333,7 +326,7 @@ pub fn derive_dynamic_point(input: TokenStream, annotated_item: TokenStream) -> 
         Fields::Unnamed(_) | Fields::Unit => {
             return syn::Error::new_spanned(
                 target_struct,
-                "#[derive_dynamic_point(...)] only supports structs with named fields"
+                "#[derive_dynamic_point(...)] only supports structs with named fields",
             )
             .to_compile_error()
             .into();
@@ -349,18 +342,22 @@ pub fn derive_dynamic_point(input: TokenStream, annotated_item: TokenStream) -> 
     let final_where_clause = match where_clause {
         Some(original) => {
             let mut local_other_where = other_where.clone();
-            local_other_where.predicates.extend(original.predicates.clone());
+            local_other_where
+                .predicates
+                .extend(original.predicates.clone());
             local_other_where
         }
-        None => other_where.clone()
+        None => other_where.clone(),
     };
     let final_transform_where_clause = match transform_where_clause {
         Some(original) => {
             let mut local_other_where = other_where.clone();
-            local_other_where.predicates.extend(original.predicates.clone());
+            local_other_where
+                .predicates
+                .extend(original.predicates.clone());
             local_other_where
         }
-        None => other_where
+        None => other_where,
     };
     let default_where_clause = with_default_bounds(&final_where_clause, &target_struct.generics);
 
@@ -369,7 +366,8 @@ pub fn derive_dynamic_point(input: TokenStream, annotated_item: TokenStream) -> 
     let mass: syn::Field = parse_quote! { pub mass: f64 };
     let momentum: syn::Field = parse_quote! { pub momentum: #vector_type };
     let net_force: syn::Field = parse_quote! { pub net_force: #vector_type };
-    let net_virial: syn::Field = parse_quote! { pub net_virial: <#vector_type as hoomd_vector::Outer>::Tensor };
+    let net_virial: syn::Field =
+        parse_quote! { pub net_virial: <#vector_type as hoomd_vector::Outer>::Tensor };
     let drag: syn::Field = parse_quote! { pub drag: f64 };
 
     // Prepend the fields created above before the existing fields
@@ -380,10 +378,7 @@ pub fn derive_dynamic_point(input: TokenStream, annotated_item: TokenStream) -> 
         .map(|field| field.ident.as_ref().unwrap().clone())
         .collect();
 
-    let original_field_types: Vec<_> = old_fields
-        .iter()
-        .map(|field| field.ty.clone())
-        .collect();
+    let original_field_types: Vec<_> = old_fields.iter().map(|field| field.ty.clone()).collect();
 
     let original_default_values: Vec<syn::Expr> = original_field_types
         .iter()
@@ -400,7 +395,7 @@ pub fn derive_dynamic_point(input: TokenStream, annotated_item: TokenStream) -> 
 
     for field in old_fields {
         new_fields.push(field);
-    };
+    }
 
     target_fields.named = new_fields;
 
@@ -481,7 +476,10 @@ pub fn derive_dynamic_point(input: TokenStream, annotated_item: TokenStream) -> 
 /// Valid on:
 /// * Structs with named fields.
 #[proc_macro_attribute]
-pub fn derive_dynamic_oriented_point(input: TokenStream, annotated_item: TokenStream) -> TokenStream {
+pub fn derive_dynamic_oriented_point(
+    input: TokenStream,
+    annotated_item: TokenStream,
+) -> TokenStream {
     // Parse the input to get the vector and rotation types.
     struct TypePair {
         first: Type,
@@ -512,7 +510,7 @@ pub fn derive_dynamic_oriented_point(input: TokenStream, annotated_item: TokenSt
         Fields::Unnamed(_) | Fields::Unit => {
             return syn::Error::new_spanned(
                 target_struct,
-                "#[derive_dynamic_oriented_point(...)] only supports structs with named fields"
+                "#[derive_dynamic_oriented_point(...)] only supports structs with named fields",
             )
             .to_compile_error()
             .into();
@@ -537,7 +535,7 @@ pub fn derive_dynamic_oriented_point(input: TokenStream, annotated_item: TokenSt
             other_where.predicates.extend(original.predicates.clone());
             other_where
         }
-        None => other_where
+        None => other_where,
     };
     let default_where_clause = with_default_bounds(&final_where_clause, &target_struct.generics);
 
@@ -547,10 +545,12 @@ pub fn derive_dynamic_oriented_point(input: TokenStream, annotated_item: TokenSt
     let mass: syn::Field = parse_quote! { pub mass: f64 };
     let momentum: syn::Field = parse_quote! { pub momentum: #vector_type };
     let net_force: syn::Field = parse_quote! { pub net_force: #vector_type };
-    let net_virial: syn::Field = parse_quote! { pub net_virial: <#vector_type as hoomd_vector::Outer>::Tensor };
+    let net_virial: syn::Field =
+        parse_quote! { pub net_virial: <#vector_type as hoomd_vector::Outer>::Tensor };
     let moment_of_inertia: syn::Field = parse_quote! { pub moment_of_inertia: <#rotation_type as hoomd_microstate::property::RotationalMotionTypes>::MomentOfInertia };
     let angular_momentum: syn::Field = parse_quote! { pub angular_momentum: <#rotation_type as hoomd_microstate::property::RotationalMotionTypes>::AngularMomentum };
-    let net_torque: syn::Field = parse_quote! { pub net_torque: <#vector_type as hoomd_vector::Wedge>::Bivector };
+    let net_torque: syn::Field =
+        parse_quote! { pub net_torque: <#vector_type as hoomd_vector::Wedge>::Bivector };
     let drag: syn::Field = parse_quote! { pub drag: f64 };
     let rotational_drag: syn::Field = parse_quote! { pub rotational_drag: <#rotation_type as hoomd_microstate::property::RotationalMotionTypes>::RotationalDrag };
 
@@ -562,10 +562,7 @@ pub fn derive_dynamic_oriented_point(input: TokenStream, annotated_item: TokenSt
         .map(|field| field.ident.as_ref().unwrap().clone())
         .collect();
 
-    let original_field_types: Vec<_> = old_fields
-        .iter()
-        .map(|field| field.ty.clone())
-        .collect();
+    let original_field_types: Vec<_> = old_fields.iter().map(|field| field.ty.clone()).collect();
 
     let original_default_values: Vec<syn::Expr> = original_field_types
         .iter()
@@ -587,7 +584,7 @@ pub fn derive_dynamic_oriented_point(input: TokenStream, annotated_item: TokenSt
 
     for field in old_fields {
         new_fields.push(field);
-    };
+    }
 
     target_fields.named = new_fields;
 

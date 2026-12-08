@@ -9,7 +9,10 @@ use super::{
     AngularMomentum, Mass, MomentOfInertia, Momentum, NetForce, NetTorque, Orientation,
     OrientedPoint, Point, Position, RotationalMotionTypes,
 };
-use crate::{Transform, property::{Drag, NetVirial, RotationalDrag}};
+use crate::{
+    Transform,
+    property::{Drag, NetVirial, RotationalDrag},
+};
 use hoomd_vector::{Angle, Cartesian, Outer, Rotate, Rotation, Vector, Versor, Wedge};
 
 impl RotationalMotionTypes for Angle {
@@ -470,7 +473,7 @@ where
 impl<V, R> RotationalDrag for DynamicOrientedPoint<V, R>
 where
     V: Wedge + Outer,
-    R: RotationalMotionTypes
+    R: RotationalMotionTypes,
 {
     type RotationalDrag = <R as RotationalMotionTypes>::RotationalDrag;
 

@@ -137,8 +137,8 @@ mod tests {
         for dim in 0..3 {
             let components: Vec<f64> = momenta.iter().map(|m| m[dim]).collect();
             let mean = components.iter().sum::<f64>() / N_BODIES as f64;
-            let variance = components.iter().map(|&v| (v - mean).powi(2)).sum::<f64>()
-                / (N_BODIES - 1) as f64;
+            let variance =
+                components.iter().map(|&v| (v - mean).powi(2)).sum::<f64>() / (N_BODIES - 1) as f64;
 
             assert_abs_diff_eq!(
                 mean,

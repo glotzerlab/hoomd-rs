@@ -6,7 +6,10 @@
 use serde::{Deserialize, Serialize};
 
 use super::{Mass, Momentum, NetForce, OrientedPoint, Point, Position};
-use crate::{Transform, property::{Drag, NetVirial}};
+use crate::{
+    Transform,
+    property::{Drag, NetVirial},
+};
 use hoomd_vector::{Outer, Vector};
 
 /// A position in space with the properties necessary for translational motion in MD.

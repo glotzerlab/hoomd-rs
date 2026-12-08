@@ -46,7 +46,7 @@ pub(crate) fn momentum(input: DeriveInput) -> TokenStream {
             other_where.predicates.extend(original.predicates.clone());
             other_where
         }
-        None => other_where
+        None => other_where,
     };
 
     let generated = quote! {
