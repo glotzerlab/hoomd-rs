@@ -26,11 +26,6 @@ impl RotationalMotionTypes for Angle {
     }
 
     #[inline]
-    fn default_angular_momentum() -> Self::AngularMomentum {
-        0.0
-    }
-
-    #[inline]
     fn default_rotational_drag() -> Self::RotationalDrag {
         1.0
     }
@@ -44,11 +39,6 @@ impl RotationalMotionTypes for Versor {
     #[inline]
     fn default_moment_of_inertia() -> Self::MomentOfInertia {
         [1.0; 3]
-    }
-
-    #[inline]
-    fn default_angular_momentum() -> Self::AngularMomentum {
-        Cartesian::from([0.0; 3])
     }
 
     #[inline]
