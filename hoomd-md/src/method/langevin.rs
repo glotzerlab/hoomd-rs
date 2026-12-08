@@ -858,7 +858,7 @@ mod tests {
         Ok(())
     }
 
-    /// Ensure that momentum changes even at zero temperature.
+    /// Ensure that Langevin changes the system's momentum.
     #[test]
     fn test_momentum_jiggle() -> anyhow::Result<()> {
         // Interaction model
