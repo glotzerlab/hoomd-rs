@@ -19,6 +19,7 @@ use proc_macro::TokenStream;
 use syn::{
     DeriveInput,
     Fields,
+    Generics,
     ItemStruct,
     Token,
     Type,
@@ -361,7 +362,8 @@ pub fn derive_dynamic_point(input: TokenStream, annotated_item: TokenStream) -> 
         }
         None => other_where
     };
-    
+    let default_where_clause = with_default_bounds(&final_where_clause, &target_struct.generics);
+
     // Fields to add to the target struct
     let position: syn::Field = parse_quote! { pub position: #vector_type };
     let mass: syn::Field = parse_quote! { pub mass: f64 };
@@ -421,7 +423,7 @@ pub fn derive_dynamic_point(input: TokenStream, annotated_item: TokenStream) -> 
     TokenStream::from(quote! {
         #target_struct
 
-        impl #impl_generics Default for #struct_name #ty_generics #final_where_clause {
+        impl #impl_generics Default for #struct_name #ty_generics #default_where_clause {
             #[inline]
             fn default() -> Self {
                 Self {
@@ -537,7 +539,8 @@ pub fn derive_dynamic_oriented_point(input: TokenStream, annotated_item: TokenSt
         }
         None => other_where
     };
-    
+    let default_where_clause = with_default_bounds(&final_where_clause, &target_struct.generics);
+
     // Fields to add to the target struct
     let position: syn::Field = parse_quote! { pub position: #vector_type };
     let orientation: syn::Field = parse_quote! { pub orientation: #rotation_type };
@@ -612,7 +615,7 @@ pub fn derive_dynamic_oriented_point(input: TokenStream, annotated_item: TokenSt
     TokenStream::from(quote! {
         #target_struct
 
-        impl #impl_generics Default for #struct_name #ty_generics #final_where_clause {
+        impl #impl_generics Default for #struct_name #ty_generics #default_where_clause {
             #[inline]
             fn default() -> Self {
                 Self {
@@ -671,4 +674,18 @@ pub fn derive_dynamic_oriented_point(input: TokenStream, annotated_item: TokenSt
             }
         }
     })
+}
+
+/// Add a `Default` bound for each type parameter of the user's struct.
+///
+/// The generated `Default` impl calls `Default::default()` for every user
+/// field. Like `#[derive(Default)]`, require `T: Default` for each type
+/// parameter `T` so that generic structs are supported.
+fn with_default_bounds(where_clause: &WhereClause, generics: &Generics) -> WhereClause {
+    let mut where_clause = where_clause.clone();
+    for type_param in generics.type_params() {
+        let ident = &type_param.ident;
+        where_clause.predicates.push(parse_quote!(#ident: Default));
+    }
+    where_clause
 }
