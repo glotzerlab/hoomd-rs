@@ -28,6 +28,8 @@
 
 *Fixed:*
 
+* `[documentation]`: Fixed rendering of KaTeX equations in sections that are closed by default (#520).
+
 ## 1.5.1 (2026-12-02)
 
 *Changed:*
