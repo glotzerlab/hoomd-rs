@@ -65,3 +65,24 @@ fn test_derive_dynamic_oriented_point() {
     assert_eq!(mdop1.arr, [0.0, 0.0, 0.0]);
     assert_eq!(mdop1.name, "Jimothy");
 }
+
+/// The macro should support user structs with generic type parameters.
+#[derive_dynamic_oriented_point(Cartesian::<2>, Angle)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct GenericDynamicOrientedPoint<T> {
+    extra: T,
+}
+
+#[test]
+fn test_derive_dynamic_oriented_point_generic_default() {
+    let point = GenericDynamicOrientedPoint::<f64>::default();
+    assert_eq!(point.position, Cartesian::<2>::default());
+    assert_eq!(point.orientation, Angle::default());
+    assert_eq!(point.mass, 1.0);
+    assert_eq!(point.moment_of_inertia, 1.0);
+    assert_eq!(point.rotational_drag, 1.0);
+    assert_eq!(point.extra, 0.0);
+
+    let point = GenericDynamicOrientedPoint::<[i32; 2]>::default();
+    assert_eq!(point.extra, [0, 0]);
+}

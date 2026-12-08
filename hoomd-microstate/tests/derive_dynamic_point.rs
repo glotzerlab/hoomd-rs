@@ -58,3 +58,22 @@ fn test_derive_dynamic_point() {
     assert_eq!(mdp1.arr, [0.0, 0.0, 0.0]);
     assert_eq!(mdp1.name, "Conrad");
 }
+
+/// The macro should support user structs with generic type parameters.
+#[derive_dynamic_point(Cartesian::<3>)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct GenericDynamicPoint<T> {
+    extra: T,
+}
+
+#[test]
+fn test_derive_dynamic_point_generic_default() {
+    let point = GenericDynamicPoint::<f64>::default();
+    assert_eq!(point.position, Cartesian::<3>::default());
+    assert_eq!(point.mass, 1.0);
+    assert_eq!(point.drag, 1.0);
+    assert_eq!(point.extra, 0.0);
+
+    let point = GenericDynamicPoint::<[i32; 2]>::default();
+    assert_eq!(point.extra, [0, 0]);
+}
