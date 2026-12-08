@@ -492,4 +492,57 @@ mod tests {
         );
         Ok(())
     }
+
+    fn create_point_body_3d(
+        position: Cartesian<3>,
+        mass: f64,
+        momentum: Cartesian<3>,
+    ) -> Body<DynamicPoint<Cartesian<3>>, Point<Cartesian<3>>> {
+        Body {
+            properties: DynamicPoint {
+                position,
+                momentum,
+                mass,
+                ..Default::default()
+            },
+            sites: vec![Point::new(Cartesian::from([0.0, 0.0, 0.0]))],
+        }
+    }
+
+    #[rstest]
+    fn two_particles_stop_rotation(
+        #[values([1.0, 0.0, 0.0])] position_a: [f64; 3],
+        #[values(1.0, 2.0)] mass_a: f64,
+        #[values([1.0, -1.0, 0.0], [-1.0, 1.0, 1.0])] momentum_a: [f64; 3],
+        #[values([-1.0, 0.0, 0.0])] position_b: [f64; 3],
+        #[values(1.0, 0.5)] mass_b: f64,
+        #[values([-1.0, 0.0, 1.0], [0.5, 1.5, 3.0])] momentum_b: [f64; 3],
+    ) -> anyhow::Result<()> {
+        let position_a = Cartesian::from(position_a);
+        let momentum_a = Cartesian::from(momentum_a);
+        let position_b = Cartesian::from(position_b);
+        let momentum_b = Cartesian::from(momentum_b);
+        let position_center = (position_a * mass_a + position_b * mass_b) / (mass_a + mass_b);
+
+        let mut microstate = Microstate::builder().try_build()?;
+        microstate.add_body(create_point_body_3d(position_a, mass_a, momentum_a))?;
+        microstate.add_body(create_point_body_3d(position_b, mass_b, momentum_b))?;
+
+        microstate.zero_center_angular_momentum();
+
+        let modified_momentum_a = microstate.bodies()[0].item.properties.momentum;
+        let modified_momentum_b = microstate.bodies()[1].item.properties.momentum;
+
+        let modified_angular_momentum_a =
+            (position_a - position_center).wedge(&modified_momentum_a);
+        let modified_angular_momentum_b =
+            (position_b - position_center).wedge(&modified_momentum_b);
+
+        assert_abs_diff_eq!(
+            modified_angular_momentum_a + modified_angular_momentum_b,
+            Cartesian::default(),
+            epsilon = 1e-15
+        );
+        Ok(())
+    }
 }

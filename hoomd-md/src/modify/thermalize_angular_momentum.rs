@@ -187,3 +187,80 @@ where
         self.increment_substep();
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use approxim::assert_abs_diff_eq;
+    use hoomd_microstate::property::{DynamicOrientedPoint, Point};
+    use hoomd_vector::Cartesian;
+    use rstest::*;
+
+    // When draw n samples from gaussian of N(mu, sigma)
+    // the error in the sample mean is ~ sigma * sqrt(1/n)
+    // the error in the sample variance is ~ sigma^2 * sqrt(2/(n-1))
+    // here I use 4 * sigma * sqrt(1/n) and 4 * sigma^2 * sqrt(2/(n-1)) as the testing tolerance
+    // which should cover 99.99% cases.
+    // sqrt(2/9999) ~ 0.01414284
+    const N_BODIES: usize = 10000;
+    const EPSILON_MEAN_SCALE: f64 = 4.0 * 0.01;
+    const EPSILON_VARIANCE_SCALE: f64 = 4.0 * 0.014_142_840;
+
+    fn create_body_3d(
+        moment_of_inertia: [f64; 3],
+        angular_momentum: Cartesian<3>,
+    ) -> Body<DynamicOrientedPoint<Cartesian<3>, Versor>, Point<Cartesian<3>>> {
+        Body {
+            properties: DynamicOrientedPoint {
+                moment_of_inertia,
+                angular_momentum,
+                ..Default::default()
+            },
+            sites: vec![Point::new(Cartesian::from([0.0, 0.0, 0.0]))],
+        }
+    }
+
+    #[rstest]
+    fn test_distribution(
+        #[values([1.0, 0.0, 0.0], [1.0, 1.0, 0.0], [1.0, 1.0, 1.0], [4.0, 2.0, 0.5])]
+        inertia: [f64; 3],
+        #[values(0.5, 1.5)] temperature: f64,
+        #[values(42, 123, 999)] seed: u32,
+    ) -> anyhow::Result<()> {
+        let mut microstate = Microstate::builder().seed(seed).try_build()?;
+        let expected_variance = Cartesian::from(inertia) * temperature;
+
+        for _ in 0..N_BODIES {
+            microstate.add_body(create_body_3d(inertia, Cartesian::default()))?;
+        }
+
+        microstate.thermalize_angular_momentum(temperature);
+
+        let angular_momenta: Vec<[f64; 3]> = microstate
+            .bodies()
+            .iter()
+            .map(|b| b.item.properties.angular_momentum().coordinates)
+            .collect();
+
+        for dim in 0..3 {
+            let components: Vec<f64> = angular_momenta.iter().map(|m| m[dim]).collect();
+
+            let mean = components.iter().sum::<f64>() / (N_BODIES as f64);
+            let variance = components.iter().map(|&v| (v - mean).powi(2)).sum::<f64>()
+                / (N_BODIES - 1) as f64;
+
+            assert_abs_diff_eq!(
+                mean,
+                0.0,
+                epsilon = expected_variance[dim].sqrt() * EPSILON_MEAN_SCALE
+            );
+            assert_abs_diff_eq!(
+                variance,
+                expected_variance[dim],
+                epsilon = expected_variance[dim] * EPSILON_VARIANCE_SCALE
+            );
+        }
+
+        Ok(())
+    }
+}
