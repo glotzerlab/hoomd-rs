@@ -198,7 +198,6 @@ impl ZeroCenterRotation for Cartesian<3> {
             .matmul(&vt.transpose())
             .matmul(&s_inv_dense)
             .matmul(&u.transpose());
-        
 
         Cartesian::from(omega.rows[0])
     }

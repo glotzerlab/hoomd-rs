@@ -380,7 +380,13 @@ pub fn derive_dynamic_point(input: TokenStream, annotated_item: TokenStream) -> 
 
     let original_field_idents: Vec<_> = old_fields
         .iter()
-        .map(|field| field.ident.as_ref().expect("field should have an identifier").clone())
+        .map(|field| {
+            field
+                .ident
+                .as_ref()
+                .expect("field should have an identifier")
+                .clone()
+        })
         .collect();
 
     let original_field_types: Vec<_> = old_fields.iter().map(|field| field.ty.clone()).collect();
@@ -569,7 +575,13 @@ pub fn derive_dynamic_oriented_point(
 
     let original_field_idents: Vec<_> = old_fields
         .iter()
-        .map(|field| field.ident.as_ref().expect("field should have an identifier").clone())
+        .map(|field| {
+            field
+                .ident
+                .as_ref()
+                .expect("field should have an identifier")
+                .clone()
+        })
         .collect();
 
     let original_field_types: Vec<_> = old_fields.iter().map(|field| field.ty.clone()).collect();

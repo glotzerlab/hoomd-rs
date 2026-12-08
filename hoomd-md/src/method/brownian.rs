@@ -136,8 +136,8 @@ impl BrownianIntegrateRotation for Angle {
         rng: &mut R,
     ) {
         // Pick a random torque in the body frame
-        let normal =
-            Normal::new(0.0, (2.0 * rotational_drag * temperature / delta_t).sqrt()).expect("normal distribution should be valid");
+        let normal = Normal::new(0.0, (2.0 * rotational_drag * temperature / delta_t).sqrt())
+            .expect("normal distribution should be valid");
         let t_rand = if *moment_of_inertia == 0.0 {
             0.0
         } else {
@@ -152,7 +152,8 @@ impl BrownianIntegrateRotation for Angle {
         *orientation = Angle::from(new_theta).to_reduced();
 
         // Pick a new random angular momentum
-        let normal = Normal::new(0.0, (moment_of_inertia * temperature).sqrt()).expect("normal distribution should be valid");
+        let normal = Normal::new(0.0, (moment_of_inertia * temperature).sqrt())
+            .expect("normal distribution should be valid");
         *angular_momentum = if *moment_of_inertia == 0.0 {
             0.0
         } else {
@@ -251,7 +252,8 @@ impl BrownianIntegrateRotation for Versor {
 
         // Pick a new random angular momentum
         *angular_momentum = Cartesian::<3>::from(from_fn(|i| {
-            let normal = Normal::new(0.0, (moment_of_inertia[i] * temperature).sqrt()).expect("normal distribution should be valid");
+            let normal = Normal::new(0.0, (moment_of_inertia[i] * temperature).sqrt())
+                .expect("normal distribution should be valid");
             let is_zero = if moment_of_inertia[i] == 0.0 {
                 0.0
             } else {
@@ -342,7 +344,8 @@ where
 
             // Pick a random force
             let g = *body_properties.drag();
-            let uniform = Uniform::new_inclusive(-1.0, 1.0).expect("hardcoded distribution should be valid");
+            let uniform =
+                Uniform::new_inclusive(-1.0, 1.0).expect("hardcoded distribution should be valid");
             let magnitude = (6.0 * macrostate.temperature() * g / self.delta_t).sqrt();
             let f_rand = Cartesian::<N>::from(from_fn(|_| magnitude * uniform.sample(&mut rng)));
 
@@ -553,14 +556,13 @@ mod tests {
             DynamicOrientedPoint::<_, Angle>::default(),
             Point::default(),
         );
-        let mut microstate =
-            make_microstate::<2, _, _, _, _>(
-                boundary_shape,
-                &mut positions,
-                &interaction_model,
-                body_template,
-            )
-            .unwrap();
+        let mut microstate = make_microstate::<2, _, _, _, _>(
+            boundary_shape,
+            &mut positions,
+            &interaction_model,
+            body_template,
+        )
+        .unwrap();
 
         // Macrostate and related
         let temperature = 1.5;
@@ -616,14 +618,13 @@ mod tests {
             },
             Point::default(),
         );
-        let mut microstate =
-            make_microstate::<2, _, _, _, _>(
-                boundary_shape,
-                &mut positions,
-                &interaction_model,
-                body_template,
-            )
-            .unwrap();
+        let mut microstate = make_microstate::<2, _, _, _, _>(
+            boundary_shape,
+            &mut positions,
+            &interaction_model,
+            body_template,
+        )
+        .unwrap();
 
         // Macrostate and related
         let temperature = 1.5;
@@ -676,14 +677,13 @@ mod tests {
             DynamicOrientedPoint::<_, Versor>::default(),
             Point::default(),
         );
-        let mut microstate =
-            make_microstate::<3, _, _, _, _>(
-                boundary_shape,
-                &mut positions,
-                &interaction_model,
-                body_template,
-            )
-            .unwrap();
+        let mut microstate = make_microstate::<3, _, _, _, _>(
+            boundary_shape,
+            &mut positions,
+            &interaction_model,
+            body_template,
+        )
+        .unwrap();
 
         // Macrostate and related
         let temperature = 1.5;
@@ -742,14 +742,13 @@ mod tests {
             },
             Point::default(),
         );
-        let mut microstate =
-            make_microstate::<3, _, _, _, _>(
-                boundary_shape,
-                &mut positions,
-                &interaction_model,
-                body_template,
-            )
-            .unwrap();
+        let mut microstate = make_microstate::<3, _, _, _, _>(
+            boundary_shape,
+            &mut positions,
+            &interaction_model,
+            body_template,
+        )
+        .unwrap();
 
         // Macrostate and related
         let temperature = 1.5;

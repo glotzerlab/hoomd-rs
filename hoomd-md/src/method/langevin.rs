@@ -192,7 +192,8 @@ impl Langevin {
 
             // Pick a random force
             let magnitude = (6.0 * macrostate.temperature() * g / self.delta_t).sqrt();
-            let uniform = Uniform::new_inclusive(-1.0, 1.0).expect("hardcoded distribution should be valid");
+            let uniform =
+                Uniform::new_inclusive(-1.0, 1.0).expect("hardcoded distribution should be valid");
             let f_rand =
                 Cartesian::<N>::from(core::array::from_fn(|_| magnitude * uniform.sample(rng)));
 
@@ -265,7 +266,8 @@ impl DragAndRandomTorque for Angle {
         };
 
         // Pick a random torque
-        let uniform = Uniform::new_inclusive(-1.0, 1.0).expect("hardcoded distribution should be valid");
+        let uniform =
+            Uniform::new_inclusive(-1.0, 1.0).expect("hardcoded distribution should be valid");
         let magnitude = if *moment_of_inertia > 0.0 {
             (6.0 * temperature * rotational_drag / delta_t).sqrt()
         } else {
@@ -315,7 +317,8 @@ impl DragAndRandomTorque for Versor {
         }));
 
         // Pick a random torque
-        let uniform = Uniform::new_inclusive(-1.0, 1.0).expect("hardcoded distribution should be valid");
+        let uniform =
+            Uniform::new_inclusive(-1.0, 1.0).expect("hardcoded distribution should be valid");
         let t_rand = Cartesian::<3>::from(core::array::from_fn(|i| {
             let magnitude = if moment_of_inertia[i] > 0.0 {
                 (6.0 * temperature * rotational_drag[i] / delta_t).sqrt()
@@ -337,7 +340,10 @@ impl Langevin {
     /// direction of motion. Random torques are uniform and have magnitudes that
     /// scale with drag and temperature. For details, see [above](Langevin).
     #[inline]
-    #[expect(clippy::missing_panics_doc, reason = "the panic will never occur as body positions are not modified")]
+    #[expect(
+        clippy::missing_panics_doc,
+        reason = "the panic will never occur as body positions are not modified"
+    )]
     pub fn apply_drag_and_random_torques<
         V,
         R,
@@ -649,14 +655,13 @@ mod tests {
             DynamicOrientedPoint::<_, Angle>::default(),
             Point::default(),
         );
-        let mut microstate =
-            make_microstate::<2, _, _, _, _>(
-                boundary_shape,
-                &mut positions,
-                &interaction_model,
-                body_template,
-            )
-            .unwrap();
+        let mut microstate = make_microstate::<2, _, _, _, _>(
+            boundary_shape,
+            &mut positions,
+            &interaction_model,
+            body_template,
+        )
+        .unwrap();
 
         // Macrostate and related
         let temperature = 1.5;
@@ -712,14 +717,13 @@ mod tests {
             },
             Point::default(),
         );
-        let mut microstate =
-            make_microstate::<2, _, _, _, _>(
-                boundary_shape,
-                &mut positions,
-                &interaction_model,
-                body_template,
-            )
-            .unwrap();
+        let mut microstate = make_microstate::<2, _, _, _, _>(
+            boundary_shape,
+            &mut positions,
+            &interaction_model,
+            body_template,
+        )
+        .unwrap();
 
         // Macrostate and related
         let temperature = 1.5;
@@ -772,14 +776,13 @@ mod tests {
             DynamicOrientedPoint::<_, Versor>::default(),
             Point::default(),
         );
-        let mut microstate =
-            make_microstate::<3, _, _, _, _>(
-                boundary_shape,
-                &mut positions,
-                &interaction_model,
-                body_template,
-            )
-            .unwrap();
+        let mut microstate = make_microstate::<3, _, _, _, _>(
+            boundary_shape,
+            &mut positions,
+            &interaction_model,
+            body_template,
+        )
+        .unwrap();
 
         // Macrostate and related
         let temperature = 1.5;
@@ -838,14 +841,13 @@ mod tests {
             },
             Point::default(),
         );
-        let mut microstate =
-            make_microstate::<3, _, _, _, _>(
-                boundary_shape,
-                &mut positions,
-                &interaction_model,
-                body_template,
-            )
-            .unwrap();
+        let mut microstate = make_microstate::<3, _, _, _, _>(
+            boundary_shape,
+            &mut positions,
+            &interaction_model,
+            body_template,
+        )
+        .unwrap();
 
         // Macrostate and related
         let temperature = 1.5;
@@ -905,10 +907,7 @@ mod tests {
 
         // Integrate.
         let initial_momentum = *microstate.bodies()[0].item.properties.momentum();
-        let initial_angular_momentum = *microstate.bodies()[0]
-            .item
-            .properties
-            .angular_momentum();
+        let initial_angular_momentum = *microstate.bodies()[0].item.properties.angular_momentum();
         let mut langevin = Langevin { delta_t: 0.001 };
         for _ in 0..1000 {
             langevin.integrate_translation_and_rotation(
