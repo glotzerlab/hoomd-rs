@@ -34,7 +34,7 @@
 //! most users will use [`DynamicPoint<Cartesian<N>>`] for their body
 //! properties. Types representing custom body properties can also be used,
 //! provided that they implement the required traits. A macro is provided for
-//! this purpose: [`derive_dynamic_point`].
+//! this purpose: `derive_dynamic_point`.
 //!
 //! [`InnerProduct`]: hoomd_vector::InnerProduct
 //! [`Mass`]: hoomd_microstate::property::Mass
@@ -46,7 +46,6 @@
 //! [`Cartesian`]: hoomd_vector::Cartesian
 //! [`Transform`]: hoomd_microstate::Transform
 //! [`DynamicPoint<Cartesian<N>>`]: hoomd_microstate::property::DynamicPoint
-//! [`derive_dynamic_point`]: hoomd_derive::derive_dynamic_point
 //!
 //! **Rotational motion** is implemented for bodies with [`Position`],
 //! [`Orientation`], [`MomentOfInertia`], [`AngularMomentum`], and
@@ -77,10 +76,9 @@
 //! freedom, most users will use [`DynamicOrientedPoint`] for their body
 //! properties. Types representing custom body properties can also be used,
 //! provided that they implement the required traits. A macro is provided for
-//! this purpose: [`derive_dynamic_oriented_point`].
+//! this purpose: `derive_dynamic_oriented_point`.
 //!
 //! [`DynamicOrientedPoint`]: hoomd_microstate::property::DynamicOrientedPoint
-//! [`derive_dynamic_oriented_point`]: hoomd_derive::derive_dynamic_oriented_point
 //!
 //! **Site properties** are subject to fewer restrictions. Translational and
 //! rotational motion are implemented for any site with [`Position`] embedded in
@@ -420,9 +418,9 @@
 //!      additionally implement [`Wedge`] on your vector type.
 //! 4. Create a struct representing your body properties, using a convenience
 //!    macro to give it the required trait implementations.
-//!    * If you only implemented [`Outer`], use [`derive_dynamic_point`].
+//!    * If you only implemented [`Outer`], use `derive_dynamic_point`.
 //!    * If you also implemented [`Wedge`], use
-//!      [`derive_dynamic_oriented_point`] along with your orientation type. See
+//!      `derive_dynamic_oriented_point` along with your orientation type. See
 //!      the macro documentation for additional restrictions on the orientation
 //!      type.
 //! 5. Implement [`TranslationalMotion`] as described above.
