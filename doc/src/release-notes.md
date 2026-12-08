@@ -4,12 +4,21 @@
 
 *Added:*
 
+* `[hoomd-derive]`: Add derive macros for `AngularMomentum`, `Drag`, `Mass`, `MomentOfInertia`, `Momentum`, `NetForce`, `NetTorque`, `NetVirial`, and `RotationalDrag` (#520).
+* `[hoomd-derive]`: Add `derive_dynamic_point` and `derive_dynamic_oriented_point` macros to help create custom dynamic body properties (#520).
 * `[hoomd-geometry]`: New `ConvexHull` trait that computes convex hulls of points in two and three dimensions (#426).
 * `[hoomd-geometry]`: New `ConvexSurfaceMesh3d` type for explicit convex faceted bodies in three dimensions (#426).
 * `[hoomd-geometry]`: Add `ConvexPolyhedron::icosahedron` and `ConvexPolyhedron::dodecahedron` (#426).
 * `[hoomd-geometry]`: Add `Error::NotFinite`, returned by convex hull construction when a coordinate is not finite (#426).
+* `[hoomd-md]`: Add `Langevin` and `Brownian` integration methods (#520).
+* `[hoomd-microstate]`: Add `Drag` and `RotationalDrag` body property traits (#520).
 
 *Changed:*
+
+* `[hoomd-microstate]`: Add the `R` generic parameter to `RotationalMotion` (#520).
+* `[hoomd-microstate]`: Add associated types and required methods to `RotationalMotionTypes` (#520).
+* `[hoomd-microstate]`: `DynamicPoint` adds a `drag` field used for `Langevin` and `Brownian` dynamics integration. This breaks deserialization of old restart files (#520).
+* `[hoomd-microstate]`: `DynamicOrientedPoint` adds `drag` and `rotational_drag` fields used for `Langevin` and `Brownian` dynamics integration. This breaks deserialization of old restart files (#520).
 
 *Deprecated:*
 
