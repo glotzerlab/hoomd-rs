@@ -52,8 +52,9 @@ impl RotationalMotionTypes for Versor {
 ///
 /// Use [`DynamicOrientedPoint`] as a [`Body`](crate::Body) property type.
 ///
-/// A default [`DynamicOrientedPoint`] has a mass of 1.0 and position, momentum,
-/// and net force of $` \vec{0} `$, and a zero-tensor for net virial.
+/// A default [`DynamicOrientedPoint`] has a mass of 1.0, drag of 1.0, and
+/// rotational drag of 1.0 about each axis. The position, momentum,
+/// and net force default to $` \vec{0} `$. The net virial defaults to a zero tensor.
 /// Orientation defaults to the identity. `DynamicOrientedPoint<_, Angle>` has a
 /// default moment of inertia of 1.0. `DynamicOrientedPoint<_, Versor>` has a
 /// default moment of inertia of `[1.0, 1.0, 1.0]`.

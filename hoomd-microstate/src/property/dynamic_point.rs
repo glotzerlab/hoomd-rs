@@ -16,8 +16,9 @@ use hoomd_vector::{Outer, Vector};
 ///
 /// Use [`DynamicPoint`] as a [`Body`](crate::Body) property type.
 ///
-/// A default [`DynamicPoint`] has a mass of 1.0. Position, momentum, and net force
-/// of $` \vec{0} `$, and a zero-tensor for net virial.
+/// A default [`DynamicPoint`] has a mass of 1.0, and a drag of 1.0. The
+/// position, momentum, and net force default to $` \vec{0} `$. The net virial
+/// defaults to a zero tensor.
 ///
 /// # Example
 ///
