@@ -18,12 +18,12 @@ use hoomd_microstate::{
 use hoomd_vector::{Angle, Versor};
 
 /// Aggregate rotational kinetic energy (and degrees of freedom).
-/// 
+///
 /// This trait binds the aggregation scheme to the type that represents
 /// orientation. Implement this trait on a type that represents body orientation
 /// to make a [`Microstate`] containing such bodies compatible with
 /// [`RotationalKineticEnergy`].
-/// 
+///
 /// [`Microstate`]: hoomd_microstate::Microstate
 pub trait AggregateEnergyRotation: RotationalMotionTypes
 {
@@ -37,25 +37,25 @@ pub trait AggregateEnergyRotation: RotationalMotionTypes
 ///  Aggregation for bodies in 2-dimensional cartesian space.
 impl AggregateEnergyRotation for Angle {
     /// Return the contribution of a single body to the system's rotational kinetic energy (and degrees of freedom).
-    /// 
+    ///
     /// In 2-dimensional cartesian space, each body has either 0 rotational
     /// degrees of freedom (when $` I = 0 `$) or 1 (when $` I \ne 0 `$). The
     /// total number of rotational degrees of freedom is given by
-    /// 
+    ///
     /// ```math
     /// N_{rot} = \sum_{i \in \mathrm{selection}} \left| I_i \ne 0 \right|
     /// ```
-    /// 
+    ///
     /// where $` \left| \right| `$ is the [Iverson bracket].
-    /// 
+    ///
     /// [Iverson bracket]: https://en.wikipedia.org/wiki/Iverson_bracket
     ///
     /// The total rotational kinetic energy is given by
-    /// 
+    ///
     /// ```math
     /// K_{rot} = \sum_{i \in \mathrm{selection}} \frac{L_i^2}{2 I_i}
     /// ```
-    /// 
+    ///
     /// ignoring bodies for which $` I_i = 0 `$.
     fn energy_and_dof_per_body(
         moment_of_inertia: &Self::MomentOfInertia,
@@ -72,22 +72,22 @@ impl AggregateEnergyRotation for Angle {
 ///  Aggregation for bodies in 3-dimensional cartesian space.
 impl AggregateEnergyRotation for Versor {
     /// Return the contribution of a single body to the system's rotational kinetic energy (and degrees of freedom).
-    /// 
+    ///
     /// In 3-dimensional cartesian space, each body has 0 to 3 rotational
     /// degrees of freedom, depending on the number of non-zero components of
-    /// the body's diagonalized moment of inertia. The total number of 
+    /// the body's diagonalized moment of inertia. The total number of
     /// rotational degrees of freedom is given by
-    /// 
+    ///
     /// ```math
     /// N_{rot} = \sum_{i \in \mathrm{selection}} \left| I_{xx,i} \ne 0 \right| + \left| I_{yy,i} \ne 0 \right| + \left| I_{zz,i} \ne 0 \right|
     /// ```
     ///
     /// The total rotational kinetic energy is given by
-    /// 
+    ///
     /// ```math
     /// K_{rot} = \sum_{i \in \mathrm{selection}}\frac{L_{x,i}^2}{2I_{xx,i}} + \frac{L_{y,i}^2}{2I_{yy,i}} + \frac{L_{z,i}^2}{2I_{zz,i}}
     /// ```
-    /// 
+    ///
     /// ignoring terms for which $` I_{jj,i} = 0 `$.
     fn energy_and_dof_per_body(
         moment_of_inertia: &Self::MomentOfInertia,

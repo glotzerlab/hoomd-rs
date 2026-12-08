@@ -107,7 +107,7 @@ where
 
     /// The translational drag coefficient.
     pub drag: f64,
-    
+
     /// The rotational drag coefficient(s).
     pub rotational_drag: R::RotationalDrag,
 }

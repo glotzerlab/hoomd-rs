@@ -17,20 +17,20 @@ use hoomd_simulation::macrostate::Temperature;
 /// rescales momentum and angular momentum separately by a factor $`\alpha`$,
 /// which is derived by sampling the canonical equilibrium distribution for
 /// kinetic energy.
-/// 
+///
 /// The time-scale of thermal equilibration is controlled via the parameter
 /// `tau` ($`\tau`$). The relationship between $`\tau`$ and $`\alpha`$ is given
 /// by
-/// 
+///
 /// ```math
 /// \alpha = \sqrt{e^{-\delta t / \tau}
 ///      + (1 - e^{-\delta t / \tau}) \frac{(2 g_{N-1} + n^2) kT}{2 K}
 ///      + 2 n \sqrt{e^{-\delta t / \tau} (1-e^{-\delta t / \tau})
 ///         \frac{kT}{2 K}}}
 /// ```
-/// 
+///
 /// where
-/// 
+///
 /// * $`\delta t`$ is the integration time step size,
 /// * $`n`$ is a random value sampled from the standard normal distribution
 ///   $`\mathcal{N}(0, 1)`$,
@@ -42,18 +42,18 @@ use hoomd_simulation::macrostate::Temperature;
 ///   ```math
 ///   f_N(g) = \frac{1}{\Gamma{(N)}} g^{N-1} e^{-g}
 ///   ```
-/// 
+///
 /// [gamma distribution]: https://en.wikipedia.org/wiki/Gamma_distribution
-/// 
+///
 /// When $`\tau`$ is 0, the system is instantly thermalized and the above
 /// relation simplifies to
-/// 
+///
 /// ```math
 /// \alpha = \sqrt{\frac{g_N kT}{K}}
 /// ```
-/// 
+///
 /// `Bussi` rescales momenta only in the first integration half step.
-/// 
+///
 /// # Example
 ///
 /// ```
@@ -91,7 +91,7 @@ impl Bussi {
     }
 
     /// The total energy absorbed by the thermostat.
-    /// 
+    ///
     /// # Example
     ///
     /// ```

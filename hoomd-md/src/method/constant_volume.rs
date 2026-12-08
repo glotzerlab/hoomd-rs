@@ -245,19 +245,19 @@ impl<TT, TR> ConstantVolume<TT, TR> {
 
 /// First half step of the symplectic volume-preserving integration scheme for
 /// translational degrees of freedom.
-/// 
+///
 /// Selected bodies' positions are integrated forward a full step and momenta
 /// are integrated forward a half step.
-/// 
+///
 /// This function is defined outside of [`ConstantVolume`] because it
 /// is also used by [`Langevin`](crate::method::Langevin).
-/// 
+///
 /// The system's number of  degrees of freedom, which is used for integrating
 /// the translational thermostat, is tabulated differently by different methods,
 /// so it must be passed directly to this function (along with kinetic energy)
 /// by the calling method. Note that this is *not* the case for the second
 /// half step.
-/// 
+///
 /// For details, see the documentation for
 /// [`ConstantVolume::integrate_translation_half_step_one_with_filter`].
 pub(crate) fn integrate_translation_half_step_one_with_filter<V, B, S, X, C, TT, M, F>(
@@ -322,12 +322,12 @@ where
 
 /// Second half step of the symplectic volume-preserving integration scheme for
 /// translational degrees of freedom.
-/// 
+///
 /// Selected bodies' momenta are integrated forward a half step.
-/// 
+///
 /// This function is defined outside of [`ConstantVolume`] because it
 /// is also used by [`Langevin`](crate::method::Langevin).
-/// 
+///
 /// For details, see the documentation for
 /// [`ConstantVolume::integrate_translation_half_step_two_with_filter`].
 pub(crate) fn integrate_translation_half_step_two_with_filter<V, B, S, X, C, TT, M, F>(
@@ -511,13 +511,13 @@ where
 
 /// First half step of the symplectic volume-preserving integration scheme for
 /// rotational degrees of freedom in 3D Cartesian space.
-/// 
+///
 /// Selected bodies' orientations are integrated forward a full step and
 /// angular momenta are integrated forward a half step.
-/// 
+///
 /// This function is defined outside of [`ConstantVolume`] because it
 /// is also used by [`Langevin`](crate::method::Langevin).
-/// 
+///
 /// Note: The actual algorithm is used in [`crate::method::SymplecticIntegrateRotation`]
 /// in order to provide separate implementations for 2D and 3D.
 pub(crate) fn integrate_rotation_half_step_one_with_filter<V, R, B, S, X, C, TR, M, F> (
@@ -562,7 +562,7 @@ where
             continue;
         }
         let mut body_properties = body.item.properties;
-        
+
         *body_properties.angular_momentum_mut() *= rescaling_factor;
 
         let mut orientation = body_properties.orientation().clone();
@@ -591,12 +591,12 @@ where
 
 /// Second half step of the symplectic volume-preserving integration scheme for
 /// rotational degrees of freedom in 3D Cartesian space.
-/// 
+///
 /// Selected bodies' angular momenta are integrated forward a half step.
-/// 
+///
 /// This function is defined outside of [`ConstantVolume`] because it
 /// is also used by [`Langevin`](crate::method::Langevin).
-/// 
+///
 /// Note: The actual algorithm is used in [`crate::method::SymplecticIntegrateRotation`]
 /// in order to provide separate implementations for 2D and 3D.
 pub(crate) fn integrate_rotation_half_step_two_with_filter<V, R, B, S, X, C, TR, M, F> (
@@ -705,16 +705,16 @@ where
     <R as RotationalMotionTypes>::AngularMomentum: MulAssign<f64> + Clone,
 {
     /// Integrate selected body orientations forward a full step and their angular momenta forward a half step.
-    /// 
+    ///
     /// If a selected body has no active rotational degrees of freedom, it is
     /// skipped.
-    /// 
+    ///
     /// The first half step of the symplectic integration procedure follows the
     /// sequence of operations described below, which are applied to each body
     /// *i*. In each step, the marker $`'`$ is used when a variable's value
     /// changes during a step to distinguish the value before ( $`'`$ is
     /// present) from the value after ( $`'`$ is absent).
-    /// 
+    ///
     /// 1. The rotational thermostat is integrated forward a half-step and then
     ///    angular momentum is rescaled accordingly:
     ///
@@ -726,13 +726,13 @@ where
     ///    of the selected bodies at the start of the step, and
     ///    `rotational_thermostat.integrate_half_step_one()` is the first half
     ///    step method implemented by `TR`.
-    /// 
+    ///
     /// 2. Angular momentum is integrated forward a half step. (See
     ///    [`SymplecticIntegrateRotation`] for details.)
-    /// 
+    ///
     /// 3. Orientation is integrated forward a full step using the new
     ///    angular momentum. (See [`SymplecticIntegrateRotation`] for details.)
-    /// 
+    ///
     /// [`SymplecticIntegrateRotation`]: crate::method::SymplecticIntegrateRotation
     #[inline]
     fn integrate_rotation_half_step_one_with_filter<
@@ -753,19 +753,19 @@ where
     }
 
     /// Integrate selected body angular momenta forward a half step.
-    /// 
+    ///
     /// If a selected body has no active rotational degrees of freedom, it is
     /// skipped.
-    /// 
+    ///
     /// The second half step of the symplectic integration procedure follows the
     /// sequence of operations described below, which are applied to each body
     /// *i*. In each step, the marker $`'`$ is used when a variable's value
     /// changes during a step to distinguish the value before ( $`'`$ is
     /// present) from the value after ( $`'`$ is absent).
-    /// 
+    ///
     /// 1. Angular momentum is integrated forward a half step. (See
     ///    [`SymplecticIntegrateRotation`] for details.)
-    /// 
+    ///
     /// 2. The rotational thermostat is integrated forward a half step and then
     ///    angular momentum is rescaled accordingly.
     ///

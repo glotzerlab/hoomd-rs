@@ -11,16 +11,16 @@ pub mod zero_center_angular_momentum;
 mod zero_center_momentum;
 
 /// Draw random momenta from a thermal distribution.
-/// 
+///
 /// The procedure for drawing random momenta is bound to a [`Microstate`] type
 /// that uses a specific type for position and momentum. (For details on
 /// existing implementations, see the implementation section below.) To extend
 /// this functionality to a new spatial representation, implement
 /// `ThermalizeMomentum` on a [`Microstate`] that uses your position and
 /// momentum type.
-/// 
+///
 /// [`Microstate`]: hoomd_microstate::Microstate
-/// 
+///
 /// The momenta drawn in this way do not collectively sum to zero. To zero the
 /// effective momentum of the system's center of mass, use
 /// [`ZeroCenterMomentum`].
@@ -82,9 +82,9 @@ pub trait ThermalizeMomentum<B, S> {
 /// this functionality to a new spatial representation, implement
 /// `ZeroCenterMomentum` on a [`Microstate`] that uses your position and
 /// momentum type.
-/// 
+///
 /// [`Microstate`]: hoomd_microstate::Microstate
-/// 
+///
 /// # Example
 ///
 /// ```
@@ -136,17 +136,17 @@ pub trait ZeroCenterMomentum<B, S> {
 }
 
 /// Remove collective rotational motion about the system's center of mass.
-/// 
+///
 /// The momentum of each body is adjusted to zero out the overall angular
 /// momentum of the system about its center of mass (ignoring periodic boundary
 /// conditions).
-/// 
+///
 /// The procedure for removing collective rotational motion is bound directly to
 /// the type that represents position and momentum. (For details on existing
 /// implementations, see the implementation section for [`ZeroCenterRotation`].)
 /// To extend this functionality to a new spatial representation, implement
 /// [`ZeroCenterRotation`] on your position and momentum type.
-/// 
+///
 /// [`ZeroCenterRotation`]: crate::modify::zero_center_angular_momentum::ZeroCenterRotation
 ///
 /// # Example
@@ -206,9 +206,9 @@ pub trait ZeroCenterAngularMomentum<B, S> {
 /// implementation section for [`ThermalizeRotation`].) To extend this
 /// functionality to a new spatial representation, implement
 /// [`ThermalizeRotation`] on your orientation type.
-/// 
+///
 /// [`ThermalizeRotation`]: crate::modify::thermalize_angular_momentum::ThermalizeRotation
-/// 
+///
 /// # Example
 ///
 /// ```

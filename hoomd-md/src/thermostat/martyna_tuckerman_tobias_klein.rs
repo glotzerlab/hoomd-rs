@@ -20,7 +20,7 @@ use hoomd_utility::valid::PositiveReal;
 /// degrees of freedom sample a constant temperature ensemble. Motion in the new
 /// degree of freedom is quantified through an extended "position" $`\eta`$ and
 /// an extended "momentum" $`\xi`$.
-/// 
+///
 /// [Nosé 1984]: https://doi.org/10.1063/1.447334
 /// [Hoover 1985]: https://doi.org/10.1103/PhysRevA.31.1695
 /// [Martyna et al. 1994]: https://doi.org/10.1063/1.467468
@@ -32,61 +32,61 @@ use hoomd_utility::valid::PositiveReal;
 /// that are too high can cause abrupt fluctuations in the kinetic temperature,
 /// while values that are too low can cause excessive equilibration time. The
 /// recommended value for most systems is $` 100 \Delta t `$.
-/// 
+///
 /// The extended Hamiltonian $`H`$ is given by
-/// 
+///
 /// ```math
 /// H = K + U + N kT \eta + \frac{1}{2} N kT \tau^2\xi^2
 /// ```
-/// 
+///
 /// where $`N`$ is the number of degrees of freedom.
-/// 
+///
 /// # Integrating the extra degree of freedom
-/// 
+///
 /// The thermostat's extra degree of freedom is integrated in half steps, with
 /// each half step following the same procedure. Consequently, in the equations
 /// below, $`t`$ refers to the time at the start of the half step, *not* at the
 /// start of the full step.
-/// 
+///
 /// 1. Momentum $`\xi`$ is integrated forward a quarter step, and the rescaling
 ///    factor $`\alpha`$ is calculated from its new value. The equations are
-/// 
+///
 ///    ```math
 ///    \begin{align*}
-///    
+///
 ///    T_K(t) &= \frac{2 K(t)}{N} \\
-///    
+///
 ///    G(t) &= \frac{1}{\tau^2} \bigg( \frac{T_K(t)}{kT} - 1 \bigg) \\
-///    
+///
 ///    \xi \bigg( t + \frac{\Delta t}{4} \bigg) &= \xi(t) + G(t) \frac{\Delta t}{4} \\
-///    
+///
 ///    \alpha &= \exp\bigg[ - \xi \bigg( t + \frac{\Delta t}{4} \bigg) \frac{\Delta t}{2} \bigg]
-///    
+///
 ///    \end{align*}
 ///    ```
-/// 
+///
 ///    where $`T_K`$ is the instantaneous kinetic temperature and $`G`$
 ///    represents the thermodynamic driving force in the new degree of freedom.
-/// 
+///
 /// 2. Position $`\eta`$ is integrated forward a half step using the new value
 ///    of $`\xi`$, and then $`\xi`$ is integrated forward another quarter step.
-/// 
+///
 ///    ```math
 ///    \begin{align*}
-/// 
+///
 ///    \eta \bigg( t + \frac{\Delta t}{2} \bigg) &= \eta(t) + \xi \bigg( t + \frac{\Delta t}{4} \bigg) \frac{\Delta t}{2} \\
-/// 
+///
 ///    T_K(t)' &= T_K(t) \alpha^2 \\
-/// 
+///
 ///    G(t)' &= \frac{1}{\tau^2} \bigg( \frac{T_K(t)'}{kT} - 1 \bigg) \\
-///    
+///
 ///    \xi \bigg( t + \frac{\Delta t}{2} \bigg) &= \xi \bigg( t + \frac{\Delta t}{4} \bigg) + G(t)' \frac{\Delta t}{4} \\
-///    
+///
 ///    \end{align*}
 ///    ```
-/// 
+///
 /// # Warning
-/// 
+///
 /// When there are strong harmonic forces in your interaction model,
 /// `MartynaTuckermanTobiasKlein` will fail to sample the correct distribution;
 /// use [`Bussi`] or [`NoséHooverChain`] instead.
@@ -119,7 +119,7 @@ pub struct MartynaTuckermanTobiasKlein {
 
 impl MartynaTuckermanTobiasKlein {
     /// Construct a new thermostat with a given `tau` and a zeroed initial condition.
-    /// 
+    ///
     /// The resulting thermostat has `eta = 0` and `xi = 0`. This initial
     /// condition is likely to be very far from equilibrium, which will result
     /// in wild kinetic energy oscillations for the first hundred to thousand
@@ -149,7 +149,7 @@ impl MartynaTuckermanTobiasKlein {
     }
 
     /// Construct a new thermostat with a given `tau` and an initial condition drawn from the thermal distribution.
-    /// 
+    ///
     /// The resulting thermostat has `eta = 0` and `xi` that is randomly chosen
     /// from the thermal distribution encoded in a macrostat's temperature
     /// set point.
@@ -232,7 +232,7 @@ impl MartynaTuckermanTobiasKlein {
     }
 
     /// Calculate the thermostat's energy.
-    /// 
+    ///
     /// See above for the hamiltonian.
     #[inline]
     fn thermostat_energy(&self, temperature_set_point: f64, degrees_of_freedom: usize) -> f64 {
@@ -242,7 +242,7 @@ impl MartynaTuckermanTobiasKlein {
     }
 
     /// The energy contribution from the extra degree of freedom.
-    /// 
+    ///
     /// ```math
     /// N kT \eta + \frac{1}{2} N kT \tau^2\xi^2
     /// ```

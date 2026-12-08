@@ -25,7 +25,7 @@ use rand::Rng;
 use rand_distr::{Distribution, Normal};
 
 /// Thermalize rotational degrees of freedom.
-/// 
+///
 /// This trait binds rotational thermalization schemes to the types that
 /// represent orientation and its associated quantities: angular momentum and
 /// moment of inertia. Implement this trait on a type that represents body
@@ -44,17 +44,17 @@ pub trait ThermalizeRotation: RotationalMotionTypes {
 /// Rotational thermalization for bodies in 2-dimensional cartesian space.
 impl ThermalizeRotation for Angle {
     /// Draw a new angular momentum from the thermal distribution.
-    /// 
+    ///
     /// If the moment of inertia is zero, the angular momentum is not changed.
-    /// 
+    ///
     /// The new angular momentum is zero-centered
-    /// 
+    ///
     /// ```math
     /// \lang L \rang = 0
     /// ```
-    /// 
+    ///
     /// and normally distributed, with a variance of
-    /// 
+    ///
     /// ```math
     /// \lang L \cdot L \rang = k T I
     /// ```
@@ -75,22 +75,22 @@ impl ThermalizeRotation for Angle {
 /// Rotational thermalization for bodies in 3-dimensional cartesian space.
 impl ThermalizeRotation for Versor {
     /// Draw a new angular momentum from the thermal distribution.
-    /// 
+    ///
     /// Rotational degrees of freedom with a moment of inertia component of zero
     /// are not changed.
-    /// 
+    ///
     /// The new angular momentum is zero-centered
-    /// 
+    ///
     /// ```math
     /// \lang \vec{L} \rang = \vec{0}
     /// ```
-    /// 
+    ///
     /// and normally distributed, with a variance of
-    /// 
+    ///
     /// ```math
     /// \lang L_j \cdot L_j \rang = k T I_j
     /// ```
-    /// 
+    ///
     /// for each component $` j `$ of the angular momentum vector and the
     /// diagonalized moment of inertia.
     fn thermalize<R: Rng + ?Sized>(
@@ -102,7 +102,7 @@ impl ThermalizeRotation for Versor {
         let x_nonzero = moment_of_inertia[0] > 0.0;
         let y_nonzero = moment_of_inertia[1] > 0.0;
         let z_nonzero = moment_of_inertia[2] > 0.0;
-        
+
         let sigma_x = (temperature * moment_of_inertia[0]).sqrt();
         let sigma_y = (temperature * moment_of_inertia[1]).sqrt();
         let sigma_z = (temperature * moment_of_inertia[2]).sqrt();
@@ -122,21 +122,21 @@ impl ThermalizeRotation for Versor {
 /// Angular momenta are drawn from the [Maxwell–Boltzmann distribution],
 /// following a procedure that is bound to the type representing orientation
 /// through the trait [`ThermalizeRotation`].
-/// 
+///
 /// [Maxwell–Boltzmann distribution]: https://en.wikipedia.org/wiki/Maxwell%E2%80%93Boltzmann_distribution
-/// 
+///
 /// For example, in 3-dimensional cartesian space, where orientation is
 /// represented by a [`Versor`], each component of the angular momentum
 /// $` L_i `$ (aligned to the principal axes) is normally distributed with mean
 /// 0 and variance $` \sigma^2 = I_i k T`$. The probability distribution is then
 /// given by
-/// 
+///
 /// ```math
 ///    f(L_i) = \frac{1}{\sqrt{2 \pi I_i k T}} \exp{\left( -\frac{L_i^2}{2 I_i k T} \right)}
 /// ```
 ///
 /// where $`I`$ is the diagonalized moment of inertia.
-/// 
+///
 /// [`Versor`]: hoomd_vector::Versor
 impl<V, R, B, S, X, C> ThermalizeAngularMomentum<B, S> for Microstate<B, S, X, C>
 where

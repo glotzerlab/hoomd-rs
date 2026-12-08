@@ -14,9 +14,9 @@ use super::{UnivariateEnergy, UnivariateForce};
 /// ```math
 /// U(r) = S(r) \cdot f(r)
 /// ```
-/// 
+///
 /// where
-/// 
+///
 /// ```math
 /// S(r) =
 /// \begin{cases}
@@ -29,7 +29,7 @@ use super::{UnivariateEnergy, UnivariateForce};
 /// 0 & r \ge r_{\mathrm{cut}} \\
 /// \end{cases}
 /// ```
-/// 
+///
 /// # Example
 ///
 /// ```

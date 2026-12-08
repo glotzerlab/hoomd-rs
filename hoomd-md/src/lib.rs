@@ -21,7 +21,7 @@
 //! [`Microstate`]: hoomd_microstate::Microstate
 //!
 //! # Required body and site properties
-//! 
+//!
 //! **Translational motion** is implemented only for bodies with scalar [`Mass`]
 //! and vector [`Position`], [`Momentum`], and [`NetForce`]. (Some integration
 //! methods also require [`Drag`] and [`NetVirial`].) The vector properties must
@@ -29,13 +29,13 @@
 //! methods further require that the vector space be [`Cartesian`].) The body
 //! properties type must additionally implement [`Transform`] on the site
 //! properties type.
-//! 
+//!
 //! For systems in cartesian space with only translational degrees of freedom,
 //! most users will use [`DynamicPoint<Cartesian<N>>`] for their body
 //! properties. Types representing custom body properties can also be used,
 //! provided that they implement the required traits. A macro is provided for
 //! this purpose: [`derive_dynamic_point`].
-//! 
+//!
 //! [`InnerProduct`]: hoomd_vector::InnerProduct
 //! [`Mass`]: hoomd_microstate::property::Mass
 //! [`Position`]: hoomd_microstate::property::Position
@@ -47,12 +47,12 @@
 //! [`Transform`]: hoomd_microstate::Transform
 //! [`DynamicPoint<Cartesian<N>>`]: hoomd_microstate::property::DynamicPoint
 //! [`derive_dynamic_point`]: hoomd_derive::derive_dynamic_point
-//! 
+//!
 //! **Rotational motion** is implemented for bodies with [`Position`],
 //! [`Orientation`], [`MomentOfInertia`], [`AngularMomentum`], and
 //! [`NetTorque`]. (Some integration methods also require [`RotationalDrag`]).
 //! These properties are subject to the following restrictions:
-//! 
+//!
 //! - the [`Position`] type must be embedded in [`Wedge`] vector space
 //! - the [`Orientation`] type must
 //!   - implement the relevant [integration trait]---see
@@ -63,7 +63,7 @@
 //!   must match the types defined through [`RotationalMotionTypes`]
 //! - the [`NetTorque`] type must be a bivector embedded in the same vector
 //!   space as [`Position`]
-//! 
+//!
 //! [`Wedge`]: hoomd_vector::Wedge
 //! [`Orientation`]: hoomd_microstate::property::Orientation
 //! [Extending the integration schemes]: crate#extending-the-integration-schemes
@@ -72,16 +72,16 @@
 //! [`NetTorque`]: hoomd_microstate::property::NetTorque
 //! [`RotationalDrag`]: hoomd_microstate::property::RotationalDrag
 //! [`RotationalMotionTypes`]: hoomd_microstate::property::RotationalMotionTypes
-//! 
+//!
 //! For systems in cartesian space with translational and rotational degrees of
 //! freedom, most users will use [`DynamicOrientedPoint`] for their body
 //! properties. Types representing custom body properties can also be used,
 //! provided that they implement the required traits. A macro is provided for
 //! this purpose: [`derive_dynamic_oriented_point`].
-//! 
+//!
 //! [`DynamicOrientedPoint`]: hoomd_microstate::property::DynamicOrientedPoint
 //! [`derive_dynamic_oriented_point`]: hoomd_derive::derive_dynamic_oriented_point
-//! 
+//!
 //! **Site properties** are subject to fewer restrictions. Translational and
 //! rotational motion are implemented for any site with [`Position`] embedded in
 //! the same vector space as its body. Most users will use
@@ -89,35 +89,35 @@
 //! types may also be used, provided that the derive macro for [`Position`] is
 //! added above the type definition. The choice for site properties is driven by
 //! the interaction model, not the integration method.
-//! 
+//!
 //! [`Point<Cartesian<N>>`]: hoomd_microstate::property::Point
 //! [`OrientedPoint`]: hoomd_microstate::property::OrientedPoint
-//! 
+//!
 //! # The interaction model
-//! 
+//!
 //! The system for constructing an interaction model relies on Rust's
 //! [newtype] idiom, in which types are wrapped around each other to flexibly
 //! construct complex functionality from simpler atomic types. This pattern
 //! allows [`hoomd_interaction`] to provide a single interaction system that is
 //! compatible with both MD and MC simulation methods.
-//! 
+//!
 //! [newtype]: https://doc.rust-lang.org/rust-by-example/generics/new_types.html
-//! 
+//!
 //! MD integration methods operate on bodies, not individual sites, so the
 //! interaction model must be a type that implements [`NetBodyForceAndVirial`]
 //! (for purely translational motion) or [`NetBodyForceVirialAndTorque`] (for
 //! translational and rotational motion). These traits sum the net forces,
 //! virials, and torques for individual sites to determine the net quantities
 //! for each body. These traits are implemented on [`Rigid`].
-//! 
+//!
 //! [`NetBodyForceAndVirial`]: hoomd_interaction::NetBodyForceAndVirial
 //! [`NetBodyForceVirialAndTorque`]: hoomd_interaction::NetBodyForceVirialAndTorque
 //! [`Rigid`]: hoomd_interaction::Rigid
-//! 
+//!
 //! ```ignore (pseudocode)
 //! let model = Rigid( ... );
 //! ```
-//! 
+//!
 //! [`Rigid`] is a newtype, meaning that it is designed to be wrapped around
 //! another type to build on its functionality. To sum the net forces,
 //! virials, and torques on individual sites, [`Rigid`] needs to be able to
@@ -126,17 +126,17 @@
 //! [`NetSiteForceVirialAndTorque`]. These traits sum the individual forces,
 //! virials, and torques on each site to determine the net quantities. These
 //! traits are implemented on [`External`] and [`PairwiseCutoff`].
-//! 
+//!
 //! [`NetSiteForceAndVirial`]: hoomd_interaction::NetSiteForceAndVirial
 //! [`NetSiteForceVirialAndTorque`]: hoomd_interaction::NetSiteForceVirialAndTorque
 //! [`External`]: hoomd_interaction::External
 //! [`PairwiseCutoff`]: hoomd_interaction::PairwiseCutoff
-//! 
+//!
 //! ```ignore (pseudocode)
 //! let external_model = Rigid( External( ... ) );
 //! let pairwise_model = Rigid( PairwiseCutoff( ... ) );
 //! ```
-//! 
+//!
 //! [`External`] and [`PairwiseCutoff`] are also both newtypes. To sum the
 //! individual forces, virials, and torques on each site, they need to be able
 //! to get those individual quantities. [`External`] needs to be able to
@@ -144,27 +144,27 @@
 //! an external field) and every site, while [`PairwiseCutoff`]
 //! needs to obtain interaction quantities between every pair of sites within
 //! some cutoff radius. This means that...
-//! 
+//!
 //! * [`External`] must be wrapped around a type that implements
 //! [`SiteForceAndVirial`] or [`SiteForceVirialAndTorque`].
 //! * [`PairwiseCutoff`] must be wrapped around a type that implements
 //! [`SitePairForceAndVirial`] or [`SitePairForceVirialAndTorque`].
-//! 
+//!
 //! [`SiteForceAndVirial`]: hoomd_interaction::SiteForceAndVirial
 //! [`SiteForceVirialAndTorque`]: hoomd_interaction::SiteForceVirialAndTorque
 //! [`SitePairForceAndVirial`]: hoomd_interaction::SitePairForceAndVirial
 //! [`SitePairForceVirialAndTorque`]: hoomd_interaction::SitePairForceVirialAndTorque
-//! 
+//!
 //! The `SiteForce...` traits are implemented on types in the [`external`]
 //! module (e.g. [`ConstantForce`]), which terminate the chain of newtypes that
 //! goes through [`External`].
-//! 
+//!
 //! [`ConstantForce`]: hoomd_interaction::external::ConstantForce
-//! 
+//!
 //! ```ignore (pseudocode)
 //! let external_model = Rigid( External( ConstantForce { ... } ) );
 //! ```
-//! 
+//!
 //! The `SitePairForce...` traits are implemented on another type,
 //! [`Isotropic`], which calculates interaction quantities based solely on the
 //! positions of two sites. [`Isotropic`] needs to be able to get the force
@@ -174,33 +174,33 @@
 //! chain of newtypes and types that goes through [`PairwiseCutoff`]. Notably,
 //! [`UnivariateForce`] is only implemented on *differentiable* interactions,
 //! excluding e.g. [`Boxcar`].
-//! 
+//!
 //! [`Isotropic`]: hoomd_interaction::pairwise::Isotropic
 //! [`UnivariateForce`]: hoomd_interaction::univariate::UnivariateForce
 //! [`univariate`]: hoomd_interaction::univariate
 //! [`LennardJones`]: hoomd_interaction::univariate::LennardJones
 //! [`Boxcar`]: hoomd_interaction::univariate::Boxcar
-//! 
+//!
 //! ```ignore (pseudocode)
 //! let pairwise_model = Rigid( PairwiseCutoff( Isotropic {
 //!     interaction: LennardJones::<12, 6> { ... },
 //!     r_cut: ...
 //! })));
 //! ```
-//!  
+//!
 //! **A multi-interaction model** can be constructed by creating a new custom
 //! type that is adjacent to the newtypes that implement the `NetSiteForce...`
 //! traits, wrapping it around any number of those newtypes, and using the
 //! derive macro for the necessary `NetSiteForce...` trait. The custom type may
 //! be a named struct or a tuple struct.
-//! 
+//!
 //! ```ignore (pseudocode)
 //! #[derive(NetSiteForceAndVirial)]
 //! struct MultiInteraction(
 //!     PairwiseCutoff<Isotropic<WeeksChandlerAnderson>>,
 //!     External<ConstantForce<Cartesian<3>>>,
 //! );
-//! 
+//!
 //! let multi_model = Rigid(
 //!     MultiInteraction(
 //!         PairwiseCutoff( Isotropic {
@@ -211,7 +211,7 @@
 //!     )
 //! );
 //! ```
-//! 
+//!
 //! **A site-specific interaction model** can be constructed by creating a new
 //! site properties type to distinguish between sites and a new interaction type
 //! that is adjacent to types that implement the `SiteForce...` or
@@ -220,27 +220,27 @@
 //! `SitePairForce...` trait that they have in common. If you are wrapping types
 //! with `SitePairForce...`, you must additionally re-implement
 //! [`MaximumInteractionRange`].
-//! 
+//!
 //! [`MaximumInteractionRange`]: hoomd_interaction::MaximumInteractionRange
-//! 
+//!
 //! ```ignore (pseudocode)
 //! #[derive(Clone, Copy, Default, PartialEq)]
 //! enum SiteType {
 //!     A,
 //!     B,
 //! }
-//! 
+//!
 //! #[derive(Clone, Copy, Default, Position)]
 //! struct SiteProperties {
 //!     position: Cartesian<3>,
 //!     site_type: SiteType,
 //! }
-//! 
+//!
 //! struct SiteSpecificPairwise {
 //!     aa: Isotropic<WeeksChandlerAnderson>,
 //!     bb: Isotropic<LennardJones::<12,6>>,
 //! }
-//! 
+//!
 //! impl MaximumInteractionRange for SiteSpecificPairwise {
 //!     fn maximum_interaction_range(&self) -> f64 {
 //!         self.aa
@@ -248,10 +248,10 @@
 //!             .max(self.bb.maximum_interaction_range())
 //!     }
 //! }
-//! 
+//!
 //! impl SitePairForceAndVirial<SiteProperties> for SiteSpecificPairwise {
 //!     type Force = Cartesian<3>;
-//! 
+//!
 //!     fn site_pair_force_and_virial(
 //!         &self,
 //!         site_properties_i: &SiteProperties,
@@ -276,7 +276,7 @@
 //!         (force, virial)
 //!     }
 //! }
-//! 
+//!
 //! let site_specific_model = Rigid(PairwiseCutoff(SiteSpecificPairwise {
 //!     aa: Isotropic {
 //!         interaction: WeeksChandlerAnderson { epsilon: 1.0, sigma: 1.0 },
@@ -288,13 +288,13 @@
 //!     },
 //! }));
 //! ```
-//! 
+//!
 //! # The macrostate
-//! 
+//!
 //! Just like in statistical mechanics, system-wide quantities are collectively
 //! represented by a *macrostate*. Scientifically, many different microstates
 //! correspond to the same macrostate. The same is true in *hoomd-rs*.
-//! 
+//!
 //! The difference between the scientific macrostate and the *hoomd-rs*
 //! macrostate is that the latter stores the *set points* for macroscopic
 //! quantities, rather than their instantaneous values. In Rust terms, the
@@ -304,14 +304,14 @@
 //! set point is borrowed by the thermostat, which rescales quantities in the
 //! microstate to achieve an instantaneous temperature that matches the
 //! set point.
-//! 
+//!
 //! Currently, `hoomd-md` only provides integration methods that sample NVE and
 //! NVT ensembles. Therefore, users will only use [`Isoenergy`] (which stores no
 //! set points) or [`Isothermal`] (which stores a temperature set point).
-//! 
+//!
 //! [`Isoenergy`]: hoomd_simulation::macrostate::Isoenergy
 //! [`Isothermal`]: hoomd_simulation::macrostate::Isothermal
-//! 
+//!
 //! # The thermostat
 //!
 //! To sample a constant temperature ensemble, the user must provide a
@@ -334,7 +334,7 @@
 //! These traits are implemented directly on [`Microstate`], so their methods
 //! are called on the microstate object itself, e.g.
 //! `microstate.zero_center_momentum()`.
-//! 
+//!
 //! # Integration methods
 //!
 //! The traits [`TranslationalMotion`] and [`RotationalMotion`] describe types
@@ -343,11 +343,11 @@
 //! the integration method types are where those methods' integration schemes
 //! are encoded. Translational and rotational integration are encoded
 //! differently---see [Extending the integration schemes].
-//! 
+//!
 //! [Extending the integration schemes]: crate#extending-the-integration-schemes
-//! 
+//!
 //! Currently, `hoomd-md` provides the following integration methods:
-//! 
+//!
 //! - [`ConstantVolume`] symplectically integrates the equations of motion for
 //!   the model while keeping the volume of the simulation boundary fixed. This
 //!   method can sample the microcanonical (NVE) or canonical (NVT) ensembles
@@ -358,12 +358,12 @@
 //! - [`Brownian`] integrates the equations of motion for the model in the
 //!   overdamped limit of Langevin dynamics. Position and orientation are still
 //!   coupled to force and torque, but momentum and angular momentum are not.
-//! 
+//!
 //! [`ConstantVolume`]: crate::method::ConstantVolume
 //! [thermostat]: crate#the-thermostat
 //! [`Langevin`]: crate::method::langevin::Langevin
 //! [`Brownian`]: crate::method::brownian::Brownian
-//! 
+//!
 //! When using integration method types, most users will call
 //! [`integrate_translation`] or [`integrate_translation_and_rotation`] to
 //! evolve all bodies in the microstate forward one time step. See the trait
@@ -382,35 +382,35 @@
 //!
 //! As with the [modifiers], the compute traits are implemented directly on
 //! [`Microstate`].
-//! 
+//!
 //! [modifiers]: crate#prepare-the-microstate
-//! 
+//!
 //! # Extending the integration schemes
-//! 
+//!
 //! The integration schemes for translational and rotational motion are bound
 //! to the types that represent position and orientation. Extending these
 //! integration schemes to new forms of spatial representation, such as
 //! [`Minkowski`] space, is made possible by Rust's system of trait bounds.
-//! 
+//!
 //! [`Minkowski`]: hoomd_manifold::Minkowski
-//! 
+//!
 //! **For translational integration**, the given implementations are suitable
 //! for any [`InnerProduct`] vector space (in the case of [`ConstantVolume`]),
 //! or [`Cartesian`] vector space (in the case of [`Langevin`] and
 //! [`Brownian`]).
-//! 
+//!
 //! To extend a specific method's translational integration scheme to a new
 //! spatial representation, Rust's trait implementation rules require you to
 //! create a custom body properties type embedded in your space, and then
 //! implement [`TranslationalMotion`] for your chosen integration method type,
 //! substituting your custom body properties type for the type parameter `B`.
 //! The exact steps you must follow depend on the properties of your space.
-//! 
+//!
 //! If your space is a vector space with a mathematically defined outer product,
 //! your body properties type definition can use a convenience macro to
 //! automatically add the required property trait implementations. The steps
 //! are as follows.
-//! 
+//!
 //! 1. Create a struct representing your vector type.
 //! 2. Implement all of the supertraits for [`Vector`] on your vector type, then
 //!    implement [`Vector`] on it.
@@ -426,26 +426,26 @@
 //!      the macro documentation for additional restrictions on the orientation
 //!      type.
 //! 5. Implement [`TranslationalMotion`] as described above.
-//! 
+//!
 //! [`Vector`]: hoomd_vector::Vector
 //! [`Outer`]: hoomd_vector::Outer
 //! [`Wedge`]: hoomd_vector::Wedge
-//! 
+//!
 //! If your space does not satisfy the criteria above, you cannot use a
 //! convenience macro. The steps are then as follows.
-//! 
+//!
 //! 1. Create all the structs needed for representing position, momentum,
 //!    net force, and mass in your space.
 //! 2. Create a struct representing your body properties, using the types
 //!    defined in step 1.
 //! 3. Implement the required traits on your custom body property type.
 //! 4. Implement [`TranslationalMotion`] as described above.
-//! 
+//!
 //! **For rotational integration**, the given implementations are suitable only
 //! for 2D and 3D cartesian space. To extend a specific method's rotational
 //! integration scheme to a new spatial representation, you must follow the same
 //! process as for translational integration, but with several additional steps.
-//! 
+//!
 //! 1. You must implement [`RotationalMotionTypes`] on your orientation type.
 //! 2. You must implement additional required properties on your body properties
 //!    type: [`Orientation`], [`AngularMomentum`], [`MomentOfInertia`],
@@ -458,7 +458,7 @@
 //!    * For [`Brownian`], implement [`BrownianIntegrateRotation`].
 //! 4. If you are extending [`Langevin`], you must additionally implement
 //!    [`DragAndRandomTorque`] on your orientation type.
-//! 
+//!
 //! [`SymplecticIntegrateRotation`]: crate::method::SymplecticIntegrateRotation
 //! [`BrownianIntegrateRotation`]: crate::method::brownian::BrownianIntegrateRotation
 //! [`DragAndRandomTorque`]: crate::method::langevin::DragAndRandomTorque
@@ -485,7 +485,7 @@ pub use update_net_force::{UpdateNetForceAndVirial, UpdateNetForceVirialAndTorqu
 ///
 /// Momentum scaling algorithms are implemented for the various types in the
 /// [`thermostat`] module.
-/// 
+///
 /// Any thermostat can be used with any integration method that accepts one. For
 /// example, construct [`ConstantVolume`] with a translational---and if
 /// relevant, rotational---thermostat to sample  trajectories from the canonical
@@ -805,16 +805,16 @@ pub trait TranslationalMotion<B, S, X, C, M> {
 ///
 /// To integrate some bodies with one integration method and other bodies with another,
 /// follow these steps:
-/// 
+///
 /// 1. call [`integrate_rotation_half_step_one_with_filter`] for all methods
 /// 2. call [`update_net_force_virial_and_torque`],
 /// 3. call [`integrate_rotation_half_step_one_with_filter`] for all methods.
-/// 
+///
 /// [`update_net_force_virial_and_torque`]: crate::UpdateNetForceVirialAndTorque::update_net_force_virial_and_torque
-/// 
+///
 /// The filters must select distinct subsets of bodies. The filters must also select
 /// the same bodies in half step one and half step two.
-/// 
+///
 /// ```
 /// # use hoomd_microstate::{Body, Microstate, property::{DynamicOrientedPoint, Point}};
 /// # use hoomd_vector::{Angle, Cartesian};

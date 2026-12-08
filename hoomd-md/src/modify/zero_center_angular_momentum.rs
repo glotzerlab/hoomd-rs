@@ -22,7 +22,7 @@ use hoomd_spatial::PointUpdate;
 use hoomd_vector::{Cartesian, InnerProduct, Outer, Wedge};
 
 /// Negate the overall rotational motion of the system's center of mass.
-/// 
+///
 /// This trait binds the center of mass rotational negation scheme to the type
 /// that represents position and momentum. Implement this trait on a type that
 /// represents body position to make a [`Microstate`] containing such bodies
@@ -52,7 +52,7 @@ pub trait ZeroCenterRotation {
     ) -> Self::AngularMomentum;
 
     /// Calculate the correction term for a body's momentum.
-    /// 
+    ///
     /// Cumulatively, once all bodies are corrected, the system's
     /// angular momentum will be zero.
     fn body_momentum_correction(
@@ -69,13 +69,13 @@ impl ZeroCenterRotation for Cartesian<2> {
     type FullMomentOfInertia = f64;
 
     /// Calculate the contribution of a body to the system's moment of inertia.
-    /// 
+    ///
     /// The contribution of body $` i `$ is given by
-    /// 
+    ///
     /// ```math
     /// \Delta I_{sys} = m_i \cdot \left| \vec{r}_i' \right|^2
     /// ```
-    /// 
+    ///
     /// where $` \vec{r}_i' = \vec{r}_i - \vec{r}_{com} `$ is the position of
     /// the body relative to the system's center of mass.
     fn body_contribution_to_center_moment_of_inertia(
@@ -86,9 +86,9 @@ impl ZeroCenterRotation for Cartesian<2> {
     }
 
     /// Calculate the system's angular velocity about its center of mass.
-    /// 
+    ///
     /// The system's angular velocity is given by
-    /// 
+    ///
     /// ```math
     /// \omega_{sys} = L_{sys} / I_{sys}
     /// ```
@@ -104,16 +104,16 @@ impl ZeroCenterRotation for Cartesian<2> {
     }
 
     /// Calculate the correction term for a body's momentum.
-    /// 
+    ///
     /// Cumulatively, once all bodies are corrected, the system's
     /// angular momentum will be zero.
-    /// 
+    ///
     /// The correction term is given by
-    /// 
+    ///
     /// ```math
     /// \Delta \vec{p}_i = m_i \omega_{sys} \cdot \vec{r}_i' \begin{bmatrix} 0 & -1 \\ 1 & 0\end{bmatrix}
     /// ```
-    /// 
+    ///
     /// where $` \vec{r}_i' = \vec{r}_i - \vec{r}_{com} `$ is the position of
     /// the body relative to the system's center of mass and the matrix rotates
     /// the vector counterclockwise by $` \pi/2 `$ radians.
@@ -133,9 +133,9 @@ impl ZeroCenterRotation for Cartesian<3> {
     type FullMomentOfInertia = Matrix<3,3>;
 
     /// Calculate the contribution of a body to the system's moment of inertia.
-    /// 
+    ///
     /// The contribution of body $` i `$ is given by
-    /// 
+    ///
     /// ```math
     /// \Delta \mathbf{I}_{sys} = m_i \cdot \left[
     /// \begin{bmatrix}
@@ -146,7 +146,7 @@ impl ZeroCenterRotation for Cartesian<3> {
     /// - \left( \vec{r}_i' \otimes \vec{r}_i' \right)
     /// \right]
     /// ```
-    /// 
+    ///
     /// where $` \vec{r}_i' = \vec{r}_i - \vec{r}_{com} `$ is the position of
     /// the body relative to the system's center of mass.
     fn body_contribution_to_center_moment_of_inertia(
@@ -158,23 +158,23 @@ impl ZeroCenterRotation for Cartesian<3> {
     }
 
     /// Calculate the system's angular velocity about its center of mass.
-    /// 
+    ///
     /// Given the [singular value decomposition] of the system's moment of
     /// inertia
-    /// 
+    ///
     /// ```math
     /// \mathbf{I}_{sys} = \mathbf{U} \mathbf{\Sigma} \mathbf{V}^*
     /// ```
-    /// 
+    ///
     /// the system's angular velocity is given by
-    /// 
+    ///
     /// ```math
     /// \vec{\omega}_{sys} = \mathbf{L}_{sys}^T \mathbf{V}^{*T} \mathbf{\Sigma}^{-1} \mathbf{U}^T
     /// ```
-    /// 
+    ///
     /// where $` \mathbf{L}_{sys}^T `$ is the row-matrix form of the system's
     /// angular momentum vector.
-    /// 
+    ///
     /// [singular value decomposition]: https://en.wikipedia.org/wiki/Singular_value_decomposition
     fn system_center_angular_velocity(
         center_angular_momentum: &Self::AngularMomentum,
@@ -207,16 +207,16 @@ impl ZeroCenterRotation for Cartesian<3> {
     }
 
     /// Calculate the correction term for a body's momentum.
-    /// 
+    ///
     /// Cumulatively, once all bodies are corrected, the system's
     /// angular momentum will be zero.
-    /// 
+    ///
     /// The correction term is given by
-    /// 
+    ///
     /// ```math
     /// \Delta \vec{p}_i = - m_i \cdot (\vec{\omega}_{sys} \wedge \vec{r}_i')
     /// ```
-    /// 
+    ///
     /// where $` \vec{r}_i' = \vec{r}_i - \vec{r}_{com} `$ is the position of
     /// the body relative to the system's center of mass.
     fn body_momentum_correction(
@@ -229,7 +229,7 @@ impl ZeroCenterRotation for Cartesian<3> {
 }
 
 /// Remove collective rotational motion about the system's center of mass.
-/// 
+///
 /// The momentum of each body is adjusted to zero out the overall angular
 /// momentum of the system about its center of mass, following a procedure that
 /// is bound to the type representing position and momentum through the trait
@@ -289,11 +289,11 @@ where
 
             let body_position_relative_to_center = *body.item.properties.position()
                 - center_of_mass;
-            
+
             center_angular_momentum += body_position_relative_to_center.wedge(
                 body.item.properties.momentum()
             );
-            
+
             center_moment_of_inertia += <V as ZeroCenterRotation>::body_contribution_to_center_moment_of_inertia(
                 &body_position_relative_to_center,
                 &body.item.properties.mass()

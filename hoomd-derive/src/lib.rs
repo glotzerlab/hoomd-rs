@@ -309,14 +309,14 @@ pub fn total_energy_derive(input: TokenStream) -> TokenStream {
 ///   [`Default`], `hoomd_vector::Vector`, and `hoomd_vector::Outer`, and its
 ///   associated type through `Outer` must additionally implement [`Default`].
 ///   Example: `hoomd_vector::Cartesian::<2>`.
-/// 
+///
 /// Valid on:
 /// * Structs with named fields.
 #[proc_macro_attribute]
 pub fn derive_dynamic_point(input: TokenStream, annotated_item: TokenStream) -> TokenStream {
     // Parse the input to get the vector type. The type must implement `Outer`.
     let vector_type = parse_macro_input!(input as Type);
-    
+
     // Parse the target struct, ensuring it has named fields
     let mut target_struct = parse_macro_input!(annotated_item as ItemStruct);
     let (impl_generics, ty_generics, where_clause) = target_struct.generics.split_for_impl();
@@ -326,7 +326,7 @@ pub fn derive_dynamic_point(input: TokenStream, annotated_item: TokenStream) -> 
     let mut transform_generics = target_struct.generics.clone();
     transform_generics.params.push(parse_quote!(__R: Copy));
     let (transform_impl_generics, _, transform_where_clause) = transform_generics.split_for_impl();
-    
+
     // Parse the original user fields
     let target_fields = match &mut target_struct.fields {
         Fields::Named(fields) => fields,
@@ -339,7 +339,7 @@ pub fn derive_dynamic_point(input: TokenStream, annotated_item: TokenStream) -> 
             .into();
         }
     };
-    
+
     // Add where-clause requirements
     let other_where: WhereClause = syn::parse_quote! {
         where
@@ -477,7 +477,7 @@ pub fn derive_dynamic_point(input: TokenStream, annotated_item: TokenStream) -> 
 ///   `hoomd_microstate::property::RotationalMotionTypes`,
 ///   `hoomd_vector::Rotate<V>` and `hoomd_vector::Rotation`. Example:
 ///   `hoomd_vector::Angle`.
-/// 
+///
 /// Valid on:
 /// * Structs with named fields.
 #[proc_macro_attribute]
@@ -501,7 +501,7 @@ pub fn derive_dynamic_oriented_point(input: TokenStream, annotated_item: TokenSt
     let input_types = parse_macro_input!(input as TypePair);
     let vector_type = input_types.first;
     let rotation_type = input_types.second;
-    
+
     // Parse the target struct, ensuring it has named fields
     let mut target_struct = parse_macro_input!(annotated_item as ItemStruct);
     let (impl_generics, ty_generics, where_clause) = target_struct.generics.split_for_impl();
@@ -518,7 +518,7 @@ pub fn derive_dynamic_oriented_point(input: TokenStream, annotated_item: TokenSt
             .into();
         }
     };
-    
+
     // Add where-clause requirements
     let mut other_where: WhereClause = syn::parse_quote! {
         where

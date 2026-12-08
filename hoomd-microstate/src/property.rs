@@ -438,11 +438,11 @@ pub trait NetTorque {
 }
 
 /// A body's translational drag coefficient.
-/// 
+///
 /// Translational drag is used for `Langevin` and `Brownian` integration.
-/// 
+///
 /// # Units
-/// 
+///
 /// The units of [`Drag`] are $` [\mathrm{mass} / \mathrm{time}] `$
 pub trait Drag {
     /// The drag coefficient on this body.
@@ -455,14 +455,14 @@ pub trait Drag {
 /// A body's rotational drag coefficient.
 ///
 /// Rotational drag is used for `Langevin` and `Brownian` integration.
-/// 
+///
 /// # Units
-/// 
+///
 /// The units of [`RotationalDrag`] are $` [\mathrm{mass} \mathrm{length}^2 \mathrm{time}^{-1}] `$
 pub trait RotationalDrag {
     /// Type that can express the rotational drag coefficients for a body.
     type RotationalDrag;
-    
+
     /// The rotational drag coefficient(s) on this body.
     fn rotational_drag(&self) -> &Self::RotationalDrag;
 

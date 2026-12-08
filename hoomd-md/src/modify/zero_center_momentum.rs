@@ -13,10 +13,10 @@ use hoomd_spatial::PointUpdate;
 use hoomd_vector::Cartesian;
 
 /// Remove collective translational motion from the system's center of mass embedded in cartesian space.
-/// 
+///
 /// The average momentum across all bodies is subtracted from the momentum for
 /// each body $`i`$.
-/// 
+///
 /// ```math
 /// \vec{p}_{i,\mathrm{new}} = \vec{p}_{i,\mathrm{old}} - \langle \vec{p}_\mathrm{old} \rangle
 /// ```

@@ -45,61 +45,61 @@ use crate::{
 
 /// Integrate bodies' degrees of freedom in the microstate according to
 /// Langevin equations of motion, modelling the NVE or NVT ensemble.
-/// 
+///
 /// The `Langevin` implementation follows the same symplectic integration scheme
 /// used in [`ConstantVolume`], but with drag and random forces and torques
 /// applied to each body *i*,
-/// 
+///
 /// ```math
 /// \begin{align*}
 /// \vec{F}_i &= \vec{F}_C - \gamma \cdot \vec{v}_i + \vec{F}_R \\
 /// \vec{\tau}_i &= \vec{\tau}_C - \gamma_R \cdot \vec{\omega}_i + \vec{\tau}_R \\
 /// \end{align*}
 /// ```
-/// 
+///
 /// where $` \vec{F}_C `$ and $` \vec{\tau}_C `$ are the force and torque on the
 /// body from all other bodies and external interactions, $` \gamma `$ and
 /// $` \gamma_R `$ are the translational and rotational drag coefficients, and
 /// $` \vec{F}_R `$ and $` \vec{\tau}_R `$ are random forces and torques. These
 /// random forces and torques are zero-centered
-/// 
+///
 /// ```math
 /// \begin{align*}
 /// \lang \vec{F}_R \rang &= \vec{0} \\
 /// \lang \vec{\tau}_R \rang &= \vec{0} \\
 /// \end{align*}
 /// ```
-/// 
+///
 /// and their magnitudes are uniformly distributed, with variances chosen via
 /// the [fluctuation-dissipation theorem] to be consistent with the specified
 /// drag and temperature
-/// 
+///
 /// ```math
 /// \begin{align*}
 /// \lang F_{R,j} \cdot F_{R,j} \rang &= 2 k T \gamma / \Delta t \\
 /// \lang \tau_{R,j} \cdot \tau_{R,j} \rang &= 2 k T \gamma_{R,j} / \Delta t \\
 /// \end{align*}
 /// ```
-/// 
+///
 /// for each component $` j `$  of the force vector and torque bivector.
-/// 
+///
 /// [fluctuation-dissipation theorem]: https://en.wikipedia.org/wiki/Fluctuation%E2%80%93dissipation_theorem
-/// 
+///
 /// Because `Langevin` rescales momentum and angular momentum according to the
 /// system's temperature, it can be considered as a kind of thermostat. For this
 /// reason, contrary to [`ConstantVolume`], it does not store thermostats in its
 /// fields. To create a `Langevin`, provide a value for `delta_t`.
-/// 
+///
 /// ```
 /// use hoomd_md::method::Langevin;
-/// 
+///
 /// let delta_t = 0.001;
 /// let mut langevin = Langevin{ delta_t };
 /// ```
-/// 
+///
 /// To use `Langevin`, assign translational and rotational drag coefficients
 /// directly to bodies.
-/// 
+///
 /// ```
 /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
 /// # use hoomd_md::method::Langevin;
@@ -119,7 +119,7 @@ use crate::{
 ///     univariate::LennardJones
 /// };
 /// use hoomd_md::RotationalMotion;
-/// 
+///
 /// // Microstate
 /// let mut microstate = Microstate::default();
 /// microstate.add_body(Body::single_site(
@@ -130,10 +130,10 @@ use crate::{
 ///     },
 ///     Point::default(),
 /// ));
-/// 
+///
 /// // Macrostate
 /// let macrostate = Isothermal { temperature: 1.0 };
-/// 
+///
 /// // Interaction Model
 /// let lj = Rigid(PairwiseCutoff(Isotropic {
 ///     interaction: LennardJones::<12, 6> {
@@ -142,7 +142,7 @@ use crate::{
 ///     },
 ///     r_cut: 4.0,
 /// }));
-/// 
+///
 /// // Integrate
 /// langevin.integrate_translation_and_rotation(
 ///     &mut microstate,
@@ -152,7 +152,7 @@ use crate::{
 /// # Ok(())
 /// # }
 /// ```
-/// 
+///
 /// [`ConstantVolume`]: (crate::method::ConstantVolume)
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Langevin {
@@ -163,7 +163,7 @@ pub struct Langevin {
 /// Langevin forces and virials in N-dimensional cartesian space.
 impl Langevin {
     /// Apply drag and random forces and virials to selected bodies in the microstate.
-    /// 
+    ///
     /// Drag forces are parameterized by `gamma` and oppose the direction of
     /// motion. Random forces are uniform and have magnitudes that scale with
     /// drag and temperature. Drag and random virials are calculated directly
@@ -202,7 +202,7 @@ impl Langevin {
             let g = body_properties.drag();
             let v = *body_properties.momentum() / body_properties.mass();
             let f_drag = v * *g * -1.0;
-            
+
             // Pick a random force
             let magnitude = (6.0 * macrostate.temperature() * g / self.delta_t).sqrt();
             let uniform = Uniform::new_inclusive(-1.0, 1.0).unwrap();
@@ -226,7 +226,7 @@ impl Langevin {
 }
 
 /// Calculate drag and random torque.
-/// 
+///
 /// This trait binds drag and random torque calculation to the types that
 /// represent orientation and its associated quantities. Implement this trait on
 /// an orientation type to enable its use with [`Langevin`].
@@ -235,7 +235,7 @@ pub trait DragAndRandomTorque: RotationalMotionTypes {
     type NetTorque;
 
     /// Calculate drag and random torque.
-    /// 
+    ///
     /// Drag torques are parameterized by `rotational_drag` and oppose the
     /// direction of motion. Random torques are uniform and have magnitudes that
     /// scale with drag and temperature. For details, see [`Langevin`].
@@ -253,7 +253,7 @@ impl DragAndRandomTorque for Angle {
     type NetTorque = <Cartesian<2> as Wedge>::Bivector;
 
     /// Calculate drag and random torque.
-    /// 
+    ///
     /// Drag torques are parameterized by `rotational_drag` and oppose the
     /// direction of motion. Random torques are uniform and have magnitudes that
     /// scale with drag and temperature. For details, see [`Langevin`].
@@ -275,7 +275,7 @@ impl DragAndRandomTorque for Angle {
 
         // Pick a random torque
         let uniform = Uniform::new_inclusive(-1.0, 1.0).unwrap();
-        let magnitude = 
+        let magnitude =
             if *moment_of_inertia > 0.0 {
                 (6.0 * temperature * rotational_drag / delta_t).sqrt()
             } else {
@@ -293,7 +293,7 @@ impl DragAndRandomTorque for Versor {
     type NetTorque = <Cartesian<3> as Wedge>::Bivector;
 
     /// Calculate drag and random torque.
-    /// 
+    ///
     /// Drag torques are parameterized by `rotational_drag` and oppose the
     /// direction of motion. Random torques are uniform and have magnitudes that
     /// scale with drag and temperature. For details, see [`Langevin`].
@@ -329,7 +329,7 @@ impl DragAndRandomTorque for Versor {
         let uniform = Uniform::new_inclusive(-1.0, 1.0).unwrap();
         let t_rand = Cartesian::<3>::from(
             core::array::from_fn(|i| {
-                let magnitude = 
+                let magnitude =
                     if moment_of_inertia[i] > 0.0 {
                         (6.0 * temperature * rotational_drag[i] / delta_t).sqrt()
                     } else {
@@ -346,7 +346,7 @@ impl DragAndRandomTorque for Versor {
 /// Langevin torques in 2 and 3-dimensional cartesian space.
 impl Langevin {
     /// Apply drag and random torques to selected bodies in the microstate.
-    /// 
+    ///
     /// Drag torques are parameterized by `rotational_drag` and oppose the
     /// direction of motion. Random torques are uniform and have magnitudes that
     /// scale with drag and temperature. For details, see [above](Langevin).
@@ -377,7 +377,7 @@ impl Langevin {
         RNG: Rng + ?Sized,
         V::Bivector: Add<Output = V::Bivector>
             + AddAssign<V::Bivector>,
-    {       
+    {
         for body_index in 0..microstate.bodies().len() {
             let body = &microstate.bodies()[body_index];
             if !should_update_body(body) {
@@ -603,7 +603,7 @@ mod tests {
             .build();
         let boundary =
             Periodic::new(interaction_model.maximum_interaction_range(), boundary_shape)?;
-        
+
         let mut microstate = Microstate::builder()
             .spatial_data(vec_cell)
             .boundary(boundary)
@@ -685,7 +685,7 @@ mod tests {
         struct CustomDynamicOrientedPoint<'a> {
             name: &'a str,
         }
-        
+
         // Interaction model
         let interaction_model = make_lj();
 
@@ -802,7 +802,7 @@ mod tests {
         struct CustomDynamicOrientedPoint<'a> {
             name: &'a str,
         }
-        
+
         // Interaction model
         let interaction_model = make_lj();
 

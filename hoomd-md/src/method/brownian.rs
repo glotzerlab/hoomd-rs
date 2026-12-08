@@ -38,19 +38,19 @@ use serde::{Deserialize, Serialize};
 use crate::{RotationalMotion, TranslationalMotion};
 
 /// Integrate bodies' degrees of freedom in the microstate according to Brownian equations of motion.
-/// 
+///
 /// Brownian dynamics simulate Langevin equations of motion in
 /// the overdamped or diffusive limit, where particle motion is dominated by
 /// thermal fluctuations ("Brownian kicks") rather than classical Newtonian
 /// dynamics. Position and orientation are still coupled to force and torque,
 /// but momentum and angular momentum are not, being drawn instead from a
 /// thermal distribution represented by the macrostate.
-/// 
+///
 /// The `Brownian` implementation follows the integration scheme by [Snook 2007]
 /// (Section 6.2.5). Integration occurs in a single step and is not symplectic.
 /// See the implementations for [translational motion] and [rotational motion]
 /// for governing equations and other details.
-/// 
+///
 /// [Snook 2007]: https://dx.doi.org/10.1016/B978-0-444-52129-3.50028-6
 /// [translational motion]: Self::integrate_translation_half_step_one_with_filter
 /// [rotational motion]: Self::integrate_rotation_half_step_one_with_filter
@@ -61,7 +61,7 @@ pub struct Brownian {
 }
 
 /// Integrate rotational degrees of freedom according to Brownian dynamics.
-/// 
+///
 /// This trait binds brownian rotational integration schemes to the types that
 /// represent orientation and its associated quantities: angular momentum,
 /// moment of inertia, rotational drag, and net torque. Implement this trait on
@@ -91,44 +91,44 @@ impl BrownianIntegrateRotation for Angle {
     type NetTorque = <Cartesian<2> as Wedge>::Bivector;
 
     /// Integrate orientation forward a full step and pick a new random angular momentum.
-    /// 
+    ///
     /// The brownian integration procedure in 2-dimensional cartesian space is
     /// given by the equations below, which are applied to each body *i*. Bodies
     /// which have `moment_of_inertia = 0.0` are skipped.
-    /// 
+    ///
     /// 1. Pick a new random torque. This random torque is zero-centered
-    /// 
+    ///
     ///    ```math
     ///    \lang \tau_R \rang = 0
     ///    ```
-    /// 
+    ///
     ///    and normally distributed, with a variance of
-    /// 
+    ///
     ///    ```math
     ///    \lang \tau_R \cdot \tau_R \rang = 2 k T \gamma_R / \Delta t
     ///    ```
-    /// 
+    ///
     ///    where $` \gamma_R `$ is the rotational drag coefficient.
-    /// 
+    ///
     /// 2. Integrate orientation forward using the conventional and random
     ///    torques.
-    /// 
+    ///
     ///    ```math
     ///    \begin{align*}
     ///    \frac{d \theta_i}{dt} &= \frac{\tau_{C,i} + \tau_R}{\gamma_R} \\
     ///    \theta_i(t + \Delta t) &= \theta_i(t) + \frac{d \theta_i}{dt} \cdot \Delta t \\
     ///    \end{align*}
     ///    ```
-    /// 
+    ///
     /// 3. Pick a new random angular momentum. This random angular momentum is
     ///    zero-centered
-    /// 
+    ///
     ///    ```math
     ///    \lang L_i(t + \Delta t) \rang = 0
     ///    ```
-    /// 
+    ///
     ///    and normally distributed, with a variance of
-    /// 
+    ///
     ///    ```math
     ///    \lang L_i(t + \Delta t) \cdot L_i(t + \Delta t) \rang = k T I
     ///    ```
@@ -148,7 +148,7 @@ impl BrownianIntegrateRotation for Angle {
             (2.0 * rotational_drag * temperature / delta_t).sqrt(),
         ).unwrap();
         let t_rand = if *moment_of_inertia == 0.0 { 0.0 } else { normal.sample(rng) };
-        
+
         // Update orientation using the net and random torques
         // TODO: check math (HOOMD-blue had this all in quaternion form)
         let dq_dt = (t_rand + net_torque) / rotational_drag;
@@ -170,46 +170,46 @@ impl BrownianIntegrateRotation for Versor {
     type NetTorque = <Cartesian<3> as Wedge>::Bivector;
 
     /// Integrate orientation forward a full step and pick a new random angular momentum.
-    /// 
+    ///
     /// The brownian integration procedure in 3-dimensional cartesian space is
     /// given by the equations below, which are applied to each body *i*.
     /// Rotational degrees of freedom with a moment of inertia component of zero
     /// are skipped.
-    /// 
+    ///
     /// 1. Pick a new random torque. This random torque is zero-centered
-    /// 
+    ///
     ///    ```math
     ///    \lang \vec{\tau}_R \rang = \vec{0}
     ///    ```
-    /// 
+    ///
     ///    and normally distributed, with a variance of
-    /// 
+    ///
     ///    ```math
     ///    \lang \tau_{R,j} \cdot \tau_{R,j} \rang = 2 k T \gamma_{R,j} / \Delta t
     ///    ```
-    /// 
+    ///
     ///    for each component $` j `$ of the torque bivector, where
     ///    $` \gamma_R `$ are the rotational drag coefficients.
-    /// 
+    ///
     /// 2. Integrate orientation forward using the conventional and random
     ///    torques.
-    /// 
+    ///
     ///    ```math
     ///    \begin{align*}
     ///    \frac{d \mathbf{q}_i}{dt} &= \frac{\tau_{C,i} + \tau_R}{\gamma_R} \\
     ///    \mathbf{q}_i(t + \Delta t) &= \mathbf{q}_i(t) + \frac{d \mathbf{q}_i}{dt} \cdot \Delta t \\
     ///    \end{align*}
     ///    ```
-    /// 
+    ///
     /// 3. Pick a new random angular momentum. This random angular momentum is
     ///    zero-centered
-    /// 
+    ///
     ///    ```math
     ///    \lang \vec{L}_i(t + \Delta t) \rang = 0
     ///    ```
-    /// 
+    ///
     ///    and normally distributed, with a variance of
-    /// 
+    ///
     ///    ```math
     ///    \lang L_{i,j}(t + \Delta t) \cdot L_{i,j}(t + \Delta t) \rang = k T I_j
     ///    ```
@@ -237,7 +237,7 @@ impl BrownianIntegrateRotation for Versor {
 
         // Rotate the torque to the system frame
         let t_rand_sys = orientation.rotate(&t_rand);
-        
+
         // Update orientation using the net and random torques
         // TODO: check this math
         let dq_dt = Cartesian::<3>::from(from_fn(|i| {
@@ -280,47 +280,47 @@ where
     M: Temperature,
 {
     /// Integrate position forward a full step and pick a new random momentum.
-    /// 
+    ///
     /// The brownian integration procedure in cartesian space is given by the
     /// equations below, which are applied to each body *i*.
-    /// 
+    ///
     /// 1. Pick a new random force. This random force is zero-centered
-    /// 
+    ///
     ///    ```math
     ///    \lang \vec{F}_R \rang = \vec{0}
     ///    ```
-    /// 
+    ///
     ///    and normally distributed, with a variance of
-    /// 
+    ///
     ///    ```math
     ///    \lang \vec{F}_{R,j} \cdot \vec{F}_{R,j} \rang = 2 k T \gamma / \Delta t
     ///    ```
-    /// 
+    ///
     ///    for each component $` j `$ of the force vector, where $` \gamma `$ is
     ///    the drag coefficient.
-    /// 
+    ///
     /// 2. Integrate position forward using the conventional and random
     ///    forces.
-    /// 
+    ///
     ///    ```math
     ///    \begin{align*}
     ///    \frac{d \vec{r}_i}{dt} &= \frac{\vec{F}_{C,i} + \vec{F}_R}{\gamma} \\
     ///    \vec{r}_i(t + \Delta t) &= \vec{r}_i(t) + \frac{d \vec{r}_i}{dt} \cdot \Delta t \\
     ///    \end{align*}
     ///    ```
-    /// 
+    ///
     /// 3. Pick a new random momentum. This random momentum is zero-centered
-    /// 
+    ///
     ///    ```math
     ///    \lang \vec{p}_i(t + \Delta t) \rang = 0
     ///    ```
-    /// 
+    ///
     ///    and normally distributed, with a variance of
-    /// 
+    ///
     ///    ```math
     ///    \lang \vec{p}_{i,j}(t + \Delta t) \cdot \vec{p}_{i,j}(t + \Delta t) \rang = k T m
     ///    ```
-    /// 
+    ///
     ///    for each component $` j `$ of the momentum vector.
     fn integrate_translation_half_step_one_with_filter<F: Fn(&Tagged<Body<B, S>>) -> bool>(
         &mut self,
@@ -335,7 +335,7 @@ where
             if !should_integrate_body(body) {
                 continue;
             }
-            
+
             let mut body_properties = body.item.properties.clone();
 
             // Pick a random force
@@ -401,7 +401,7 @@ where
     R::AngularMomentum: Clone,
 {
     /// Integrate selected body orientations and angular momenta forward a whole step.
-    /// 
+    ///
     /// For details, see the implementations for [`BrownianIntegrateRotation`].
     fn integrate_rotation_half_step_one_with_filter<
         F: Fn(&Tagged<Body<B, S>>) -> bool
@@ -418,7 +418,7 @@ where
             if !should_integrate_body(body) {
                 continue;
             }
-            
+
             let mut body_properties = body.item.properties;
 
             let mut orientation = body_properties.orientation().clone();
@@ -510,7 +510,7 @@ mod tests {
             .build();
         let boundary =
             Periodic::new(interaction_model.maximum_interaction_range(), boundary_shape)?;
-        
+
         let mut microstate = Microstate::builder()
             .spatial_data(vec_cell)
             .boundary(boundary)
@@ -592,7 +592,7 @@ mod tests {
         struct CustomDynamicOrientedPoint<'a> {
             name: &'a str,
         }
-        
+
         // Interaction model
         let interaction_model = make_lj();
 
@@ -708,7 +708,7 @@ mod tests {
         struct CustomDynamicOrientedPoint<'a> {
             name: &'a str,
         }
-        
+
         // Interaction model
         let interaction_model = make_lj();
 

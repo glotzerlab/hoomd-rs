@@ -13,7 +13,7 @@ use hoomd_simulation::macrostate::Temperature;
 use hoomd_utility::valid::PositiveReal;
 
 /// Stochastic momentum rescaling based on a nesting or "chain" of extended ensembles.
-/// 
+///
 /// `NoséHooverChain` extends the Nosé-Hoover thermostat ([Nosé 1984],
 /// [Hoover 1985]) following [Martyna et al. 1992] and [Tuckerman et al. 2006].
 /// This algorithm creates a chain of extended ensembles in the manner of
@@ -24,13 +24,13 @@ use hoomd_utility::valid::PositiveReal;
 /// collective dynamics of these ensembles are tuned to constrain the system's
 /// evolution such that its physical degrees of freedom sample a constant
 /// temperature ensemble.
-/// 
+///
 /// [`MartynaTuckermanTobiasKlein`]: crate::thermostat::MartynaTuckermanTobiasKlein
 /// [Nosé 1984]: https://doi.org/10.1063/1.447334
 /// [Hoover 1985]: https://doi.org/10.1103/PhysRevA.31.1695
 /// [Martyna et al. 1992]: https://doi.org/10.1063/1.463940
 /// [Tuckerman et al. 2006]: https://doi.org/10.1088/0305-4470/39/19/S18
-/// 
+///
 /// The dynamics of the new degrees of freedom are tuned through the parameter
 /// `tau`, which represents a coupling constant that is applied to each
 /// ensemble, somewhat analagously to the spring constant in a system of a
@@ -38,11 +38,11 @@ use hoomd_utility::valid::PositiveReal;
 /// fluctuations in the kinetic temperature, while values that are too low can
 /// cause excessive equilibration time. The recommended value for most systems
 /// is $` 100 \Delta t `$.
-/// 
+///
 /// See [`MartynaTuckermanTobiasKlein`] for a description of the integration
 /// scheme for a single degree of freedom, and [Martyna et al. 1992] for details
 /// on the procedure for a chain of ensembles.
-/// 
+///
 /// # Example
 ///
 /// ```
@@ -83,15 +83,15 @@ impl<const N: usize> NoséHooverChain<N> {
     /// result in wild kinetic energy oscillations for the first hundred to
     /// thousand time steps. Use [`thermalized`] to choose the initial position
     /// and momentum from a thermal distribution.
-    /// 
+    ///
     /// [`thermalized`]: Self::thermalized
-    /// 
+    ///
     /// This method is generic over the integer `N`, which determines the number
     /// of ensembles in the chain. Use the [turbofish operator] (`::<>`) to
     /// specify a value.
-    /// 
+    ///
     /// [turbofish operator]: https://doc.rust-lang.org/reference/glossary.html#turbofish
-    /// 
+    ///
     /// # Example
     ///
     /// ```
@@ -114,17 +114,17 @@ impl<const N: usize> NoséHooverChain<N> {
     }
 
     /// Construct a new thermostat with a given `tau` and an initial condition drawn from the thermal distribution.
-    /// 
+    ///
     /// The resulting thermostat has all `eta` values set to 0 and `xi` values
     /// that are each randomly chosen from the thermal distribution encoded in a
     /// macrostat's temperature set point.
-    /// 
+    ///
     /// This method is generic over the integer `N`, which determines the number
     /// of ensembles in the chain. Use the [turbofish operator] (`::<>`) to
     /// specify a value.
-    /// 
+    ///
     /// [turbofish operator]: https://doc.rust-lang.org/reference/glossary.html#turbofish
-    /// 
+    ///
     /// # Panics
     ///
     /// This method will panic when `degrees_of_freedom` is 0.
