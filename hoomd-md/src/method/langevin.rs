@@ -681,6 +681,7 @@ mod tests {
     fn test_langevin_custom_bodies_move_cartesian2() -> anyhow::Result<()> {
         // Custom body properties type
         #[derive_dynamic_oriented_point(Cartesian::<2>, Angle)]
+        #[derive(Clone, Copy)]
         struct CustomDynamicOrientedPoint<'a> {
             name: &'a str,
         }
@@ -797,7 +798,7 @@ mod tests {
     fn test_langevin_custom_bodies_move_cartesian3() -> anyhow::Result<()> {
         // Custom body properties type
         #[derive_dynamic_oriented_point(Cartesian::<3>, Versor)]
-        // #[derive(Clone)]
+        #[derive(Clone, Copy)]
         struct CustomDynamicOrientedPoint<'a> {
             name: &'a str,
         }
