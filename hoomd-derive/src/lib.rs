@@ -305,6 +305,11 @@ pub fn total_energy_derive(input: TokenStream) -> TokenStream {
 ///
 /// Valid on:
 /// * Structs with named fields.
+///
+/// # Panics
+///
+/// Panics when a field lacks an identifier.
+#[expect(clippy::too_many_lines, reason = "This is a complicated function.")]
 #[proc_macro_attribute]
 pub fn derive_dynamic_point(input: TokenStream, annotated_item: TokenStream) -> TokenStream {
     // Parse the input to get the vector type. The type must implement `Outer`.
@@ -375,7 +380,7 @@ pub fn derive_dynamic_point(input: TokenStream, annotated_item: TokenStream) -> 
 
     let original_field_idents: Vec<_> = old_fields
         .iter()
-        .map(|field| field.ident.as_ref().unwrap().clone())
+        .map(|field| field.ident.as_ref().expect("field should have an identifier").clone())
         .collect();
 
     let original_field_types: Vec<_> = old_fields.iter().map(|field| field.ty.clone()).collect();
@@ -475,6 +480,11 @@ pub fn derive_dynamic_point(input: TokenStream, annotated_item: TokenStream) -> 
 ///
 /// Valid on:
 /// * Structs with named fields.
+///
+/// # Panics
+///
+/// Panics when a field lacks an identifier.
+#[expect(clippy::too_many_lines, reason = "This is a complicated function.")]
 #[proc_macro_attribute]
 pub fn derive_dynamic_oriented_point(
     input: TokenStream,
@@ -559,7 +569,7 @@ pub fn derive_dynamic_oriented_point(
 
     let original_field_idents: Vec<_> = old_fields
         .iter()
-        .map(|field| field.ident.as_ref().unwrap().clone())
+        .map(|field| field.ident.as_ref().expect("field should have an identifier").clone())
         .collect();
 
     let original_field_types: Vec<_> = old_fields.iter().map(|field| field.ty.clone()).collect();

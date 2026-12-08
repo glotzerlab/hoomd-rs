@@ -26,7 +26,7 @@ use rand_distr::Uniform;
 use serde::{Deserialize, Serialize};
 
 /// Integrate bodies' degrees of freedom in the microstate according to
-/// Langevin equations of motion, modelling the NVE or NVT ensemble.
+/// Langevin equations of motion, modeling the NVE or NVT ensemble.
 ///
 /// The `Langevin` implementation follows the same symplectic integration scheme
 /// used in [`ConstantVolume`], but with drag and random forces and torques
@@ -147,6 +147,7 @@ impl Langevin {
     /// drag and temperature. Drag and random virials are calculated directly
     /// from these forces. For details, see [above](Langevin).
     #[inline]
+    #[expect(clippy::missing_panics_doc, reason = "the panic will never occur")]
     pub fn apply_drag_and_random_forces_and_virials<
         const N: usize,
         B,
@@ -191,7 +192,7 @@ impl Langevin {
 
             // Pick a random force
             let magnitude = (6.0 * macrostate.temperature() * g / self.delta_t).sqrt();
-            let uniform = Uniform::new_inclusive(-1.0, 1.0).unwrap();
+            let uniform = Uniform::new_inclusive(-1.0, 1.0).expect("hardcoded distribution should be valid");
             let f_rand =
                 Cartesian::<N>::from(core::array::from_fn(|_| magnitude * uniform.sample(rng)));
 
@@ -242,6 +243,7 @@ impl DragAndRandomTorque for Angle {
     /// Drag torques are parameterized by `rotational_drag` and oppose the
     /// direction of motion. Random torques are uniform and have magnitudes that
     /// scale with drag and temperature. For details, see [`Langevin`].
+    #[inline]
     fn drag_and_random_torque<R: Rng + ?Sized>(
         rotational_drag: &Self::RotationalDrag,
         moment_of_inertia: &Self::MomentOfInertia,
@@ -259,11 +261,11 @@ impl DragAndRandomTorque for Angle {
         let t_drag = if *moment_of_inertia == 0.0 {
             0.0
         } else {
-            angular_velocity * rotational_drag * -1.0
+            -(angular_velocity * rotational_drag)
         };
 
         // Pick a random torque
-        let uniform = Uniform::new_inclusive(-1.0, 1.0).unwrap();
+        let uniform = Uniform::new_inclusive(-1.0, 1.0).expect("hardcoded distribution should be valid");
         let magnitude = if *moment_of_inertia > 0.0 {
             (6.0 * temperature * rotational_drag / delta_t).sqrt()
         } else {
@@ -287,6 +289,7 @@ impl DragAndRandomTorque for Versor {
     /// Drag torques are parameterized by `rotational_drag` and oppose the
     /// direction of motion. Random torques are uniform and have magnitudes that
     /// scale with drag and temperature. For details, see [`Langevin`].
+    #[inline]
     fn drag_and_random_torque<R: Rng + ?Sized>(
         rotational_drag: &Self::RotationalDrag,
         moment_of_inertia: &Self::MomentOfInertia,
@@ -307,12 +310,12 @@ impl DragAndRandomTorque for Versor {
             if moment_of_inertia[i] == 0.0 {
                 0.0
             } else {
-                angular_velocity[i] * rotational_drag[i] * -1.0
+                -(angular_velocity[i] * rotational_drag[i])
             }
         }));
 
         // Pick a random torque
-        let uniform = Uniform::new_inclusive(-1.0, 1.0).unwrap();
+        let uniform = Uniform::new_inclusive(-1.0, 1.0).expect("hardcoded distribution should be valid");
         let t_rand = Cartesian::<3>::from(core::array::from_fn(|i| {
             let magnitude = if moment_of_inertia[i] > 0.0 {
                 (6.0 * temperature * rotational_drag[i] / delta_t).sqrt()
@@ -334,6 +337,7 @@ impl Langevin {
     /// direction of motion. Random torques are uniform and have magnitudes that
     /// scale with drag and temperature. For details, see [above](Langevin).
     #[inline]
+    #[expect(clippy::missing_panics_doc, reason = "the panic will never occur as body positions are not modified")]
     pub fn apply_drag_and_random_torques<
         V,
         R,
@@ -414,6 +418,7 @@ where
     /// Integrate selected body positions forward a full step and their momenta forward a half step.
     ///
     /// This method is identical to `ConstantVolume::integrate_translation_half_step_one_with_filter`.
+    #[inline]
     fn integrate_translation_half_step_one_with_filter<F: Fn(&Tagged<Body<B, S>>) -> bool>(
         &mut self,
         microstate: &mut Microstate<B, S, X, C>,
@@ -440,6 +445,7 @@ where
     /// Aside from the application of drag and random forces and virials, this
     /// method is identical to
     /// `ConstantVolume::integrate_translation_half_step_two_with_filter`.
+    #[inline]
     fn integrate_translation_half_step_two_with_filter<F: Fn(&Tagged<Body<B, S>>) -> bool>(
         &mut self,
         microstate: &mut Microstate<B, S, X, C>,
@@ -490,6 +496,7 @@ where
     /// Integrate selected body orientations forward a full step and their angular momenta forward a half step.
     ///
     /// This method is identical to `ConstantVolume::integrate_rotation_half_step_one_with_filter`.
+    #[inline]
     fn integrate_rotation_half_step_one_with_filter<F: Fn(&Tagged<Body<B, S>>) -> bool>(
         &mut self,
         microstate: &mut Microstate<B, S, X, C>,
@@ -520,6 +527,7 @@ where
     ///
     /// Aside from the application of drag and random torques, this method is
     /// identical to `ConstantVolume::integrate_rotation_half_step_two_with_filter`.
+    #[inline]
     fn integrate_rotation_half_step_two_with_filter<F: Fn(&Tagged<Body<B, S>>) -> bool>(
         &mut self,
         microstate: &mut Microstate<B, S, X, C>,
@@ -568,7 +576,7 @@ mod tests {
 
     const R_CUT: f64 = 3.0;
 
-    /// Make a simple LJ force using the constant R_CUT.
+    /// Make a simple LJ force using the constant `R_CUT`.
     fn make_lj() -> Rigid<PairwiseCutoff<Isotropic<LennardJones<12, 6>>>> {
         let epsilon = 1.0;
         let sigma = 1.0;
@@ -580,7 +588,7 @@ mod tests {
     }
 
     /// Make a simple microstate with 2 bodies of a given template placed at given positions.
-    fn make_microstate<const N: usize, G, E, B, S, X, C>(
+    fn make_microstate<const N: usize, G, E, B, S>(
         boundary_shape: G,
         positions: &mut [Cartesian<N>; 2],
         interaction_model: &E,
@@ -626,11 +634,12 @@ mod tests {
     /// Ensure that simple 2D cartesian bodies move around.
     #[test]
     fn test_langevin_simple_bodies_move_cartesian2() -> anyhow::Result<()> {
+        type BoxShape = Rectangle;
+
         // Interaction model
         let interaction_model = make_lj();
 
         // Build microstate
-        type BoxShape = Rectangle;
         let boundary_shape = BoxShape::with_equal_edges((2.5 * R_CUT).try_into()?);
         let mut positions = [
             Cartesian::<2>::from([-2.0, 0.0]),
@@ -641,7 +650,7 @@ mod tests {
             Point::default(),
         );
         let mut microstate =
-            make_microstate::<2, _, _, _, _, VecCell<SiteKey, 2>, Periodic<BoxShape>>(
+            make_microstate::<2, _, _, _, _>(
                 boundary_shape,
                 &mut positions,
                 &interaction_model,
@@ -681,18 +690,19 @@ mod tests {
     /// Ensure that custom 2D cartesian bodies move around.
     #[test]
     fn test_langevin_custom_bodies_move_cartesian2() -> anyhow::Result<()> {
+        type BoxShape = Rectangle;
+
         // Custom body properties type
         #[derive_dynamic_oriented_point(Cartesian::<2>, Angle)]
         #[derive(Clone, Copy)]
         struct CustomDynamicOrientedPoint<'a> {
-            name: &'a str,
+            pub name: &'a str,
         }
 
         // Interaction model
         let interaction_model = make_lj();
 
         // Build microstate
-        type BoxShape = Rectangle;
         let boundary_shape = BoxShape::with_equal_edges((2.5 * R_CUT).try_into()?);
         let mut positions = [Cartesian::from([-2.0, 0.0]), Cartesian::from([2.0, 0.0])];
         let body_template = Body::single_site(
@@ -703,7 +713,7 @@ mod tests {
             Point::default(),
         );
         let mut microstate =
-            make_microstate::<2, _, _, _, _, VecCell<SiteKey, 2>, Periodic<BoxShape>>(
+            make_microstate::<2, _, _, _, _>(
                 boundary_shape,
                 &mut positions,
                 &interaction_model,
@@ -747,11 +757,12 @@ mod tests {
     /// Ensure that simple 3D cartesian bodies move around.
     #[test]
     fn test_langevin_simple_bodies_move_cartesian3() -> anyhow::Result<()> {
+        type BoxShape = Cuboid;
+
         // Interaction model
         let interaction_model = make_lj();
 
         // Build microstate
-        type BoxShape = Cuboid;
         let boundary_shape = BoxShape::with_equal_edges((2.5 * R_CUT).try_into()?);
         let mut positions = [
             Cartesian::<3>::from([-2.0, 0.0, 0.0]),
@@ -762,7 +773,7 @@ mod tests {
             Point::default(),
         );
         let mut microstate =
-            make_microstate::<3, _, _, _, _, VecCell<SiteKey, 3>, Periodic<BoxShape>>(
+            make_microstate::<3, _, _, _, _>(
                 boundary_shape,
                 &mut positions,
                 &interaction_model,
@@ -802,18 +813,19 @@ mod tests {
     /// Ensure that custom 3D cartesian bodies move around.
     #[test]
     fn test_langevin_custom_bodies_move_cartesian3() -> anyhow::Result<()> {
+        type BoxShape = Cuboid;
+
         // Custom body properties type
         #[derive_dynamic_oriented_point(Cartesian::<3>, Versor)]
         #[derive(Clone, Copy)]
         struct CustomDynamicOrientedPoint<'a> {
-            name: &'a str,
+            pub name: &'a str,
         }
 
         // Interaction model
         let interaction_model = make_lj();
 
         // Build microstate
-        type BoxShape = Cuboid;
         let boundary_shape = BoxShape::with_equal_edges((2.5 * R_CUT).try_into()?);
         let mut positions = [
             Cartesian::from([-2.0, 0.0, 0.0]),
@@ -827,7 +839,7 @@ mod tests {
             Point::default(),
         );
         let mut microstate =
-            make_microstate::<3, _, _, _, _, VecCell<SiteKey, 3>, Periodic<BoxShape>>(
+            make_microstate::<3, _, _, _, _>(
                 boundary_shape,
                 &mut positions,
                 &interaction_model,
@@ -892,12 +904,11 @@ mod tests {
         microstate.thermalize_angular_momentum(high_temperature);
 
         // Integrate.
-        let initial_momentum = microstate.bodies()[0].item.properties.momentum().clone();
-        let initial_angular_momentum = microstate.bodies()[0]
+        let initial_momentum = *microstate.bodies()[0].item.properties.momentum();
+        let initial_angular_momentum = *microstate.bodies()[0]
             .item
             .properties
-            .angular_momentum()
-            .clone();
+            .angular_momentum();
         let mut langevin = Langevin { delta_t: 0.001 };
         for _ in 0..1000 {
             langevin.integrate_translation_and_rotation(

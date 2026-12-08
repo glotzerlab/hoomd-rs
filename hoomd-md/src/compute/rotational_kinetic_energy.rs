@@ -49,6 +49,7 @@ impl AggregateEnergyRotation for Angle {
     /// ```
     ///
     /// ignoring bodies for which $` I_i = 0 `$.
+    #[inline]
     fn energy_and_dof_per_body(
         moment_of_inertia: &Self::MomentOfInertia,
         angular_momentum: &Self::AngularMomentum,
@@ -81,6 +82,7 @@ impl AggregateEnergyRotation for Versor {
     /// ```
     ///
     /// ignoring terms for which $` I_{jj,i} = 0 `$.
+    #[inline]
     fn energy_and_dof_per_body(
         moment_of_inertia: &Self::MomentOfInertia,
         angular_momentum: &Self::AngularMomentum,

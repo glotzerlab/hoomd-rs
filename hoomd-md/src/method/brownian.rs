@@ -53,7 +53,7 @@ pub struct Brownian {
 /// represent orientation and its associated quantities: angular momentum,
 /// moment of inertia, rotational drag, and net torque. Implement this trait on
 /// a type that represents body orientation to make a [`Microstate`] containing
-/// such bodies integrateable with [`Brownian`].
+/// such bodies integrable with [`Brownian`].
 ///
 /// [`Microstate`]: hoomd_microstate::Microstate
 pub trait BrownianIntegrateRotation: RotationalMotionTypes {
@@ -61,6 +61,7 @@ pub trait BrownianIntegrateRotation: RotationalMotionTypes {
     type NetTorque;
 
     /// Integrate orientation and angular momentum forward a full step.
+    #[expect(clippy::too_many_arguments, reason = "these are all necessary")]
     fn step<R: Rng + ?Sized>(
         delta_t: f64,
         net_torque: &Self::NetTorque,
@@ -119,6 +120,11 @@ impl BrownianIntegrateRotation for Angle {
     ///    ```math
     ///    \lang L_i(t + \Delta t) \cdot L_i(t + \Delta t) \rang = k T I
     ///    ```
+    ///
+    /// # Panics
+    ///
+    /// Panics when a `Normal` distribution cannot be constructed.
+    #[inline]
     fn step<R: Rng + ?Sized>(
         delta_t: f64,
         net_torque: &Self::NetTorque,
@@ -131,7 +137,7 @@ impl BrownianIntegrateRotation for Angle {
     ) {
         // Pick a random torque in the body frame
         let normal =
-            Normal::new(0.0, (2.0 * rotational_drag * temperature / delta_t).sqrt()).unwrap();
+            Normal::new(0.0, (2.0 * rotational_drag * temperature / delta_t).sqrt()).expect("normal distribution should be valid");
         let t_rand = if *moment_of_inertia == 0.0 {
             0.0
         } else {
@@ -146,7 +152,7 @@ impl BrownianIntegrateRotation for Angle {
         *orientation = Angle::from(new_theta).to_reduced();
 
         // Pick a new random angular momentum
-        let normal = Normal::new(0.0, (moment_of_inertia * temperature).sqrt()).unwrap();
+        let normal = Normal::new(0.0, (moment_of_inertia * temperature).sqrt()).expect("normal distribution should be valid");
         *angular_momentum = if *moment_of_inertia == 0.0 {
             0.0
         } else {
@@ -205,6 +211,7 @@ impl BrownianIntegrateRotation for Versor {
     ///    ```
     ///    for each component $` j `$ of the angular momentum vector and the
     ///    diagonalized moment of inertia.
+    #[inline]
     fn step<R: Rng + ?Sized>(
         delta_t: f64,
         net_torque: &Self::NetTorque,
@@ -221,7 +228,7 @@ impl BrownianIntegrateRotation for Versor {
                 0.0,
                 (2.0 * rotational_drag[i] * temperature / delta_t).sqrt(),
             )
-            .unwrap();
+            .expect("normal distribution should be valid");
             let is_zero = if moment_of_inertia[i] == 0.0 {
                 0.0
             } else {
@@ -244,7 +251,7 @@ impl BrownianIntegrateRotation for Versor {
 
         // Pick a new random angular momentum
         *angular_momentum = Cartesian::<3>::from(from_fn(|i| {
-            let normal = Normal::new(0.0, (moment_of_inertia[i] * temperature).sqrt()).unwrap();
+            let normal = Normal::new(0.0, (moment_of_inertia[i] * temperature).sqrt()).expect("normal distribution should be valid");
             let is_zero = if moment_of_inertia[i] == 0.0 {
                 0.0
             } else {
@@ -312,6 +319,11 @@ where
     ///    ```
     ///
     ///    for each component $` j `$ of the momentum vector.
+    ///
+    /// # Panics
+    ///
+    /// Panics when a `Normal` distribution cannot be constructed.
+    #[inline]
     fn integrate_translation_half_step_one_with_filter<F: Fn(&Tagged<Body<B, S>>) -> bool>(
         &mut self,
         microstate: &mut Microstate<B, S, X, C>,
@@ -329,13 +341,13 @@ where
             let mut body_properties = body.item.properties.clone();
 
             // Pick a random force
-            let g = body_properties.drag().clone();
-            let uniform = Uniform::new_inclusive(-1.0, 1.0).unwrap();
+            let g = *body_properties.drag();
+            let uniform = Uniform::new_inclusive(-1.0, 1.0).expect("hardcoded distribution should be valid");
             let magnitude = (6.0 * macrostate.temperature() * g / self.delta_t).sqrt();
             let f_rand = Cartesian::<N>::from(from_fn(|_| magnitude * uniform.sample(&mut rng)));
 
             // Update position using the net and random forces
-            let net_force = body_properties.net_force().clone();
+            let net_force = *body_properties.net_force();
             *body_properties.position_mut() += (net_force + f_rand) * self.delta_t / g;
 
             // Pick a new random momentum
@@ -343,7 +355,7 @@ where
                 0.0,
                 (macrostate.temperature() * body_properties.mass()).sqrt(),
             )
-            .unwrap();
+            .expect("normal distribution should be valid");
             *body_properties.momentum_mut() =
                 Cartesian::<N>::from(from_fn(|_| normal.sample(&mut rng)));
 
@@ -359,6 +371,7 @@ where
     }
 
     /// Do nothing. (There is no second step in brownian dynamics.)
+    #[inline]
     fn integrate_translation_half_step_two_with_filter<F: Fn(&Tagged<Body<B, S>>) -> bool>(
         &mut self,
         _microstate: &mut Microstate<B, S, X, C>,
@@ -390,6 +403,7 @@ where
     /// Integrate selected body orientations and angular momenta forward a whole step.
     ///
     /// For details, see the implementations for [`BrownianIntegrateRotation`].
+    #[inline]
     fn integrate_rotation_half_step_one_with_filter<F: Fn(&Tagged<Body<B, S>>) -> bool>(
         &mut self,
         microstate: &mut Microstate<B, S, X, C>,
@@ -434,6 +448,7 @@ where
     }
 
     /// Do nothing. (There is no second step in brownian dynamics.)
+    #[inline]
     fn integrate_rotation_half_step_two_with_filter<F: Fn(&Tagged<Body<B, S>>) -> bool>(
         &mut self,
         _microstate: &mut Microstate<B, S, X, C>,
@@ -465,7 +480,7 @@ mod tests {
 
     const R_CUT: f64 = 3.0;
 
-    /// Make a simple LJ force using the constant R_CUT.
+    /// Make a simple LJ force using the constant `R_CUT`.
     fn make_lj() -> Rigid<PairwiseCutoff<Isotropic<LennardJones<12, 6>>>> {
         let epsilon = 1.0;
         let sigma = 1.0;
@@ -477,7 +492,7 @@ mod tests {
     }
 
     /// Make a simple microstate with 2 bodies of a given template placed at given positions.
-    fn make_microstate<const N: usize, G, E, B, S, X, C>(
+    fn make_microstate<const N: usize, G, E, B, S>(
         boundary_shape: G,
         positions: &mut [Cartesian<N>; 2],
         interaction_model: &E,
@@ -523,11 +538,12 @@ mod tests {
     /// Ensure that simple 2D cartesian bodies move around.
     #[test]
     fn test_brownian_simple_bodies_move_cartesian2() -> anyhow::Result<()> {
+        type BoxShape = Rectangle;
+
         // Interaction model
         let interaction_model = make_lj();
 
         // Build microstate
-        type BoxShape = Rectangle;
         let boundary_shape = BoxShape::with_equal_edges((2.5 * R_CUT).try_into()?);
         let mut positions = [
             Cartesian::<2>::from([-2.0, 0.0]),
@@ -538,7 +554,7 @@ mod tests {
             Point::default(),
         );
         let mut microstate =
-            make_microstate::<2, _, _, _, _, VecCell<SiteKey, 2>, Periodic<BoxShape>>(
+            make_microstate::<2, _, _, _, _>(
                 boundary_shape,
                 &mut positions,
                 &interaction_model,
@@ -578,18 +594,19 @@ mod tests {
     /// Ensure that custom 2D cartesian bodies move around.
     #[test]
     fn test_brownian_custom_bodies_move_cartesian2() -> anyhow::Result<()> {
+        type BoxShape = Rectangle;
+
         // Custom body properties type
         #[derive_dynamic_oriented_point(Cartesian::<2>, Angle)]
         #[derive(Clone, Copy)]
         struct CustomDynamicOrientedPoint<'a> {
-            name: &'a str,
+            pub name: &'a str,
         }
 
         // Interaction model
         let interaction_model = make_lj();
 
         // Build microstate
-        type BoxShape = Rectangle;
         let boundary_shape = BoxShape::with_equal_edges((2.5 * R_CUT).try_into()?);
         let mut positions = [Cartesian::from([-2.0, 0.0]), Cartesian::from([2.0, 0.0])];
         let body_template = Body::single_site(
@@ -600,7 +617,7 @@ mod tests {
             Point::default(),
         );
         let mut microstate =
-            make_microstate::<2, _, _, _, _, VecCell<SiteKey, 2>, Periodic<BoxShape>>(
+            make_microstate::<2, _, _, _, _>(
                 boundary_shape,
                 &mut positions,
                 &interaction_model,
@@ -644,11 +661,12 @@ mod tests {
     /// Ensure that simple 3D cartesian bodies move around.
     #[test]
     fn test_brownian_simple_bodies_move_cartesian3() -> anyhow::Result<()> {
+        type BoxShape = Cuboid;
+
         // Interaction model
         let interaction_model = make_lj();
 
         // Build microstate
-        type BoxShape = Cuboid;
         let boundary_shape = BoxShape::with_equal_edges((2.5 * R_CUT).try_into()?);
         let mut positions = [
             Cartesian::from([-2.0, 0.0, 0.0]),
@@ -659,7 +677,7 @@ mod tests {
             Point::default(),
         );
         let mut microstate =
-            make_microstate::<3, _, _, _, _, VecCell<SiteKey, 3>, Periodic<BoxShape>>(
+            make_microstate::<3, _, _, _, _>(
                 boundary_shape,
                 &mut positions,
                 &interaction_model,
@@ -699,18 +717,19 @@ mod tests {
     /// Ensure that custom 3D cartesian bodies move around.
     #[test]
     fn test_brownian_custom_bodies_move_cartesian3() -> anyhow::Result<()> {
+        type BoxShape = Cuboid;
+
         // Custom body properties type
         #[derive_dynamic_oriented_point(Cartesian::<3>, Versor)]
         #[derive(Clone, Copy)]
         struct CustomDynamicOrientedPoint<'a> {
-            name: &'a str,
+            pub name: &'a str,
         }
 
         // Interaction model
         let interaction_model = make_lj();
 
         // Build microstate
-        type BoxShape = Cuboid;
         let boundary_shape = BoxShape::with_equal_edges((2.5 * R_CUT).try_into()?);
         let mut positions = [
             Cartesian::from([-2.0, 0.0, 0.0]),
@@ -724,7 +743,7 @@ mod tests {
             Point::default(),
         );
         let mut microstate =
-            make_microstate::<3, _, _, _, _, VecCell<SiteKey, 3>, Periodic<BoxShape>>(
+            make_microstate::<3, _, _, _, _>(
                 boundary_shape,
                 &mut positions,
                 &interaction_model,

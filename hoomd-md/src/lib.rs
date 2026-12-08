@@ -146,9 +146,9 @@
 //! some cutoff radius. This means that...
 //!
 //! * [`External`] must be wrapped around a type that implements
-//! [`SiteForceAndVirial`] or [`SiteForceVirialAndTorque`].
+//!   [`SiteForceAndVirial`] or [`SiteForceVirialAndTorque`].
 //! * [`PairwiseCutoff`] must be wrapped around a type that implements
-//! [`SitePairForceAndVirial`] or [`SitePairForceVirialAndTorque`].
+//!   [`SitePairForceAndVirial`] or [`SitePairForceVirialAndTorque`].
 //!
 //! [`SiteForceAndVirial`]: hoomd_interaction::SiteForceAndVirial
 //! [`SiteForceVirialAndTorque`]: hoomd_interaction::SiteForceVirialAndTorque
