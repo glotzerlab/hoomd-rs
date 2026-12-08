@@ -16,13 +16,13 @@ pub use langevin::Langevin;
 pub mod brownian;
 pub use brownian::Brownian;
 
-/// Symplecticly integrate rotational degrees of freedom.
+/// Symplectically integrate rotational degrees of freedom.
 /// 
 /// This trait binds symplectic rotational integration schemes to the types that
 /// represent orientation and its associated quantities: angular momentum,
 /// moment of inertia, and net torque. Implement this trait on a type that
 /// represents body orientation to make a [`Microstate`] containing such bodies
-/// integrateable with [`ConstantVolume`] and [`Langevin`].
+/// integrable with [`ConstantVolume`] and [`Langevin`].
 /// 
 /// [`Microstate`]: hoomd_microstate::Microstate
 pub trait SymplecticIntegrateRotation: RotationalMotionTypes {

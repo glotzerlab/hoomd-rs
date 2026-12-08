@@ -28,7 +28,9 @@ $packages = @(
   'interaction',
   'mc',
   'bevy',
-  'md'
+  'md',
+  'workspace',
+  'order'
 )
 
 foreach ($package in $packages) {

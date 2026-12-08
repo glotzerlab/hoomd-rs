@@ -458,7 +458,7 @@ pub trait Drag {
 /// 
 /// # Units
 /// 
-/// The units of [`RotationalDrag`] are $` [\mathrm{moment of inertia} / \mathrm{time}] `$
+/// The units of [`RotationalDrag`] are $` [\mathrm{mass} \mathrm{length}^2 \mathrm{time}^{-1}] `$
 pub trait RotationalDrag {
     /// Type that can express the rotational drag coefficients for a body.
     type RotationalDrag;

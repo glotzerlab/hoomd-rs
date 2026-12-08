@@ -404,8 +404,7 @@
 //! create a custom body properties type embedded in your space, and then
 //! implement [`TranslationalMotion`] for your chosen integration method type,
 //! substituting your custom body properties type for the type parameter `B`.
-//! The exact steps you must follow depend on whether the properties of your
-//! space.
+//! The exact steps you must follow depend on the properties of your space.
 //! 
 //! If your space is a vector space with a mathematically defined outer product,
 //! your body properties type definition can use a convenience macro to
