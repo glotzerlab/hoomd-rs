@@ -12,15 +12,15 @@ use crate::Thermostat;
 use hoomd_simulation::macrostate::Temperature;
 use hoomd_utility::valid::PositiveReal;
 
-/// Stochastic momentum rescaling based on a nesting or "chain" of extended ensembles.
+/// Stochastic momentum rescaling via a chain of extended ensembles.
 ///
 /// `NoséHooverChain` extends the Nosé-Hoover thermostat ([Nosé 1984],
 /// [Hoover 1985]) following [Martyna et al. 1992] and [Tuckerman et al. 2006].
 /// This algorithm creates a chain of extended ensembles in the manner of
 /// [`MartynaTuckermanTobiasKlein`]. The first extended ensemble operates on the
-/// "real" or physical system, the second ensemble operates on the first, and so
+/// microstate, the second ensemble operates on the first, and so
 /// on. Each ensemble provides a new degree of freedom $`i`$ in which motion is
-/// quantified through a "position" $`\eta_i`$ and a "momentum" $`\xi_i`$. The
+/// quantified through a position $`\eta_i`$ and a momentum $`\xi_i`$. The
 /// collective dynamics of these ensembles are tuned to constrain the system's
 /// evolution such that its physical degrees of freedom sample a constant
 /// temperature ensemble.
