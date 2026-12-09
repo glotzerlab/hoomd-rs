@@ -26,7 +26,7 @@ use rand_distr::Uniform;
 use serde::{Deserialize, Serialize};
 
 /// Integrate bodies' degrees of freedom in the microstate according to
-/// Langevin equations of motion, modeling the NVE or NVT ensemble.
+/// Langevin equations of motion, sampling the NVT ensemble.
 ///
 /// The `Langevin` implementation follows the same symplectic integration scheme
 /// used in [`ConstantVolume`], but with drag and random forces and torques
