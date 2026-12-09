@@ -292,9 +292,11 @@ mod test {
 
     #[test]
     fn drag() {
-        let mut dynamic_point = DynamicPoint::<Cartesian<2>>::default();
+        let dynamic_point = DynamicPoint::<Cartesian<2>> {
+            drag: 2.0,
+            ..Default::default()
+        };
 
-        dynamic_point.drag = 2.0;
         assert_eq!(dynamic_point.drag, 2.0);
         assert_eq!(dynamic_point.drag(), 2.0);
     }

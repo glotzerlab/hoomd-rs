@@ -559,18 +559,22 @@ mod test {
 
     #[test]
     fn drag() {
-        let mut dynamic_point = DynamicOrientedPoint::<Cartesian<2>, Angle>::default();
+        let dynamic_point = DynamicOrientedPoint::<Cartesian<2>, Angle> {
+            drag: 2.0,
+            ..Default::default()
+        };
 
-        dynamic_point.drag = 2.0;
         assert_eq!(dynamic_point.drag, 2.0);
         assert_eq!(dynamic_point.drag(), 2.0);
     }
 
     #[test]
     fn rotational_drag() {
-        let mut dynamic_point = DynamicOrientedPoint::<Cartesian<2>, Angle>::default();
+        let dynamic_point = DynamicOrientedPoint::<Cartesian<2>, Angle> {
+            rotational_drag: 2.0,
+            ..Default::default()
+        };
 
-        dynamic_point.rotational_drag = 2.0;
         assert_eq!(dynamic_point.rotational_drag, 2.0);
         assert_eq!(dynamic_point.rotational_drag(), 2.0);
     }
