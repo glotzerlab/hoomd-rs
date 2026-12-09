@@ -112,8 +112,9 @@
 //! [`NetBodyForceVirialAndTorque`]: hoomd_interaction::NetBodyForceVirialAndTorque
 //! [`Rigid`]: hoomd_interaction::Rigid
 //!
-//! ```ignore (pseudocode)
-//! let model = Rigid( ... );
+//! ```
+//! # use hoomd_interaction::{Rigid, Zero};
+//! let model = Rigid(Zero);
 //! ```
 //!
 //! [`Rigid`] is a newtype, meaning that it is designed to be wrapped around
@@ -130,9 +131,20 @@
 //! [`External`]: hoomd_interaction::External
 //! [`PairwiseCutoff`]: hoomd_interaction::PairwiseCutoff
 //!
-//! ```ignore (pseudocode)
-//! let external_model = Rigid( External( ... ) );
-//! let pairwise_model = Rigid( PairwiseCutoff( ... ) );
+//! ```
+//! # use hoomd_interaction::{External, PairwiseCutoff, Rigid,
+//! #     external::ConstantForce, pairwise::Isotropic, univariate::LennardJones};
+//! # use hoomd_vector::Cartesian;
+//! # let external_interaction = ConstantForce {
+//! #     force: Cartesian::from([0.0, 0.0, -1.0]),
+//! #     r_0: Cartesian::<3>::default(),
+//! # };
+//! # let pairwise_interaction = Isotropic {
+//! #     interaction: LennardJones::<12, 6>::default(),
+//! #     r_cut: 2.5,
+//! # };
+//! let external_model = Rigid(External(external_interaction));
+//! let pairwise_model = Rigid(PairwiseCutoff(pairwise_interaction));
 //! ```
 //!
 //! [`External`] and [`PairwiseCutoff`] are also both newtypes. To sum the
@@ -159,8 +171,13 @@
 //!
 //! [`ConstantForce`]: hoomd_interaction::external::ConstantForce
 //!
-//! ```ignore (pseudocode)
-//! let external_model = Rigid( External( ConstantForce { ... } ) );
+//! ```
+//! # use hoomd_interaction::{External, Rigid, external::ConstantForce};
+//! # use hoomd_vector::Cartesian;
+//! let external_model = Rigid(External(ConstantForce {
+//!     force: Cartesian::from([0.0, 0.0, -1.0]),
+//!     r_0: Cartesian::<3>::default(),
+//! }));
 //! ```
 //!
 //! The `SitePairForce...` traits are implemented on another type,
@@ -179,11 +196,13 @@
 //! [`LennardJones`]: hoomd_interaction::univariate::LennardJones
 //! [`Boxcar`]: hoomd_interaction::univariate::Boxcar
 //!
-//! ```ignore (pseudocode)
-//! let pairwise_model = Rigid( PairwiseCutoff( Isotropic {
-//!     interaction: LennardJones::<12, 6> { ... },
-//!     r_cut: ...
-//! })));
+//! ```
+//! # use hoomd_interaction::{PairwiseCutoff, Rigid,
+//! #     pairwise::Isotropic, univariate::LennardJones};
+//! let pairwise_model = Rigid(PairwiseCutoff(Isotropic {
+//!     interaction: LennardJones::<12, 6> { epsilon: 1.0, sigma: 1.0 },
+//!     r_cut: 2.5,
+//! }));
 //! ```
 //!
 //! **A multi-interaction model** can be constructed by creating a new custom
@@ -192,22 +211,26 @@
 //! derive macro for the necessary `NetSiteForce...` trait. The custom type may
 //! be a named struct or a tuple struct.
 //!
-//! ```ignore (pseudocode)
+//! ```
+//! # use hoomd_interaction::{External, NetSiteForceAndVirial, PairwiseCutoff, Rigid,
+//! #     external::ConstantForce, pairwise::Isotropic, univariate::WeeksChandlerAnderson};
+//! # use hoomd_vector::Cartesian;
 //! #[derive(NetSiteForceAndVirial)]
 //! struct MultiInteraction(
 //!     PairwiseCutoff<Isotropic<WeeksChandlerAnderson>>,
 //!     External<ConstantForce<Cartesian<3>>>,
 //! );
 //!
-//! let multi_model = Rigid(
-//!     MultiInteraction(
-//!         PairwiseCutoff( Isotropic {
-//!             interaction: WeeksChandlerAnderson{ ... },
-//!             r_cut: ...
-//!         }),
-//!         External( ConstantForce { ... } )
-//!     )
-//! );
+//! let multi_model = Rigid(MultiInteraction(
+//!     PairwiseCutoff(Isotropic {
+//!         interaction: WeeksChandlerAnderson { epsilon: 1.0, sigma: 1.0 },
+//!         r_cut: 2.0_f64.powf(1.0 / 6.0),
+//!     }),
+//!     External(ConstantForce {
+//!         force: Cartesian::from([0.0, 0.0, -1.0]),
+//!         r_0: Cartesian::<3>::default(),
+//!     }),
+//! ));
 //! ```
 //!
 //! **A site-specific interaction model** can be constructed by creating a new
@@ -221,9 +244,16 @@
 //!
 //! [`MaximumInteractionRange`]: hoomd_interaction::MaximumInteractionRange
 //!
-//! ```ignore (pseudocode)
+//! ```
+//! # use hoomd_interaction::{MaximumInteractionRange, PairwiseCutoff, Rigid,
+//! #     SitePairForceAndVirial, pairwise::Isotropic,
+//! #     univariate::{LennardJones, WeeksChandlerAnderson}};
+//! # use hoomd_microstate::property::Position;
+//! # use hoomd_linear_algebra::matrix::Matrix;
+//! # use hoomd_vector::{Cartesian, Outer};
 //! #[derive(Clone, Copy, Default, PartialEq)]
 //! enum SiteType {
+//! #     #[default]
 //!     A,
 //!     B,
 //! }
