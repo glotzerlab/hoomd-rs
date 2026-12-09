@@ -12,6 +12,10 @@ mod zero_center_momentum;
 
 /// Draw random momenta from a thermal distribution.
 ///
+/// Each translational degree of freedom is independently chosen from a Gaussian
+/// distribution with zero mean and variance commensurate with the canonical
+/// ensemble.
+///
 /// The procedure for drawing random momenta is bound to a [`Microstate`] type
 /// that uses a specific type for position and momentum. (For details on
 /// existing implementations, see the implementation section below.) To extend

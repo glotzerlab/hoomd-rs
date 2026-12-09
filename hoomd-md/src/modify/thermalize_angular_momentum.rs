@@ -132,11 +132,10 @@ where
 {
     /// Draw random angular momenta from a thermal distribution.
     ///
-    /// Angular momenta are drawn from the [Maxwell–Boltzmann distribution],
-    /// following a procedure that is bound to the type representing orientation
-    /// through the trait [`ThermalizeRotation`].
-    ///
-    /// [Maxwell–Boltzmann distribution]: https://en.wikipedia.org/wiki/Maxwell%E2%80%93Boltzmann_distribution
+    /// Each rotational degree of freedom is independently chosen from a
+    /// Gaussian distribution with zero mean and variance commensurate with the
+    /// canonical ensemble. This procedure is bound to the type representing
+    /// orientation through the trait [`ThermalizeRotation`].
     ///
     /// For example, in 3-dimensional cartesian space, where orientation is
     /// represented by a [`Versor`], each component of the angular momentum
