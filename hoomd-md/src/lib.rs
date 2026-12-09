@@ -391,8 +391,8 @@
 //!
 //! [`ConstantVolume`]: crate::method::ConstantVolume
 //! [thermostat]: crate#the-thermostat
-//! [`Langevin`]: crate::method::langevin::Langevin
-//! [`Brownian`]: crate::method::brownian::Brownian
+//! [`Langevin`]: crate::method::Langevin
+//! [`Brownian`]: crate::method::Brownian
 //!
 //! When using integration method types, most users will call
 //! [`integrate_translation`] or [`integrate_translation_and_rotation`] to
@@ -488,8 +488,8 @@
 //!    [`DragAndRandomTorque`] on your orientation type.
 //!
 //! [`SymplecticIntegrateRotation`]: crate::method::SymplecticIntegrateRotation
-//! [`BrownianIntegrateRotation`]: crate::method::brownian::BrownianIntegrateRotation
-//! [`DragAndRandomTorque`]: crate::method::langevin::DragAndRandomTorque
+//! [`BrownianIntegrateRotation`]: crate::method::BrownianIntegrateRotation
+//! [`DragAndRandomTorque`]: crate::method::DragAndRandomTorque
 
 use rand::Rng;
 
