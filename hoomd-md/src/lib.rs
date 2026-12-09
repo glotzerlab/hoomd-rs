@@ -200,7 +200,10 @@
 //! # use hoomd_interaction::{PairwiseCutoff, Rigid,
 //! #     pairwise::Isotropic, univariate::LennardJones};
 //! let pairwise_model = Rigid(PairwiseCutoff(Isotropic {
-//!     interaction: LennardJones::<12, 6> { epsilon: 1.0, sigma: 1.0 },
+//!     interaction: LennardJones::<12, 6> {
+//!         epsilon: 1.0,
+//!         sigma: 1.0,
+//!     },
 //!     r_cut: 2.5,
 //! }));
 //! ```
