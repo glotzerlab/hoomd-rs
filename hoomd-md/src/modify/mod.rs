@@ -76,14 +76,11 @@ pub trait ThermalizeMomentum<B, S> {
 
 /// Remove collective translational motion from the system's center of mass.
 ///
-/// The procedure for drawing random momenta is bound to a [`Microstate`] type
-/// that uses a specific type for position and momentum. (For details on
-/// existing implementations, see the implementation section below.) To extend
-/// this functionality to a new spatial representation, implement
-/// `ZeroCenterMomentum` on a [`Microstate`] that uses your position and
-/// momentum type.
+/// [`ZeroCenterMomentum`] subtracts the average momentum from every body's momentum:
 ///
-/// [`Microstate`]: hoomd_microstate::Microstate
+/// ```math
+/// \vec{p}_{i,\mathrm{new}} = \vec{p}_{i,\mathrm{old}} - \langle \vec{p}_\mathrm{old} \rangle
+/// ```
 ///
 /// # Example
 ///

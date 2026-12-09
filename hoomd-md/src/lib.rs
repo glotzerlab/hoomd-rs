@@ -304,10 +304,9 @@
 //! set point.
 //!
 //! Currently, `hoomd-md` only provides integration methods that sample NVE and
-//! NVT ensembles. Therefore, users will only use [`Isoenergy`] (which stores no
+//! NVT ensembles. Therefore, users will only use `()` (which stores no
 //! set points) or [`Isothermal`] (which stores a temperature set point).
 //!
-//! [`Isoenergy`]: hoomd_simulation::macrostate::Isoenergy
 //! [`Isothermal`]: hoomd_simulation::macrostate::Isothermal
 //!
 //! # The thermostat
@@ -486,7 +485,7 @@ pub use update_net_force::{UpdateNetForceAndVirial, UpdateNetForceVirialAndTorqu
 ///
 /// Any thermostat can be used with any integration method that accepts one. For
 /// example, construct [`ConstantVolume`] with a translational---and if
-/// relevant, rotational---thermostat to sample  trajectories from the canonical
+/// relevant, rotational---thermostat to sample trajectories from the canonical
 /// (NVT) ensemble.
 ///
 /// [`ConstantVolume`]: crate::method::ConstantVolume
@@ -804,9 +803,11 @@ pub trait TranslationalMotion<B, S, X, C, M> {
 /// To integrate some bodies with one integration method and other bodies with another,
 /// follow these steps:
 ///
-/// 1. call [`integrate_rotation_half_step_one_with_filter`] for all methods
-/// 2. call [`update_net_force_virial_and_torque`],
-/// 3. call [`integrate_rotation_half_step_one_with_filter`] for all methods.
+/// 1. call [`integrate_translation_half_step_one_with_filter`] for all methods
+/// 2. call [`integrate_rotation_half_step_one_with_filter`] for all methods
+/// 3. call [`update_net_force_virial_and_torque`],
+/// 4. call [`integrate_translation_half_step_two_with_filter`] for all methods.
+/// 5. call [`integrate_rotation_half_step_two_with_filter`] for all methods.
 ///
 /// [`update_net_force_virial_and_torque`]: crate::UpdateNetForceVirialAndTorque::update_net_force_virial_and_torque
 ///

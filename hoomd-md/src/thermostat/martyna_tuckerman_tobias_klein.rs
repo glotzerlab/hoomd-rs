@@ -27,10 +27,10 @@ use hoomd_utility::valid::PositiveReal;
 /// [Tuckerman et al. 2006]: https://doi.org/10.1088/0305-4470/39/19/S18
 ///
 /// The dynamics of the new degree of freedom are tuned through the parameter
-/// `tau` ($` \tau `$), which represents a coupling constant, somewhat analagous
+/// `tau` ($` \tau `$), which represents a coupling constant, somewhat analogous
 /// to the spring constant in a system of a piston attached to a spring. Values
-/// that are too high can cause abrupt fluctuations in the kinetic temperature,
-/// while values that are too low can cause excessive equilibration time. The
+/// that are too low can cause abrupt fluctuations in the kinetic temperature,
+/// while values that are too high can cause excessive equilibration time. The
 /// recommended value for most systems is $` 100 \Delta t `$.
 ///
 /// The extended Hamiltonian $`H`$ is given by
@@ -151,7 +151,7 @@ impl MartynaTuckermanTobiasKlein {
     /// Construct a new thermostat with a given `tau` and an initial condition drawn from the thermal distribution.
     ///
     /// The resulting thermostat has `eta = 0` and `xi` that is randomly chosen
-    /// from the thermal distribution encoded in a macrostat's temperature
+    /// from the thermal distribution encoded in a macrostate's temperature
     /// set point.
     ///
     /// # Panics

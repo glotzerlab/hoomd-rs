@@ -236,7 +236,7 @@ impl<TT, TR> ConstantVolume<TT, TR> {
 /// This function is defined outside of [`ConstantVolume`] because it
 /// is also used by [`Langevin`](crate::method::Langevin).
 ///
-/// The system's number of  degrees of freedom, which is used for integrating
+/// The system's number of degrees of freedom, which is used for integrating
 /// the translational thermostat, is tabulated differently by different methods,
 /// so it must be passed directly to this function (along with kinetic energy)
 /// by the calling method. Note that this is *not* the case for the second

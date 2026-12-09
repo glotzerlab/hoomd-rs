@@ -179,7 +179,7 @@ impl ZeroCenterRotation for Cartesian<3> {
     ) -> Self::AngularMomentum {
         let (u, s, vt) = center_moment_of_inertia.svd();
 
-        // If the system does not rotate w. r. t. the principle axis (I_principal=0),
+        // If the system does not rotate w. r. t. the principal axis (I_principal=0),
         // set the omega component to 0 by setting the corresponding s^-1 to 0.
         let mut s_inv_dense = Matrix::<3, 3>::zeros();
         if s[0] > 0.0 {

@@ -33,7 +33,7 @@ use hoomd_utility::valid::PositiveReal;
 ///
 /// The dynamics of the new degrees of freedom are tuned through the parameter
 /// `tau`, which represents a coupling constant that is applied to each
-/// ensemble, somewhat analagously to the spring constant in a system of a
+/// ensemble, somewhat analogously to the spring constant in a system of a
 /// piston attached to a spring. Values that are too high can cause abrupt
 /// fluctuations in the kinetic temperature, while values that are too low can
 /// cause excessive equilibration time. The recommended value for most systems
@@ -117,7 +117,7 @@ impl<const N: usize> NoséHooverChain<N> {
     ///
     /// The resulting thermostat has all `eta` values set to 0 and `xi` values
     /// that are each randomly chosen from the thermal distribution encoded in a
-    /// macrostat's temperature set point.
+    /// macrostate's temperature set point.
     ///
     /// This method is generic over the integer `N`, which determines the number
     /// of ensembles in the chain. Use the [turbofish operator] (`::<>`) to

@@ -1,10 +1,10 @@
-# Build documentation with `--no-deps` so that the sidebard is not polluted
+# Build documentation with `--no-deps` so that the sidebar is not polluted
 # with hundreds of extra crates and the build time is kept reasonable.
 # HOWEVER: `cargo doc` fails to build packages in the correct order when
 # `--no-deps` is set (e.g. it may build `hoomd-mc` before `hoomd-geometry`).
 # rustdoc works by examining the current target/doc directory and adding new
 # crates to what is already present. The solution is to build one crate at
-# a time, buiding all dependents first.
+# a time, building all dependents first.
 
 # Stop on errors; treat unset variables as errors (PowerShell does this for variables)
 $ErrorActionPreference = 'Stop'
