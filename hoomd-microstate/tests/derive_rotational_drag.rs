@@ -44,3 +44,24 @@ fn derive_rotational_drag() {
     };
     assert_eq!(test.rotational_drag(), 15.0);
 }
+
+#[derive(RotationalDrag)]
+struct Generic<T>
+where
+    T: PartialEq,
+{
+    rotational_drag: T,
+}
+
+#[test]
+fn derive_generic_rotational_drag() {
+    let scalar = Generic {
+        rotational_drag: 2.0,
+    };
+    assert_eq!(scalar.rotational_drag(), 2.0);
+
+    let components = Generic {
+        rotational_drag: [1.0, 2.0, 3.0],
+    };
+    assert_eq!(components.rotational_drag(), [1.0, 2.0, 3.0]);
+}

@@ -254,7 +254,7 @@ pub fn position_derive(input: TokenStream) -> TokenStream {
 /// Automatically implement the `hoomd_microstate::property::RotationalDrag` trait.
 ///
 /// The derived implementation returns the value of the structure's `rotational_drag`
-/// field.
+/// field when its type implements [`Copy`].
 ///
 /// Valid on structs with named fields.
 #[proc_macro_derive(RotationalDrag)]
@@ -484,6 +484,11 @@ pub fn derive_dynamic_point(input: TokenStream, annotated_item: TokenStream) -> 
 ///   `hoomd_vector::Rotate<V>` and `hoomd_vector::Rotation`. Example:
 ///   `hoomd_vector::Angle`.
 ///
+/// The generated [`Default`] implementation additionally requires `R` and
+/// its `RotationalMotionTypes::AngularMomentum` type to implement [`Default`].
+/// The generated `RotationalDrag` implementation requires
+/// `RotationalMotionTypes::RotationalDrag` to implement [`Copy`].
+///
 /// Valid on:
 /// * Structs with named fields.
 ///
@@ -553,7 +558,14 @@ pub fn derive_dynamic_oriented_point(
         }
         None => other_where,
     };
-    let default_where_clause = with_default_bounds(&final_where_clause, &target_struct.generics);
+    let mut default_where_clause =
+        with_default_bounds(&final_where_clause, &target_struct.generics);
+    default_where_clause
+        .predicates
+        .push(parse_quote!(#rotation_type: Default));
+    default_where_clause.predicates.push(parse_quote!(
+        <#rotation_type as hoomd_microstate::property::RotationalMotionTypes>::AngularMomentum: Default
+    ));
 
     // Fields to add to the target struct
     let position: syn::Field = parse_quote! { pub position: #vector_type };

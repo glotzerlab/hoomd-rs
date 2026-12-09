@@ -4,7 +4,8 @@
 //! Test `derive_dynamic_oriented_point`
 
 use hoomd_derive::derive_dynamic_oriented_point;
-use hoomd_vector::{Angle, Cartesian, Outer};
+use hoomd_microstate::property::{RotationalDrag, RotationalMotionTypes};
+use hoomd_vector::{Angle, Cartesian, Outer, Rotate, Rotation, Vector, Versor, Wedge};
 
 // Compile error
 // #[derive_dynamic_oriented_point(Cartesian::<2>, Angle)]
@@ -85,4 +86,25 @@ fn test_derive_dynamic_oriented_point_generic_default() {
 
     let point = GenericDynamicOrientedPoint::<[i32; 2]>::default();
     assert_eq!(point.extra, [0, 0]);
+}
+
+#[derive_dynamic_oriented_point(V, R)]
+struct GenericRotationPoint<V, R>
+where
+    V: Vector + Outer + Wedge,
+    R: RotationalMotionTypes + Rotation + Rotate<V>, {}
+
+#[test]
+fn derive_generic_rotation_default() {
+    let planar = GenericRotationPoint::<Cartesian<2>, Angle>::default();
+    assert_eq!(planar.orientation, Angle::identity());
+    assert_eq!(planar.angular_momentum, 0.0);
+    assert_eq!(planar.moment_of_inertia, 1.0);
+    assert_eq!(planar.rotational_drag(), 1.0);
+
+    let spatial = GenericRotationPoint::<Cartesian<3>, Versor>::default();
+    assert_eq!(spatial.orientation, Versor::identity());
+    assert_eq!(spatial.angular_momentum, Cartesian::default());
+    assert_eq!(spatial.moment_of_inertia, [1.0; 3]);
+    assert_eq!(spatial.rotational_drag(), [1.0; 3]);
 }

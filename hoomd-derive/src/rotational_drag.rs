@@ -9,8 +9,6 @@ use syn::{Data, DeriveInput, Fields, Type};
 
 /// Implement the derive(RotationalDrag) macro.
 pub(crate) fn rotational_drag(input: DeriveInput) -> TokenStream {
-    let (impl_generics, ty_generics, where_clause) = input.generics.split_for_impl();
-
     let name = &input.ident;
 
     let rotational_drag_type = match input.data {
@@ -33,6 +31,13 @@ pub(crate) fn rotational_drag(input: DeriveInput) -> TokenStream {
             .into();
         }
     };
+
+    let mut generics = input.generics;
+    generics
+        .make_where_clause()
+        .predicates
+        .push(syn::parse_quote!(#rotational_drag_type: Copy));
+    let (impl_generics, ty_generics, where_clause) = generics.split_for_impl();
 
     let generated = quote! {
         impl #impl_generics ::hoomd_microstate::property::RotationalDrag for #name #ty_generics #where_clause {
