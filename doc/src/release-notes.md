@@ -18,7 +18,7 @@
 
 * `[hoomd-manifold]`: Optimize `Spherical<4>::to_versor` (#487).
 * `[hoomd-mc]`: Improve translation performance for points on the 2-sphere and 3-sphere (#487).
-* `[hoomd-microstate]`: Add the `R` generic parameter to `RotationalMotion` (#520).
+* `[hoomd-md]`: Add the `R` generic parameter to `RotationalMotion` (#520).
 * `[hoomd-microstate]`: Add associated types and required methods to `RotationalMotionTypes` (#520).
 * `[hoomd-microstate]`: `DynamicPoint` adds a `drag` field used for `Langevin` and `Brownian` dynamics integration. This breaks deserialization of old restart files (#520).
 * `[hoomd-microstate]`: `DynamicOrientedPoint` adds `drag` and `rotational_drag` fields used for `Langevin` and `Brownian` dynamics integration. This breaks deserialization of old restart files (#520).
