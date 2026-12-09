@@ -108,3 +108,15 @@ fn derive_generic_rotation_default() {
     assert_eq!(spatial.moment_of_inertia, [1.0; 3]);
     assert_eq!(spatial.rotational_drag(), [1.0; 3]);
 }
+
+#[test]
+fn optional_metadata_defaults_without_a_default_payload() {
+    struct Tag;
+
+    #[derive_dynamic_oriented_point(Cartesian<2>, Angle)]
+    struct Body<T> {
+        metadata: Option<T>,
+    }
+
+    assert!(Body::<Tag>::default().metadata.is_none());
+}

@@ -77,3 +77,15 @@ fn test_derive_dynamic_point_generic_default() {
     let point = GenericDynamicPoint::<[i32; 2]>::default();
     assert_eq!(point.extra, [0, 0]);
 }
+
+#[test]
+fn optional_metadata_defaults_without_a_default_payload() {
+    struct Tag;
+
+    #[derive_dynamic_point(Cartesian<3>)]
+    struct Body<T> {
+        metadata: Option<T>,
+    }
+
+    assert!(Body::<Tag>::default().metadata.is_none());
+}

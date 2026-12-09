@@ -18,7 +18,7 @@
 use proc_macro::TokenStream;
 use quote::quote;
 use syn::{
-    DeriveInput, Fields, Generics, ItemStruct, Token, Type, WhereClause,
+    DeriveInput, Fields, ItemStruct, Token, Type, WhereClause,
     parse::{Parse, ParseStream},
     parse_macro_input, parse_quote,
 };
@@ -364,7 +364,7 @@ pub fn derive_dynamic_point(input: TokenStream, annotated_item: TokenStream) -> 
         }
         None => other_where,
     };
-    let default_where_clause = with_default_bounds(&final_where_clause, &target_struct.generics);
+    let default_where_clause = with_default_bounds(&final_where_clause, target_fields);
 
     // Fields to add to the target struct
     let position: syn::Field = parse_quote! { pub position: #vector_type };
@@ -558,8 +558,7 @@ pub fn derive_dynamic_oriented_point(
         }
         None => other_where,
     };
-    let mut default_where_clause =
-        with_default_bounds(&final_where_clause, &target_struct.generics);
+    let mut default_where_clause = with_default_bounds(&final_where_clause, target_fields);
     default_where_clause
         .predicates
         .push(parse_quote!(#rotation_type: Default));
@@ -707,16 +706,12 @@ pub fn derive_dynamic_oriented_point(
     })
 }
 
-/// Add a `Default` bound for each type parameter of the user's struct.
-///
-/// The generated `Default` impl calls `Default::default()` for every user
-/// field. Like `#[derive(Default)]`, require `T: Default` for each type
-/// parameter `T` so that generic structs are supported.
-fn with_default_bounds(where_clause: &WhereClause, generics: &Generics) -> WhereClause {
+/// Require each user-supplied field to support its generated default initializer.
+fn with_default_bounds(where_clause: &WhereClause, fields: &syn::FieldsNamed) -> WhereClause {
     let mut where_clause = where_clause.clone();
-    for type_param in generics.type_params() {
-        let ident = &type_param.ident;
-        where_clause.predicates.push(parse_quote!(#ident: Default));
+    for field in &fields.named {
+        let ty = &field.ty;
+        where_clause.predicates.push(parse_quote!(#ty: Default));
     }
     where_clause
 }
