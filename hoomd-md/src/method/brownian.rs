@@ -16,7 +16,7 @@ use hoomd_microstate::{
 };
 use hoomd_simulation::macrostate::Temperature;
 use hoomd_spatial::PointUpdate;
-use hoomd_vector::{Angle, Cartesian, Quaternion, Rotate, Versor, Wedge};
+use hoomd_vector::{Angle, Cartesian, Quaternion, Rotate, Rotation, Versor, Wedge};
 
 use rand::Rng;
 use rand_distr::{Distribution, Normal, Uniform};
@@ -61,6 +61,9 @@ pub trait BrownianIntegrateRotation: RotationalMotionTypes {
     type NetTorque;
 
     /// Integrate orientation and angular momentum forward a full step.
+    ///
+    /// `net_torque` is in the system frame. Angular momentum, moment of inertia,
+    /// and rotational drag are expressed in the body frame.
     #[expect(clippy::too_many_arguments, reason = "these are all necessary")]
     fn step<R: Rng + ?Sized>(
         delta_t: f64,
@@ -189,11 +192,13 @@ impl BrownianIntegrateRotation for Versor {
     ///    $` \gamma_R `$ are the rotational drag coefficients.
     ///
     /// 2. Integrate orientation forward using the conventional and random
-    ///    torques.
+    ///    torques in the body frame. Transform the system-frame net
+    ///    torque into the body frame before applying the rotational drag.
     ///
     ///    ```math
     ///    \begin{align*}
-    ///    \frac{d \mathbf{q}_i}{dt} &= \frac{\tau_{C,i} + \tau_R}{\gamma_R} \\
+    ///    \omega_{i,j} &= \frac{\tau_{C,i,j}^{\mathrm{body}} + \tau_{R,j}}{\gamma_{R,j}} \\
+    ///    \frac{d \mathbf{q}_i}{dt} &= \frac{1}{2} \mathbf{q}_i (0, \vec{\omega}_i) \\
     ///    \mathbf{q}_i(t + \Delta t) &= \mathbf{q}_i(t) + \frac{d \mathbf{q}_i}{dt} \cdot \Delta t \\
     ///    \end{align*}
     ///    ```
@@ -238,16 +243,12 @@ impl BrownianIntegrateRotation for Versor {
             normal.sample(rng) * is_zero
         }));
 
-        // Rotate the torque to the system frame
-        let t_rand_sys = orientation.rotate(&t_rand);
-
-        // Update orientation using the net and random torques
-        // TODO: check this math
-        let dq_dt = Cartesian::<3>::from(from_fn(|i| {
-            (t_rand_sys[i] + net_torque[i]) / rotational_drag[i]
+        let torque_body = orientation.inverted().rotate(net_torque);
+        let angular_velocity_body = Cartesian::<3>::from(from_fn(|i| {
+            (t_rand[i] + torque_body[i]) / rotational_drag[i]
         }));
         *orientation = (*orientation.get()
-            + (*orientation.get() * Quaternion::pure(dq_dt) * 0.5 * delta_t))
+            + (*orientation.get() * Quaternion::pure(angular_velocity_body) * 0.5 * delta_t))
             .to_versor_unchecked();
 
         // Pick a new random angular momentum
@@ -468,6 +469,7 @@ mod tests {
         ThermalizeAngularMomentum, ThermalizeMomentum, ZeroCenterAngularMomentum,
         ZeroCenterMomentum,
     };
+    use approxim::assert_relative_eq;
     use hoomd_derive::derive_dynamic_oriented_point;
     use hoomd_geometry::shape::{Cuboid, Rectangle};
     use hoomd_interaction::{
@@ -480,6 +482,8 @@ mod tests {
     };
     use hoomd_simulation::macrostate::Isothermal;
     use hoomd_spatial::VecCell;
+    use rand::{SeedableRng, rngs::StdRng};
+    use rstest::rstest;
 
     const R_CUT: f64 = 3.0;
 
@@ -536,6 +540,81 @@ mod tests {
         let delta_t = 0.001;
         let brownian = Brownian { delta_t };
         assert_eq!(delta_t, brownian.delta_t);
+    }
+
+    /// System-frame torque must use body-frame drag and the correct rotation axis.
+    #[rstest]
+    fn rotation_follows_system_torque(
+        #[values([1.0; 3], [1.0, 2.0, 3.0])] rotational_drag: [f64; 3],
+    ) -> anyhow::Result<()> {
+        let cosine = std::f64::consts::FRAC_1_SQRT_2;
+        let mut orientation = Quaternion::from([cosine, 0.0, 0.0, cosine]).to_versor()?;
+        let mut angular_momentum = Cartesian::default();
+        let mut rng = StdRng::seed_from_u64(0);
+        let delta_t = 0.1;
+
+        Versor::step(
+            delta_t,
+            &Cartesian::from([1.0, 0.0, 0.0]),
+            &mut angular_momentum,
+            &mut orientation,
+            &[1.0; 3],
+            &rotational_drag,
+            0.0,
+            &mut rng,
+        );
+
+        // A 90-degree rotation about z maps system x torque to body -y.
+        // Thus omega_system = (1 / gamma_y, 0, 0) and dq/dt = omega_system * q / 2.
+        let increment = cosine * delta_t / (2.0 * rotational_drag[1]);
+        let expected = Quaternion::from([cosine, increment, -increment, cosine]).to_versor()?;
+        assert_relative_eq!(orientation, expected, epsilon = 1e-14);
+        Ok(())
+    }
+
+    /// A torque must not rotate a body with no rotational degree of freedom.
+    #[test]
+    fn rotation_skips_zero_inertia_2d() {
+        let initial_orientation = Angle::from(0.3);
+        let mut orientation = initial_orientation;
+        let mut angular_momentum = 0.0;
+        let mut rng = StdRng::seed_from_u64(0);
+
+        Angle::step(
+            0.1,
+            &2.0,
+            &mut angular_momentum,
+            &mut orientation,
+            &0.0,
+            &1.0,
+            0.0,
+            &mut rng,
+        );
+
+        assert_relative_eq!(orientation, initial_orientation, epsilon = 1e-14);
+    }
+
+    /// Conventional torque must also be suppressed on inactive body-frame axes.
+    #[rstest]
+    fn rotation_skips_zero_inertia_3d(
+        #[values([0.0; 3], [0.0, 1.0, 1.0])] moment_of_inertia: [f64; 3],
+    ) {
+        let mut orientation = Versor::default();
+        let mut angular_momentum = Cartesian::default();
+        let mut rng = StdRng::seed_from_u64(0);
+
+        Versor::step(
+            0.1,
+            &Cartesian::from([2.0, 0.0, 0.0]),
+            &mut angular_momentum,
+            &mut orientation,
+            &moment_of_inertia,
+            &[1.0; 3],
+            0.0,
+            &mut rng,
+        );
+
+        assert_relative_eq!(orientation, Versor::default(), epsilon = 1e-14);
     }
 
     /// Ensure that simple 2D cartesian bodies move around.
