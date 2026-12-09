@@ -24,7 +24,7 @@ use hoomd_simulation::macrostate::Temperature;
 ///
 /// ```math
 /// \alpha = \sqrt{e^{-\delta t / \tau}
-///      + (1 - e^{-\delta t / \tau}) \frac{(2 g_{N-1} + n^2) kT}{2 K}
+///      + (1 - e^{-\delta t / \tau}) \frac{(2 g_{(N-1)/2} + n^2) kT}{2 K}
 ///      + 2 n \sqrt{e^{-\delta t / \tau} (1-e^{-\delta t / \tau})
 ///         \frac{kT}{2 K}}}
 /// ```
@@ -37,10 +37,10 @@ use hoomd_simulation::macrostate::Temperature;
 /// * $`N`$ is the number of translational or rotational degrees of freedom,
 /// * $`K`$ is the instantaneous kinetic energy of the translational or
 ///   rotational degrees of freedom, and
-/// * $`g_N`$ is a random value sampled from the [gamma distribution]
-///   $`\Gamma(N, 1)`$ with the probability density function
+/// * $`g_a`$ is a random value sampled from the [gamma distribution]
+///   $`\Gamma(a, 1)`$ with the probability density function
 ///   ```math
-///   f_N(g) = \frac{1}{\Gamma{(N)}} g^{N-1} e^{-g}
+///   f_a(g) = \frac{1}{\Gamma(a)} g^{a-1} e^{-g}
 ///   ```
 ///
 /// [gamma distribution]: https://en.wikipedia.org/wiki/Gamma_distribution
@@ -49,7 +49,7 @@ use hoomd_simulation::macrostate::Temperature;
 /// relation simplifies to
 ///
 /// ```math
-/// \alpha = \sqrt{\frac{g_N kT}{K}}
+/// \alpha = \sqrt{\frac{g_{N/2} kT}{K}}
 /// ```
 ///
 /// `Bussi` rescales momenta only in the first integration half step.
