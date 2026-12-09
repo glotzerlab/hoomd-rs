@@ -615,7 +615,7 @@ pub trait Thermostat<M> {
 ///
 /// To integrate some bodies with one integration method and other bodies with another,
 /// call [`integrate_translation_half_step_one_with_filter`] for all methods, then call
-/// `update_net_force`, and finish with [`integrate_translation_half_step_one_with_filter`].
+/// `update_net_force`, and finish with [`integrate_translation_half_step_two_with_filter`].
 /// The filters must select distinct subsets of bodies. The filters must also select
 /// the same bodies in half step one and half step two.
 /// ```
@@ -821,7 +821,7 @@ pub trait TranslationalMotion<B, S, X, C, M> {
 /// # let mut integration_method = ConstantVolume::builder(0.001).build();
 /// # let interaction_model = Rigid(Zero);
 /// # let macrostate = ();
-/// integration_method.integrate_translation_with_filter(&mut microstate, &macrostate, &interaction_model, |b| b.tag < 2);
+/// integration_method.integrate_translation_and_rotation_with_filter(&mut microstate, &macrostate, &interaction_model, |b| b.tag < 2);
 /// microstate.increment_step();
 /// # Ok(())
 /// # }
