@@ -28,7 +28,7 @@ use crate::{RotationalMotion, TranslationalMotion};
 ///
 /// Brownian dynamics simulate Langevin equations of motion in
 /// the overdamped or diffusive limit, where particle motion is dominated by
-/// thermal fluctuations ("Brownian kicks") rather than classical Newtonian
+/// thermal fluctuations (Brownian kicks) rather than classical Newtonian
 /// dynamics. Position and orientation are still coupled to force and torque,
 /// but momentum and angular momentum are not, being drawn instead from a
 /// thermal distribution represented by the macrostate.

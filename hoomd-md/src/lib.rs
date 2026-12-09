@@ -329,7 +329,7 @@
 //! The difference between the scientific macrostate and the *hoomd-rs*
 //! macrostate is that the latter stores the *set points* for macroscopic
 //! quantities, rather than their instantaneous values. In Rust terms, the
-//! macrostate "owns" these set points, which are "borrowed" by various other
+//! macrostate *owns* these set points, which are *borrowed* by various other
 //! objects that operate on the microstate. For example, the [`Isothermal`]
 //! macrostate type owns a temperature set point. During integration that
 //! set point is borrowed by the thermostat, which rescales quantities in the

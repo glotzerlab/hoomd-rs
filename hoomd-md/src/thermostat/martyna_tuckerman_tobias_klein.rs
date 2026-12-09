@@ -18,8 +18,8 @@ use hoomd_utility::valid::PositiveReal;
 /// [Tuckerman et al. 2006]. This algorithm adds a new degree of freedom whose
 /// dynamics are tuned to constrain the system's evolution such that its other
 /// degrees of freedom sample a constant temperature ensemble. Motion in the new
-/// degree of freedom is quantified through an extended "position" $`\eta`$ and
-/// an extended "momentum" $`\xi`$.
+/// degree of freedom is quantified through an extended position $`\eta`$ and
+/// an extended momentum $`\xi`$.
 ///
 /// [Nosé 1984]: https://doi.org/10.1063/1.447334
 /// [Hoover 1985]: https://doi.org/10.1103/PhysRevA.31.1695
