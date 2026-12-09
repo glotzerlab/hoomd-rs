@@ -40,6 +40,7 @@
 
 * `[documentation]`: Fixed rendering of KaTeX equations in sections that are closed by default (#520).
 * `[hoomd-manifold]`: Sample `SphericalDisk<4>` uniformly in volume, independent of the disk center (#487).
+* `[hoomd-md]`: `ConstantVolume` now properly thermostats when applied to a subset of the bodies (#520).
 * `[hoomd-spatial]`: Correct conversion from geodesic distances to Euclidean chord distances in `SphericalVecCell` (#487).
 
 ## 1.5.1 (2026-12-02)

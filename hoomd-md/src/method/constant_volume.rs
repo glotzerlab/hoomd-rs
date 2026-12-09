@@ -355,7 +355,8 @@ pub(crate) fn integrate_translation_half_step_two_with_filter<V, B, S, X, C, TT,
             );
     }
 
-    let (kinetic_energy, degrees_of_freedom) = microstate.translational_kinetic_energy();
+    let (kinetic_energy, degrees_of_freedom) =
+        microstate.translational_kinetic_energy_with_filter(&should_integrate_body);
     let rescaling_factor = translational_thermostat.integrate_half_step_two(
         &mut rng,
         macrostate,
