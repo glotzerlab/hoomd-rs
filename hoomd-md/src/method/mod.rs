@@ -10,11 +10,11 @@ pub use constant_volume::{ConstantVolume, ConstantVolumeBuilder};
 
 use hoomd_microstate::property::RotationalMotionTypes;
 use hoomd_vector::{Angle, Cartesian, InnerProduct, Quaternion, Rotate, Rotation, Versor, Wedge};
-pub mod langevin;
-pub use langevin::Langevin;
+mod langevin;
+pub use {langevin::Langevin, langevin::DragAndRandomTorque};
 
-pub mod brownian;
-pub use brownian::Brownian;
+mod brownian;
+pub use {brownian::Brownian, brownian::BrownianIntegrateRotation};
 
 /// Symplectically integrate rotational degrees of freedom.
 ///
