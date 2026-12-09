@@ -141,7 +141,7 @@ where
             .expect("normal distribution should be valid")
             .sample(rng);
 
-        let random_gamma = if degrees_of_freedom > 0 {
+        let random_gamma = if degrees_of_freedom > 1 {
             2.0 * Gamma::new((degrees_of_freedom as f64 - 1.0) / 2.0, 1.0)
                 .expect("gamma distribution should be valid")
                 .sample(rng)
@@ -188,6 +188,23 @@ mod tests {
 
         check!(bussi.tau == tau);
         check!(bussi.energy() == 0.0);
+    }
+
+    #[test]
+    fn single_rotational_degree_of_freedom() {
+        let mut bussi = Bussi::new(0.0);
+        let macrostate = Isothermal { temperature: 2.0 };
+        let mut rng = StdRng::seed_from_u64(0);
+        let mut reference_rng = StdRng::seed_from_u64(0);
+        let normal: f64 = Normal::new(0.0, 1.0).unwrap().sample(&mut reference_rng);
+
+        // With instantaneous thermalization, the rotor's final energy is kT n² / 2.
+        let kinetic_energy = 3.0;
+        let alpha = bussi.integrate_half_step_one(&mut rng, &macrostate, 0.01, kinetic_energy, 1);
+        approxim::assert_relative_eq!(
+            kinetic_energy * alpha.powi(2),
+            macrostate.temperature * normal.powi(2) / 2.0
+        );
     }
 
     #[test]
