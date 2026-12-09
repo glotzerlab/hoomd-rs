@@ -18,7 +18,9 @@ use hoomd_interaction::{
 };
 use hoomd_mc::{Sweep, Translate};
 use hoomd_md::{
-    ThermalizeMomentum, TranslationalMotion, ZeroCenterMomentum, method::ConstantVolume,
+    TranslationalMotion,
+    method::ConstantVolume,
+    modify::{ThermalizeMomentum, ZeroCenterMomentum},
     thermostat::Bussi,
 };
 use hoomd_microstate::{

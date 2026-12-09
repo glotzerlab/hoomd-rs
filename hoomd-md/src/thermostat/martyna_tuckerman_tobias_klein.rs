@@ -162,7 +162,7 @@ impl MartynaTuckermanTobiasKlein {
     ///
     /// ```
     /// use hoomd_md::{
-    ///     TranslationalKineticEnergy, thermostat::MartynaTuckermanTobiasKlein,
+    ///     compute::TranslationalKineticEnergy, thermostat::MartynaTuckermanTobiasKlein,
     /// };
     /// use hoomd_microstate::{
     ///     Body, Microstate,
@@ -358,7 +358,7 @@ mod tests {
     use super::*;
     use assert2::check;
 
-    use crate::TranslationalKineticEnergy;
+    use crate::compute::TranslationalKineticEnergy;
     use hoomd_microstate::{
         Body, Microstate,
         property::{DynamicPoint, Point},

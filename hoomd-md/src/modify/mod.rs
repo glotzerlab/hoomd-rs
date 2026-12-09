@@ -5,10 +5,13 @@
 
 use hoomd_microstate::{Body, Tagged};
 
-pub mod thermalize_angular_momentum;
+mod thermalize_angular_momentum;
 mod thermalize_momentum;
-pub mod zero_center_angular_momentum;
+mod zero_center_angular_momentum;
 mod zero_center_momentum;
+
+pub use thermalize_angular_momentum::ThermalizeRotation;
+pub use zero_center_angular_momentum::ZeroCenterRotation;
 
 /// Draw random momenta from a thermal distribution.
 ///
@@ -32,7 +35,7 @@ mod zero_center_momentum;
 /// # Example
 ///
 /// ```
-/// use hoomd_md::ThermalizeMomentum;
+/// use hoomd_md::modify::ThermalizeMomentum;
 /// use hoomd_microstate::{
 ///     Body, Microstate,
 ///     property::{DynamicPoint, Point},
@@ -89,7 +92,7 @@ pub trait ThermalizeMomentum<B, S> {
 /// # Example
 ///
 /// ```
-/// use hoomd_md::ZeroCenterMomentum;
+/// use hoomd_md::modify::ZeroCenterMomentum;
 /// use hoomd_microstate::{
 ///     Body, Microstate,
 ///     property::{DynamicPoint, Point},
@@ -148,12 +151,12 @@ pub trait ZeroCenterMomentum<B, S> {
 /// To extend this functionality to a new spatial representation, implement
 /// [`ZeroCenterRotation`] on your position and momentum type.
 ///
-/// [`ZeroCenterRotation`]: crate::modify::zero_center_angular_momentum::ZeroCenterRotation
+/// [`ZeroCenterRotation`]: crate::modify::ZeroCenterRotation
 ///
 /// # Example
 ///
 /// ```
-/// use hoomd_md::ZeroCenterAngularMomentum;
+/// use hoomd_md::modify::ZeroCenterAngularMomentum;
 /// use hoomd_microstate::{
 ///     Body, Microstate,
 ///     property::{DynamicPoint, Point},
@@ -208,12 +211,12 @@ pub trait ZeroCenterAngularMomentum<B, S> {
 /// functionality to a new spatial representation, implement
 /// [`ThermalizeRotation`] on your orientation type.
 ///
-/// [`ThermalizeRotation`]: crate::modify::thermalize_angular_momentum::ThermalizeRotation
+/// [`ThermalizeRotation`]: crate::modify::ThermalizeRotation
 ///
 /// # Example
 ///
 /// ```
-/// use hoomd_md::ThermalizeAngularMomentum;
+/// use hoomd_md::modify::ThermalizeAngularMomentum;
 /// use hoomd_microstate::{
 ///     Body, Microstate,
 ///     property::{DynamicOrientedPoint, Point},

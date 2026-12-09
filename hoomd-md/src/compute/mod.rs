@@ -7,7 +7,9 @@ use hoomd_microstate::{Body, Tagged};
 
 mod translational_kinetic_energy;
 
-pub mod rotational_kinetic_energy;
+mod rotational_kinetic_energy;
+
+pub use rotational_kinetic_energy::BodyRotationalKineticEnergy;
 
 /// Compute the translational kinetic energy of bodies in a microstate.
 ///
@@ -36,7 +38,7 @@ pub mod rotational_kinetic_energy;
 /// # Example
 ///
 /// ```
-/// use hoomd_md::TranslationalKineticEnergy;
+/// use hoomd_md::compute::TranslationalKineticEnergy;
 /// use hoomd_microstate::{
 ///     Body, Microstate,
 ///     property::{DynamicPoint, Point},
@@ -110,12 +112,12 @@ pub trait TranslationalKineticEnergy<B, S> {
 /// representation, implement [`BodyRotationalKineticEnergy`] on your orientation
 /// type.
 ///
-/// [`BodyRotationalKineticEnergy`]: crate::compute::rotational_kinetic_energy::BodyRotationalKineticEnergy
+/// [`BodyRotationalKineticEnergy`]: crate::compute::BodyRotationalKineticEnergy
 ///
 /// # Example
 ///
 /// ```
-/// use hoomd_md::RotationalKineticEnergy;
+/// use hoomd_md::compute::RotationalKineticEnergy;
 /// use hoomd_microstate::{
 ///     Body, Microstate,
 ///     property::{DynamicOrientedPoint, Point},

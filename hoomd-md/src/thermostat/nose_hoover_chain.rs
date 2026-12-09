@@ -132,7 +132,9 @@ impl<const N: usize> NoséHooverChain<N> {
     /// # Example
     ///
     /// ```
-    /// use hoomd_md::{TranslationalKineticEnergy, thermostat::NoséHooverChain};
+    /// use hoomd_md::{
+    ///     compute::TranslationalKineticEnergy, thermostat::NoséHooverChain,
+    /// };
     /// use hoomd_microstate::{
     ///     Body, Microstate,
     ///     property::{DynamicPoint, Point},
@@ -397,7 +399,7 @@ mod tests {
     use super::*;
     use assert2::check;
 
-    use crate::TranslationalKineticEnergy;
+    use crate::compute::TranslationalKineticEnergy;
     use hoomd_microstate::{
         Body, Microstate,
         property::{DynamicPoint, Point},

@@ -356,9 +356,9 @@
 //!
 //! # Prepare the microstate
 //!
-//! Use [`ThermalizeMomentum`] and [`ThermalizeAngularMomentum`] to set body
-//! momenta to match a thermal distribution. Then use [`ZeroCenterMomentum`] and
-//! [`ZeroCenterAngularMomentum`] to remove effective motion of the system's
+//! Use [`modify::ThermalizeMomentum`] and [`modify::ThermalizeAngularMomentum`] to set body
+//! momenta to match a thermal distribution. Then use [`modify::ZeroCenterMomentum`] and
+//! [`modify::ZeroCenterAngularMomentum`] to remove effective motion of the system's
 //! center of mass.
 //!
 //! These traits are implemented directly on [`Microstate`], so their methods
@@ -405,9 +405,9 @@
 //!
 //! # Compute properties of the microstate
 //!
-//! Use [`TranslationalKineticEnergy`] to compute the translational kinetic
+//! Use [`compute::TranslationalKineticEnergy`] to compute the translational kinetic
 //! energy and count the corresponding translational degrees of freedom
-//! in the microstate. [`RotationalKineticEnergy`] does the same for
+//! in the microstate. [`compute::RotationalKineticEnergy`] does the same for
 //! rotational degrees of freedom.
 //!
 //! As with the [modifiers], the compute traits are implemented directly on
@@ -499,12 +499,8 @@ pub mod method;
 pub mod thermostat;
 
 pub mod compute;
-pub use compute::{RotationalKineticEnergy, TranslationalKineticEnergy};
 
 pub mod modify;
-pub use modify::{
-    ThermalizeAngularMomentum, ThermalizeMomentum, ZeroCenterAngularMomentum, ZeroCenterMomentum,
-};
 
 mod update_net_force;
 pub use update_net_force::{UpdateNetForceAndVirial, UpdateNetForceVirialAndTorque};
@@ -555,7 +551,7 @@ pub trait Thermostat<M> {
 /// ```
 /// # use hoomd_microstate::{Body, Microstate, property::{DynamicPoint, Point}};
 /// # use hoomd_vector::Cartesian;
-/// # use hoomd_md::{ThermalizeMomentum, TranslationalMotion, method::ConstantVolume};
+/// # use hoomd_md::{TranslationalMotion, method::ConstantVolume, modify::ThermalizeMomentum};
 /// # use hoomd_interaction::{Rigid, Zero};
 /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
 /// # let mut microstate = Microstate::builder()
@@ -588,7 +584,7 @@ pub trait Thermostat<M> {
 /// ```
 /// # use hoomd_microstate::{Body, Microstate, property::{DynamicPoint, Point}};
 /// # use hoomd_vector::Cartesian;
-/// # use hoomd_md::{ThermalizeMomentum, TranslationalMotion, method::ConstantVolume};
+/// # use hoomd_md::{TranslationalMotion, method::ConstantVolume, modify::ThermalizeMomentum};
 /// # use hoomd_interaction::{Rigid, Zero};
 /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
 /// # let mut microstate = Microstate::builder()
@@ -625,7 +621,7 @@ pub trait Thermostat<M> {
 /// ```
 /// # use hoomd_microstate::{Body, Microstate, property::{DynamicPoint, Point}};
 /// # use hoomd_vector::Cartesian;
-/// # use hoomd_md::{UpdateNetForceAndVirial, ThermalizeMomentum, TranslationalMotion, method::ConstantVolume};
+/// # use hoomd_md::{UpdateNetForceAndVirial, TranslationalMotion, method::ConstantVolume, modify::ThermalizeMomentum};
 /// # use hoomd_interaction::{Rigid, Zero};
 /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
 /// # let mut microstate = Microstate::builder()
@@ -766,7 +762,7 @@ pub trait TranslationalMotion<B, S, X, C, M> {
 /// ```
 /// # use hoomd_microstate::{Body, Microstate, property::{DynamicOrientedPoint, Point}};
 /// # use hoomd_vector::{Angle, Cartesian};
-/// # use hoomd_md::{ThermalizeMomentum, RotationalMotion, TranslationalMotion, method::ConstantVolume};
+/// # use hoomd_md::{RotationalMotion, TranslationalMotion, method::ConstantVolume, modify::ThermalizeMomentum};
 /// # use hoomd_interaction::{Rigid, Zero};
 /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
 /// # let mut microstate = Microstate::builder()
@@ -801,7 +797,7 @@ pub trait TranslationalMotion<B, S, X, C, M> {
 /// ```
 /// # use hoomd_microstate::{Body, Microstate, property::{DynamicOrientedPoint, Point}};
 /// # use hoomd_vector::{Angle, Cartesian};
-/// # use hoomd_md::{ThermalizeMomentum, RotationalMotion, TranslationalMotion, method::ConstantVolume};
+/// # use hoomd_md::{RotationalMotion, TranslationalMotion, method::ConstantVolume, modify::ThermalizeMomentum};
 /// # use hoomd_interaction::{Rigid, Zero};
 /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
 /// # let mut microstate = Microstate::builder()
@@ -848,7 +844,7 @@ pub trait TranslationalMotion<B, S, X, C, M> {
 /// ```
 /// # use hoomd_microstate::{Body, Microstate, property::{DynamicOrientedPoint, Point}};
 /// # use hoomd_vector::{Angle, Cartesian};
-/// # use hoomd_md::{UpdateNetForceVirialAndTorque, ThermalizeMomentum, RotationalMotion, TranslationalMotion, method::ConstantVolume};
+/// # use hoomd_md::{UpdateNetForceVirialAndTorque, RotationalMotion, TranslationalMotion, method::ConstantVolume, modify::ThermalizeMomentum};
 /// # use hoomd_interaction::{Rigid, Zero};
 /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
 /// # let mut microstate = Microstate::builder()

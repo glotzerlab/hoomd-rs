@@ -9,8 +9,10 @@ use hoomd_simulation::macrostate::Temperature;
 use rand::{Rng, distr::Distribution};
 
 use crate::{
-    RotationalKineticEnergy, RotationalMotion, TranslationalKineticEnergy, TranslationalMotion,
-    method::SymplecticIntegrateRotation, thermostat::NoThermostat,
+    RotationalMotion, TranslationalMotion,
+    compute::{RotationalKineticEnergy, TranslationalKineticEnergy},
+    method::SymplecticIntegrateRotation,
+    thermostat::NoThermostat,
 };
 use hoomd_microstate::{
     Body, Microstate, SiteKey, Tagged, Transform,

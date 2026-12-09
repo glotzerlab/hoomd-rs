@@ -7,8 +7,10 @@ use serde::{Deserialize, Serialize};
 use std::ops::MulAssign;
 
 use crate::{
-    RotationalKineticEnergy, RotationalMotion, Thermostat, TranslationalKineticEnergy,
-    TranslationalMotion, method::SymplecticIntegrateRotation, thermostat::NoThermostat,
+    RotationalMotion, Thermostat, TranslationalMotion,
+    compute::{RotationalKineticEnergy, TranslationalKineticEnergy},
+    method::SymplecticIntegrateRotation,
+    thermostat::NoThermostat,
 };
 use hoomd_microstate::{
     Body, Microstate, SiteKey, Tagged, Transform,
