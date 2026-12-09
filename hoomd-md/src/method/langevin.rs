@@ -429,6 +429,7 @@ where
         macrostate: &M,
         should_integrate_body: F,
     ) {
+        *microstate.conserved_degrees_of_freedom_mut() = 0;
         let (kinetic_energy, degrees_of_freedom) =
             microstate.translational_kinetic_energy_with_filter(&should_integrate_body);
 

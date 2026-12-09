@@ -442,3 +442,57 @@ impl SymplecticIntegrateRotation for Versor {
         *angular_momentum = ((q.conjugate() * p) * 0.5).vector;
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::TranslationalMotion;
+    use hoomd_interaction::{Rigid, Zero};
+    use hoomd_microstate::{
+        Body, Microstate, SiteKey,
+        boundary::Open,
+        property::{DynamicPoint, Point},
+    };
+    use hoomd_simulation::macrostate::Isothermal;
+    use hoomd_spatial::AllPairs;
+    use rstest::rstest;
+
+    #[rstest]
+    #[case::langevin(Langevin { delta_t: 0.001 })]
+    #[case::brownian(Brownian { delta_t: 0.001 })]
+    fn stochastic_methods_reset_conserved_degrees_of_freedom<T>(
+        #[case] mut method: T,
+        #[values(0, 1, 2)] selected_bodies: usize,
+    ) -> anyhow::Result<()>
+    where
+        T: TranslationalMotion<
+                DynamicPoint<Cartesian<3>>,
+                Point<Cartesian<3>>,
+                AllPairs<SiteKey>,
+                Open,
+                Isothermal,
+            >,
+    {
+        let mut microstate = Microstate::builder()
+            .bodies([
+                Body::single_site(DynamicPoint::default(), Point::default()),
+                Body::single_site(DynamicPoint::default(), Point::default()),
+            ])
+            .try_build()?;
+        let interaction_model = Rigid(Zero);
+        let mut constant_volume = ConstantVolume::builder(0.001).build();
+        constant_volume.integrate_translation(&mut microstate, &(), &interaction_model);
+        microstate.increment_step();
+        assert_eq!(microstate.conserved_degrees_of_freedom(), 3);
+
+        method.integrate_translation_with_filter(
+            &mut microstate,
+            &Isothermal { temperature: 1.0 },
+            &interaction_model,
+            |body| body.tag < selected_bodies,
+        );
+
+        assert_eq!(microstate.conserved_degrees_of_freedom(), 0);
+        Ok(())
+    }
+}

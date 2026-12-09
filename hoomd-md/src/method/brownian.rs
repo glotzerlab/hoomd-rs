@@ -291,7 +291,7 @@ where
     ///    \lang \vec{F}_R \rang = \vec{0}
     ///    ```
     ///
-    ///    and normally distributed, with a variance of
+    ///    and each component is uniformly distributed, with a variance of
     ///
     ///    ```math
     ///    \lang \vec{F}_{R,j} \cdot \vec{F}_{R,j} \rang = 2 k T \gamma / \Delta t
@@ -334,6 +334,7 @@ where
         macrostate: &M,
         should_integrate_body: F,
     ) {
+        *microstate.conserved_degrees_of_freedom_mut() = 0;
         let mut rng = microstate.counter().make_rng();
 
         for body_index in 0..microstate.bodies().len() {
