@@ -183,7 +183,7 @@ impl Langevin {
             if !should_update_body(body) {
                 continue;
             }
-            let mut body_properties = body.item.properties.clone();
+            let body_properties = &body.item.properties;
 
             // Calculate the drag force
             let g = body_properties.drag();
@@ -197,14 +197,8 @@ impl Langevin {
             let f_rand =
                 Cartesian::<N>::from(core::array::from_fn(|_| magnitude * uniform.sample(rng)));
 
-            *body_properties.net_force_mut() += f_drag + f_rand;
-
-            microstate
-                .update_body_properties(body_index, body_properties)
-                .expect(
-                    "Bodies and sites should remain in simulation boundary.\n
-                Add interactions that prevent sites from moving outside the boundary.",
-                );
+            let net_force = *body_properties.net_force() + (f_drag + f_rand);
+            microstate.set_body_net_force(body_index, net_force);
         }
     }
 }
@@ -329,10 +323,6 @@ impl Langevin {
     /// direction of motion. Random torques are uniform and have magnitudes that
     /// scale with drag and temperature. For details, see [above](Langevin).
     #[inline]
-    #[expect(
-        clippy::missing_panics_doc,
-        reason = "the panic will never occur as body positions are not modified"
-    )]
     pub fn apply_drag_and_random_torques<
         V,
         R,
@@ -371,7 +361,7 @@ impl Langevin {
             if !should_update_body(body) {
                 continue;
             }
-            let mut body_properties = body.item.properties.clone();
+            let body_properties = &body.item.properties;
 
             let (torque_drag_body, torque_random_body) =
                 <R as DragAndRandomTorque>::drag_and_random_torque(
@@ -387,14 +377,8 @@ impl Langevin {
             let torque_system = body_properties
                 .orientation()
                 .rotate(&(torque_drag_body + torque_random_body));
-            *body_properties.net_torque_mut() += torque_system;
-
-            microstate
-                .update_body_properties(body_index, body_properties)
-                .expect(
-                    "Bodies and sites should remain in simulation boundary.\n
-                Add interactions that prevent sites from moving outside the boundary.",
-                );
+            let net_torque = *body_properties.net_torque() + torque_system;
+            microstate.set_body_net_torque(body_index, net_torque);
         }
     }
 }
