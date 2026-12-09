@@ -8,8 +8,8 @@ use serde::{Deserialize, Serialize};
 use super::{UnivariateEnergy, UnivariateForce};
 
 /// Smoothly shift a potential (and its force) to 0 at some `r_cut`, beginning
-/// at `r_smooth`. The smoothed potential or force is the product of the
-/// original univariate function $`f(r)`$ and the smoothing function $`S(r)`$
+/// at `r_smooth`. The smoothed potential is the product of the original
+/// univariate function $`f(r)`$ and the smoothing function $`S(r)`$
 ///
 /// ```math
 /// U(r) = S(r) \cdot f(r)
