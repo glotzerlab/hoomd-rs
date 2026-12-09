@@ -34,8 +34,8 @@ use hoomd_utility::valid::PositiveReal;
 /// The dynamics of the new degrees of freedom are tuned through the parameter
 /// `tau`, which represents a coupling constant that is applied to each
 /// ensemble, somewhat analogously to the spring constant in a system of a
-/// piston attached to a spring. Values that are too high can cause abrupt
-/// fluctuations in the kinetic temperature, while values that are too low can
+/// piston attached to a spring. Values that are too low can cause abrupt
+/// fluctuations in the kinetic temperature, while values that are too high can
 /// cause excessive equilibration time. The recommended value for most systems
 /// is $` 100 \Delta t `$.
 ///

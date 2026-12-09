@@ -387,9 +387,7 @@
 //! The integration schemes for translational and rotational motion are bound
 //! to the types that represent position and orientation. Extending these
 //! integration schemes to new forms of spatial representation, such as
-//! [`Minkowski`] space, is made possible by Rust's system of trait bounds.
-//!
-//! [`Minkowski`]: hoomd_manifold::Minkowski
+//! curved space, is made possible by Rust's system of trait bounds.
 //!
 //! **For translational integration**, the given implementations are suitable
 //! for any [`InnerProduct`] vector space (in the case of [`ConstantVolume`]),
@@ -861,6 +859,8 @@ pub trait TranslationalMotion<B, S, X, C, M> {
 /// [`integrate_translation_and_rotation_with_filter`]: Self::integrate_translation_and_rotation_with_filter
 /// [`integrate_rotation_half_step_one_with_filter`]: Self::integrate_rotation_half_step_one_with_filter
 /// [`integrate_rotation_half_step_two_with_filter`]: Self::integrate_rotation_half_step_two_with_filter
+/// [`integrate_translation_half_step_one_with_filter`]: TranslationalMotion::integrate_translation_half_step_one_with_filter
+/// [`integrate_translation_half_step_two_with_filter`]: TranslationalMotion::integrate_translation_half_step_two_with_filter
 /// [`Orientation`]: hoomd_microstate::property::Orientation
 /// [`AngularMomentum`]: hoomd_microstate::property::AngularMomentum
 pub trait RotationalMotion<R, B, S, X, C, M> {

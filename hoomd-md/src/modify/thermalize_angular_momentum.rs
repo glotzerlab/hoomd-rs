@@ -20,7 +20,7 @@ use rand_distr::{Distribution, Normal};
 /// represent orientation and its associated quantities: angular momentum and
 /// moment of inertia. Implement this trait on a type that represents body
 /// orientation to make a [`Microstate`] containing such bodies compatible with
-/// with [`ThermalizeAngularMomentum`].
+/// [`ThermalizeAngularMomentum`].
 pub trait ThermalizeRotation: RotationalMotionTypes {
     /// Draw a new angular momentum from the thermal distribution.
     fn thermalize<R: Rng + ?Sized>(
