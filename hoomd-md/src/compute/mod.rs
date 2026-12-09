@@ -106,11 +106,11 @@ pub trait TranslationalKineticEnergy<B, S> {
 /// The procedure for computing rotational kinetic energy (and degrees of
 /// freedom) is bound directly to the type that represents orientation. (For
 /// details on existing implementations, see the implementation section for
-/// [`AggregateEnergyRotation`].) To extend this functionality to a new spatial
-/// representation, implement [`AggregateEnergyRotation`] on your orientation
+/// [`BodyRotationalKineticEnergy`].) To extend this functionality to a new spatial
+/// representation, implement [`BodyRotationalKineticEnergy`] on your orientation
 /// type.
 ///
-/// [`AggregateEnergyRotation`]: crate::compute::rotational_kinetic_energy::AggregateEnergyRotation
+/// [`BodyRotationalKineticEnergy`]: crate::compute::rotational_kinetic_energy::BodyRotationalKineticEnergy
 ///
 /// # Example
 ///

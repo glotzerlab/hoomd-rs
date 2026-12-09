@@ -10,47 +10,47 @@ use hoomd_microstate::{
 };
 use hoomd_vector::{Angle, Versor};
 
-/// Aggregate rotational kinetic energy (and degrees of freedom).
+/// Compute the rotational kinetic energy (and degrees of freedom) of a single body.
 ///
-/// This trait binds the aggregation scheme to the type that represents
+/// This trait binds the per-body computation to the type that represents
 /// orientation. Implement this trait on a type that represents body orientation
 /// to make a [`Microstate`] containing such bodies compatible with
 /// [`RotationalKineticEnergy`].
 ///
 /// [`Microstate`]: hoomd_microstate::Microstate
-pub trait AggregateEnergyRotation: RotationalMotionTypes {
+pub trait BodyRotationalKineticEnergy: RotationalMotionTypes {
     /// Return the contribution of a single body to the system's rotational kinetic energy (and degrees of freedom).
-    fn energy_and_dof_per_body(
+    fn body_rotational_kinetic_energy(
         moment_of_inertia: &Self::MomentOfInertia,
         angular_momentum: &Self::AngularMomentum,
     ) -> (f64, usize);
 }
 
-///  Aggregation for bodies in 2-dimensional cartesian space.
-impl AggregateEnergyRotation for Angle {
+/// Compute rotational kinetic energy for a body in 2-dimensional cartesian space.
+impl BodyRotationalKineticEnergy for Angle {
     /// Return the contribution of a single body to the system's rotational kinetic energy (and degrees of freedom).
     ///
     /// In 2-dimensional cartesian space, each body has either 0 rotational
     /// degrees of freedom (when $` I = 0 `$) or 1 (when $` I \ne 0 `$). The
-    /// total number of rotational degrees of freedom is given by
+    /// number of rotational degrees of freedom for one body is given by
     ///
     /// ```math
-    /// N_{rot} = \sum_{i \in \mathrm{selection}} \left| I_i \ne 0 \right|
+    /// N_{rot} = \left| I \ne 0 \right|
     /// ```
     ///
     /// where $` \left| \right| `$ is the [Iverson bracket].
     ///
     /// [Iverson bracket]: https://en.wikipedia.org/wiki/Iverson_bracket
     ///
-    /// The total rotational kinetic energy is given by
+    /// The body's rotational kinetic energy is given by
     ///
     /// ```math
-    /// K_{rot} = \sum_{i \in \mathrm{selection}} \frac{L_i^2}{2 I_i}
+    /// K_{rot} = \frac{L^2}{2 I}
     /// ```
     ///
-    /// ignoring bodies for which $` I_i = 0 `$.
+    /// returning zero when $` I = 0 `$.
     #[inline]
-    fn energy_and_dof_per_body(
+    fn body_rotational_kinetic_energy(
         moment_of_inertia: &Self::MomentOfInertia,
         angular_momentum: &Self::AngularMomentum,
     ) -> (f64, usize) {
@@ -62,28 +62,28 @@ impl AggregateEnergyRotation for Angle {
     }
 }
 
-///  Aggregation for bodies in 3-dimensional cartesian space.
-impl AggregateEnergyRotation for Versor {
+/// Compute rotational kinetic energy for a body in 3-dimensional cartesian space.
+impl BodyRotationalKineticEnergy for Versor {
     /// Return the contribution of a single body to the system's rotational kinetic energy (and degrees of freedom).
     ///
     /// In 3-dimensional cartesian space, each body has 0 to 3 rotational
     /// degrees of freedom, depending on the number of non-zero components of
-    /// the body's diagonalized moment of inertia. The total number of
+    /// the body's diagonalized moment of inertia. The number of
     /// rotational degrees of freedom is given by
     ///
     /// ```math
-    /// N_{rot} = \sum_{i \in \mathrm{selection}} \left| I_{xx,i} \ne 0 \right| + \left| I_{yy,i} \ne 0 \right| + \left| I_{zz,i} \ne 0 \right|
+    /// N_{rot} = \left| I_{xx} \ne 0 \right| + \left| I_{yy} \ne 0 \right| + \left| I_{zz} \ne 0 \right|
     /// ```
     ///
-    /// The total rotational kinetic energy is given by
+    /// The body's rotational kinetic energy is given by
     ///
     /// ```math
-    /// K_{rot} = \sum_{i \in \mathrm{selection}}\frac{L_{x,i}^2}{2I_{xx,i}} + \frac{L_{y,i}^2}{2I_{yy,i}} + \frac{L_{z,i}^2}{2I_{zz,i}}
+    /// K_{rot} = \frac{L_x^2}{2I_{xx}} + \frac{L_y^2}{2I_{yy}} + \frac{L_z^2}{2I_{zz}}
     /// ```
     ///
-    /// ignoring terms for which $` I_{jj,i} = 0 `$.
+    /// ignoring terms for which $` I_{jj} = 0 `$.
     #[inline]
-    fn energy_and_dof_per_body(
+    fn body_rotational_kinetic_energy(
         moment_of_inertia: &Self::MomentOfInertia,
         angular_momentum: &Self::AngularMomentum,
     ) -> (f64, usize) {
@@ -102,7 +102,7 @@ impl AggregateEnergyRotation for Versor {
 
 impl<B, S, X, C> RotationalKineticEnergy<B, S> for Microstate<B, S, X, C>
 where
-    B: Orientation<Rotation: AggregateEnergyRotation>
+    B: Orientation<Rotation: BodyRotationalKineticEnergy>
         + MomentOfInertia<MomentOfInertia = <B::Rotation as RotationalMotionTypes>::MomentOfInertia>
         + AngularMomentum<AngularMomentum = <B::Rotation as RotationalMotionTypes>::AngularMomentum>,
 {
@@ -116,7 +116,7 @@ where
             .filter(|&body| should_sum_body(body))
             .fold((0.0, 0), |(cum_total, cum_count), body| {
                 let (total, count) =
-                    <B::Rotation as AggregateEnergyRotation>::energy_and_dof_per_body(
+                    <B::Rotation as BodyRotationalKineticEnergy>::body_rotational_kinetic_energy(
                         body.item.properties.moment_of_inertia(),
                         body.item.properties.angular_momentum(),
                     );
