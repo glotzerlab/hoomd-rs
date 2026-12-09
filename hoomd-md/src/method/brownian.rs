@@ -138,17 +138,17 @@ impl BrownianIntegrateRotation for Angle {
         temperature: f64,
         rng: &mut R,
     ) {
+        if *moment_of_inertia == 0.0 {
+            *angular_momentum = 0.0;
+            return;
+        }
+
         // Pick a random torque in the body frame
         let normal = Normal::new(0.0, (2.0 * rotational_drag * temperature / delta_t).sqrt())
             .expect("normal distribution should be valid");
-        let t_rand = if *moment_of_inertia == 0.0 {
-            0.0
-        } else {
-            normal.sample(rng)
-        };
+        let t_rand = normal.sample(rng);
 
         // Update orientation using the net and random torques
-        // TODO: check math (HOOMD-blue had this all in quaternion form)
         let dq_dt = (t_rand + net_torque) / rotational_drag;
         let current_theta = orientation.theta;
         let new_theta = current_theta + (dq_dt * delta_t);
@@ -157,11 +157,7 @@ impl BrownianIntegrateRotation for Angle {
         // Pick a new random angular momentum
         let normal = Normal::new(0.0, (moment_of_inertia * temperature).sqrt())
             .expect("normal distribution should be valid");
-        *angular_momentum = if *moment_of_inertia == 0.0 {
-            0.0
-        } else {
-            normal.sample(rng)
-        };
+        *angular_momentum = normal.sample(rng);
     }
 }
 
@@ -228,24 +224,31 @@ impl BrownianIntegrateRotation for Versor {
         temperature: f64,
         rng: &mut R,
     ) {
+        if moment_of_inertia.iter().all(|&inertia| inertia == 0.0) {
+            *angular_momentum = Cartesian::default();
+            return;
+        }
+
         // Pick a random torque in the body frame
         let t_rand = Cartesian::<3>::from(from_fn(|i| {
+            if moment_of_inertia[i] == 0.0 {
+                return 0.0;
+            }
             let normal = Normal::new(
                 0.0,
                 (2.0 * rotational_drag[i] * temperature / delta_t).sqrt(),
             )
             .expect("normal distribution should be valid");
-            let is_zero = if moment_of_inertia[i] == 0.0 {
-                0.0
-            } else {
-                1.0
-            };
-            normal.sample(rng) * is_zero
+            normal.sample(rng)
         }));
 
         let torque_body = orientation.inverted().rotate(net_torque);
         let angular_velocity_body = Cartesian::<3>::from(from_fn(|i| {
-            (t_rand[i] + torque_body[i]) / rotational_drag[i]
+            if moment_of_inertia[i] == 0.0 {
+                0.0
+            } else {
+                (t_rand[i] + torque_body[i]) / rotational_drag[i]
+            }
         }));
         *orientation = (*orientation.get()
             + (*orientation.get() * Quaternion::pure(angular_velocity_body) * 0.5 * delta_t))
@@ -253,14 +256,12 @@ impl BrownianIntegrateRotation for Versor {
 
         // Pick a new random angular momentum
         *angular_momentum = Cartesian::<3>::from(from_fn(|i| {
+            if moment_of_inertia[i] == 0.0 {
+                return 0.0;
+            }
             let normal = Normal::new(0.0, (moment_of_inertia[i] * temperature).sqrt())
                 .expect("normal distribution should be valid");
-            let is_zero = if moment_of_inertia[i] == 0.0 {
-                0.0
-            } else {
-                1.0
-            };
-            normal.sample(rng) * is_zero
+            normal.sample(rng)
         }));
     }
 }
@@ -577,7 +578,7 @@ mod tests {
     fn rotation_skips_zero_inertia_2d() {
         let initial_orientation = Angle::from(0.3);
         let mut orientation = initial_orientation;
-        let mut angular_momentum = 0.0;
+        let mut angular_momentum = 1.0;
         let mut rng = StdRng::seed_from_u64(0);
 
         Angle::step(
@@ -592,29 +593,42 @@ mod tests {
         );
 
         assert_relative_eq!(orientation, initial_orientation, epsilon = 1e-14);
+        assert_eq!(angular_momentum, 0.0);
     }
 
     /// Conventional torque must also be suppressed on inactive body-frame axes.
     #[rstest]
     fn rotation_skips_zero_inertia_3d(
         #[values([0.0; 3], [0.0, 1.0, 1.0])] moment_of_inertia: [f64; 3],
+        #[values(0.0, std::f64::consts::FRAC_PI_2)] angle: f64,
+        #[values(0.0, 1.0)] inactive_drag: f64,
     ) {
-        let mut orientation = Versor::default();
-        let mut angular_momentum = Cartesian::default();
+        let initial_orientation = Quaternion::from([
+            (angle / 2.0).cos(),
+            0.0,
+            0.0,
+            (angle / 2.0).sin(),
+        ])
+        .to_versor()
+        .expect("unit quaternion should be valid");
+        let mut orientation = initial_orientation;
+        let mut angular_momentum = Cartesian::from([1.0, 2.0, 3.0]);
         let mut rng = StdRng::seed_from_u64(0);
+        let torque_system = initial_orientation.rotate(&Cartesian::from([2.0, 0.0, 0.0]));
 
         Versor::step(
             0.1,
-            &Cartesian::from([2.0, 0.0, 0.0]),
+            &torque_system,
             &mut angular_momentum,
             &mut orientation,
             &moment_of_inertia,
-            &[1.0; 3],
+            &[inactive_drag, 1.0, 1.0],
             0.0,
             &mut rng,
         );
 
-        assert_relative_eq!(orientation, Versor::default(), epsilon = 1e-14);
+        assert_relative_eq!(orientation, initial_orientation, epsilon = 1e-14);
+        assert_relative_eq!(angular_momentum, Cartesian::default(), epsilon = 1e-14);
     }
 
     /// Ensure that simple 2D cartesian bodies move around.
