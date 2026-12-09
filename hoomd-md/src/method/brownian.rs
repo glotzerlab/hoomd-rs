@@ -343,7 +343,7 @@ where
             let mut body_properties = body.item.properties.clone();
 
             // Pick a random force
-            let g = *body_properties.drag();
+            let g = body_properties.drag();
             let uniform =
                 Uniform::new_inclusive(-1.0, 1.0).expect("hardcoded distribution should be valid");
             let magnitude = (6.0 * macrostate.temperature() * g / self.delta_t).sqrt();
@@ -431,7 +431,7 @@ where
                 &mut angular_momentum,
                 &mut orientation,
                 body_properties.moment_of_inertia(),
-                body_properties.rotational_drag(),
+                &body_properties.rotational_drag(),
                 *macrostate.temperature(),
                 &mut rng,
             );

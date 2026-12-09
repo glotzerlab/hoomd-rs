@@ -37,13 +37,8 @@ pub(crate) fn drag(input: DeriveInput) -> TokenStream {
     let generated = quote! {
         impl #impl_generics ::hoomd_microstate::property::Drag for #name #ty_generics #where_clause {
             #[inline]
-            fn drag(&self) -> &f64 {
-                &self.drag
-            }
-
-            #[inline]
-            fn drag_mut(&mut self) -> &mut f64 {
-                &mut self.drag
+            fn drag(&self) -> f64 {
+                self.drag
             }
         }
     };

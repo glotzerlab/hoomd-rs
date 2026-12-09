@@ -188,7 +188,7 @@ impl Langevin {
             // Calculate the drag force
             let g = body_properties.drag();
             let v = *body_properties.momentum() / body_properties.mass();
-            let f_drag = v * *g * -1.0;
+            let f_drag = v * g * -1.0;
 
             // Pick a random force
             let magnitude = (6.0 * macrostate.temperature() * g / self.delta_t).sqrt();
@@ -385,7 +385,7 @@ impl Langevin {
             let mut body_properties = body.item.properties.clone();
 
             let (t_drag, t_rand) = <R as DragAndRandomTorque>::drag_and_random_torque(
-                body_properties.rotational_drag(),
+                &body_properties.rotational_drag(),
                 body_properties.moment_of_inertia(),
                 body_properties.angular_momentum(),
                 *macrostate.temperature(),

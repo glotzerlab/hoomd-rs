@@ -39,13 +39,8 @@ pub(crate) fn rotational_drag(input: DeriveInput) -> TokenStream {
             type RotationalDrag = #rotational_drag_type;
 
             #[inline]
-            fn rotational_drag(&self) -> &Self::RotationalDrag {
-                &self.rotational_drag
-            }
-
-            #[inline]
-            fn rotational_drag_mut(&mut self) -> &mut Self::RotationalDrag {
-                &mut self.rotational_drag
+            fn rotational_drag(&self) -> Self::RotationalDrag {
+                self.rotational_drag
             }
         }
     };

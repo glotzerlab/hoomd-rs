@@ -242,13 +242,8 @@ impl<V: Outer> NetVirial for DynamicPoint<V> {
 
 impl<V: Outer> Drag for DynamicPoint<V> {
     #[inline]
-    fn drag(&self) -> &f64 {
-        &self.drag
-    }
-
-    #[inline]
-    fn drag_mut(&mut self) -> &mut f64 {
-        &mut self.drag
+    fn drag(&self) -> f64 {
+        self.drag
     }
 }
 
@@ -299,8 +294,8 @@ mod test {
     fn drag() {
         let mut dynamic_point = DynamicPoint::<Cartesian<2>>::default();
 
-        *dynamic_point.drag_mut() = 2.0;
+        dynamic_point.drag = 2.0;
         assert_eq!(dynamic_point.drag, 2.0);
-        assert_eq!(dynamic_point.drag(), &2.0);
+        assert_eq!(dynamic_point.drag(), 2.0);
     }
 }

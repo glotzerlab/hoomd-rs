@@ -437,10 +437,7 @@ pub trait NetTorque {
 /// The units of [`Drag`] are $` [\mathrm{mass} / \mathrm{time}] `$
 pub trait Drag {
     /// The drag coefficient on this body.
-    fn drag(&self) -> &f64;
-
-    /// The mutable drag coefficient on this body.
-    fn drag_mut(&mut self) -> &mut f64;
+    fn drag(&self) -> f64;
 }
 
 /// A body's rotational drag coefficient.
@@ -455,10 +452,7 @@ pub trait RotationalDrag {
     type RotationalDrag;
 
     /// The rotational drag coefficient(s) on this body.
-    fn rotational_drag(&self) -> &Self::RotationalDrag;
-
-    /// The mutable rotational drag coefficient(s) on this body.
-    fn rotational_drag_mut(&mut self) -> &mut Self::RotationalDrag;
+    fn rotational_drag(&self) -> Self::RotationalDrag;
 }
 
 /// Moment of inertia and angular momentum types.

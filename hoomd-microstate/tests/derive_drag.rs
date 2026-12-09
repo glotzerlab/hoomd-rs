@@ -39,9 +39,6 @@ struct Named {
 
 #[test]
 fn derive_drag() {
-    let mut test = Named { drag: 15.0 };
-    assert_eq!(*test.drag(), 15.0);
-
-    *test.drag_mut() = 32.0;
-    assert_eq!(test.drag, 32.0);
+    let test = Named { drag: 15.0 };
+    assert_eq!(test.drag(), 15.0);
 }

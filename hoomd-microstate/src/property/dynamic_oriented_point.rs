@@ -459,13 +459,8 @@ where
     R: RotationalMotionTypes,
 {
     #[inline]
-    fn drag(&self) -> &f64 {
-        &self.drag
-    }
-
-    #[inline]
-    fn drag_mut(&mut self) -> &mut f64 {
-        &mut self.drag
+    fn drag(&self) -> f64 {
+        self.drag
     }
 }
 
@@ -473,17 +468,13 @@ impl<V, R> RotationalDrag for DynamicOrientedPoint<V, R>
 where
     V: Wedge + Outer,
     R: RotationalMotionTypes,
+    R::RotationalDrag: Copy,
 {
     type RotationalDrag = <R as RotationalMotionTypes>::RotationalDrag;
 
     #[inline]
-    fn rotational_drag(&self) -> &Self::RotationalDrag {
-        &self.rotational_drag
-    }
-
-    #[inline]
-    fn rotational_drag_mut(&mut self) -> &mut Self::RotationalDrag {
-        &mut self.rotational_drag
+    fn rotational_drag(&self) -> Self::RotationalDrag {
+        self.rotational_drag
     }
 }
 
@@ -570,17 +561,17 @@ mod test {
     fn drag() {
         let mut dynamic_point = DynamicOrientedPoint::<Cartesian<2>, Angle>::default();
 
-        *dynamic_point.drag_mut() = 2.0;
+        dynamic_point.drag = 2.0;
         assert_eq!(dynamic_point.drag, 2.0);
-        assert_eq!(dynamic_point.drag(), &2.0);
+        assert_eq!(dynamic_point.drag(), 2.0);
     }
 
     #[test]
     fn rotational_drag() {
         let mut dynamic_point = DynamicOrientedPoint::<Cartesian<2>, Angle>::default();
 
-        *dynamic_point.rotational_drag_mut() = 2.0;
+        dynamic_point.rotational_drag = 2.0;
         assert_eq!(dynamic_point.rotational_drag, 2.0);
-        assert_eq!(dynamic_point.rotational_drag(), &2.0);
+        assert_eq!(dynamic_point.rotational_drag(), 2.0);
     }
 }

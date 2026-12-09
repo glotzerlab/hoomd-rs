@@ -102,7 +102,7 @@ pub fn delta_energy_remove_derive(input: TokenStream) -> TokenStream {
 
 /// Automatically implement the `hoomd_microstate::property::Drag` trait.
 ///
-/// The derived implementation returns a reference to the structure's `drag`
+/// The derived implementation returns the value of the structure's `drag`
 /// field.
 ///
 /// Valid on structs with named fields.
@@ -253,7 +253,7 @@ pub fn position_derive(input: TokenStream) -> TokenStream {
 
 /// Automatically implement the `hoomd_microstate::property::RotationalDrag` trait.
 ///
-/// The derived implementation returns a reference to the structure's `rotational_drag`
+/// The derived implementation returns the value of the structure's `rotational_drag`
 /// field.
 ///
 /// Valid on structs with named fields.
