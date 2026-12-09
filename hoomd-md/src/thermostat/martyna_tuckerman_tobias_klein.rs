@@ -162,7 +162,8 @@ impl MartynaTuckermanTobiasKlein {
     ///
     /// ```
     /// use hoomd_md::{
-    ///     compute::TranslationalKineticEnergy, thermostat::MartynaTuckermanTobiasKlein,
+    ///     compute::TranslationalKineticEnergy,
+    ///     thermostat::MartynaTuckermanTobiasKlein,
     /// };
     /// use hoomd_microstate::{
     ///     Body, Microstate,

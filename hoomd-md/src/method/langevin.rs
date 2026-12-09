@@ -378,17 +378,20 @@ impl Langevin {
             }
             let mut body_properties = body.item.properties.clone();
 
-            let (torque_drag_body, torque_random_body) = <R as DragAndRandomTorque>::drag_and_random_torque(
-                &body_properties.rotational_drag(),
-                body_properties.moment_of_inertia(),
-                body_properties.angular_momentum(),
-                *macrostate.temperature(),
-                self.delta_t,
-                rng,
-            );
+            let (torque_drag_body, torque_random_body) =
+                <R as DragAndRandomTorque>::drag_and_random_torque(
+                    &body_properties.rotational_drag(),
+                    body_properties.moment_of_inertia(),
+                    body_properties.angular_momentum(),
+                    *macrostate.temperature(),
+                    self.delta_t,
+                    rng,
+                );
 
             // Apply drag and random torques in the system frame
-            let torque_system = body_properties.orientation().rotate(&(torque_drag_body + torque_random_body));
+            let torque_system = body_properties
+                .orientation()
+                .rotate(&(torque_drag_body + torque_random_body));
             *body_properties.net_torque_mut() += torque_system;
 
             microstate

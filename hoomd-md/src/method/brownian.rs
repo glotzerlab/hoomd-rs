@@ -603,14 +603,10 @@ mod tests {
         #[values(0.0, std::f64::consts::FRAC_PI_2)] angle: f64,
         #[values(0.0, 1.0)] inactive_drag: f64,
     ) {
-        let initial_orientation = Quaternion::from([
-            (angle / 2.0).cos(),
-            0.0,
-            0.0,
-            (angle / 2.0).sin(),
-        ])
-        .to_versor()
-        .expect("unit quaternion should be valid");
+        let initial_orientation =
+            Quaternion::from([(angle / 2.0).cos(), 0.0, 0.0, (angle / 2.0).sin()])
+                .to_versor()
+                .expect("unit quaternion should be valid");
         let mut orientation = initial_orientation;
         let mut angular_momentum = Cartesian::from([1.0, 2.0, 3.0]);
         let mut rng = StdRng::seed_from_u64(0);
