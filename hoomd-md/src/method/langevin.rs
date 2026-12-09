@@ -18,12 +18,12 @@ use hoomd_microstate::{
     Body, Microstate, SiteKey, Tagged, Transform,
     boundary::{GenerateGhosts, Wrap},
     property::{
-        AngularMomentum, Drag, Mass, MomentOfInertia, Momentum, NetForce, NetTorque, NetVirial,
-        Orientation, Position, RotationalDrag, RotationalMotionTypes,
+        AngularMomentum, Drag, Mass, MomentOfInertia, Momentum, NetForce, NetTorque, Orientation,
+        Position, RotationalDrag, RotationalMotionTypes,
     },
 };
 use hoomd_spatial::PointUpdate;
-use hoomd_vector::{Angle, Cartesian, Outer, Rotate, Vector, Versor, Wedge};
+use hoomd_vector::{Angle, Cartesian, Rotate, Vector, Versor, Wedge};
 use rand_distr::Uniform;
 use serde::{Deserialize, Serialize};
 
@@ -140,17 +140,16 @@ pub struct Langevin {
     pub delta_t: f64,
 }
 
-/// Langevin forces and virials in N-dimensional cartesian space.
+/// Langevin forces in N-dimensional cartesian space.
 impl Langevin {
-    /// Apply drag and random forces and virials to selected bodies in the microstate.
+    /// Apply drag and random forces to selected bodies in the microstate.
     ///
     /// Drag forces are parameterized by `gamma` and oppose the direction of
     /// motion. Random forces are uniform and have magnitudes that scale with
-    /// drag and temperature. Drag and random virials are calculated directly
-    /// from these forces. For details, see [above](Langevin).
+    /// drag and temperature.
     #[inline]
     #[expect(clippy::missing_panics_doc, reason = "the panic will never occur")]
-    pub fn apply_drag_and_random_forces_and_virials<
+    pub fn apply_drag_and_random_forces<
         const N: usize,
         B,
         S,
@@ -169,7 +168,6 @@ impl Langevin {
         B: Position<Position = Cartesian<N>>
             + Momentum<Momentum = Cartesian<N>>
             + NetForce<NetForce = Cartesian<N>>
-            + NetVirial<NetVirial = <Cartesian<N> as Outer>::Tensor>
             + Mass
             + Drag
             + Transform<S>
@@ -199,10 +197,7 @@ impl Langevin {
             let f_rand =
                 Cartesian::<N>::from(core::array::from_fn(|_| magnitude * uniform.sample(rng)));
 
-            // Apply drag and random forces and update virial accordingly
             *body_properties.net_force_mut() += f_drag + f_rand;
-            let position = *body_properties.position();
-            *body_properties.net_virial_mut() += (f_drag + f_rand).outer(&position);
 
             microstate
                 .update_body_properties(body_index, body_properties)
@@ -409,7 +404,6 @@ where
     B: Position<Position = Cartesian<N>>
         + Momentum<Momentum = Cartesian<N>>
         + NetForce<NetForce = Cartesian<N>>
-        + NetVirial<NetVirial = <Cartesian<N> as Outer>::Tensor>
         + Drag
         + Mass
         + Transform<S>
@@ -444,10 +438,10 @@ where
         );
     }
 
-    /// Apply drag and random forces and virials to bodies, then integrate
+    /// Apply drag and random forces to bodies, then integrate
     /// selected body momenta forward a half step.
     ///
-    /// Aside from the application of drag and random forces and virials, this
+    /// Aside from the application of drag and random forces, this
     /// method is identical to
     /// `ConstantVolume::integrate_translation_half_step_two_with_filter`.
     #[inline]
@@ -459,12 +453,7 @@ where
     ) {
         let mut rng = microstate.counter().make_rng();
         microstate.increment_substep();
-        self.apply_drag_and_random_forces_and_virials(
-            &mut rng,
-            microstate,
-            macrostate,
-            &should_integrate_body,
-        );
+        self.apply_drag_and_random_forces(&mut rng, microstate, macrostate, &should_integrate_body);
 
         crate::method::constant_volume::integrate_translation_half_step_two_with_filter(
             self.delta_t,
