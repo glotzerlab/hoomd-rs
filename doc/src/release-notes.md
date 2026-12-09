@@ -29,6 +29,12 @@
 *Removed:*
 
 * `[hoomd-geometry]`: Removed `ConvexSurfaceMesh2d::construct_convex_hull`. Use `ConvexHull::convex_hull` (#426).
+* `[hoomd-md]`: Moved `hoomd_md::RotationalKineticEnergy` to `hoomd_md::compute::RotationalKineticEnergy` (#520).
+* `[hoomd-md]`: Moved `hoomd_md::TranslationalKineticEnergy` to `hoomd_md::compute::TranslationalKineticEnergy` (#520).
+* `[hoomd-md]`: Moved `hoomd_md::ThermalizeAngularMomentum` to `hoomd_md::modify::ThermalizeAngularMomentum` (#520).
+* `[hoomd-md]`: Moved `hoomd_md::ThermalizeMomentum` to `hoomd_md::modify::ThermalizeMomentum` (#520).
+* `[hoomd-md]`: Moved `hoomd_md::ZeroCenterAngularMomentum` to `hoomd_md::modify::ZeroCenterAngularMomentum` (#520).
+* `[hoomd-md]`: Moved `hoomd_md::ZeroCenterMomentum` to `hoomd_md::modify::ZeroCenterMomentum` (#520).
 
 *Fixed:*
 
