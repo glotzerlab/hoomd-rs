@@ -11,11 +11,13 @@ pub use angular_mask::AngularMask;
 
 mod anisotropic;
 mod approximate_shape_overlap;
+mod bond_cutoff;
 mod hard_shape;
 mod isotropic;
 
 pub use anisotropic::Anisotropic;
 pub use approximate_shape_overlap::ApproximateShapeOverlap;
+pub use bond_cutoff::BondCutoff;
 pub use hard_shape::{HardShape, HardSphere};
 pub use isotropic::Isotropic;
 
