@@ -115,7 +115,7 @@ fn optional_metadata_defaults_without_a_default_payload() {
 
     #[derive_dynamic_oriented_point(Cartesian<2>, Angle)]
     struct Body<T> {
-        metadata: Option<T>,
+        pub metadata: Option<T>,
     }
 
     assert!(Body::<Tag>::default().metadata.is_none());
