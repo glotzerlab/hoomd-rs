@@ -1263,6 +1263,39 @@ impl<B, S, X, C> Microstate<B, S, X, C> {
         &self.sites.indices
     }
 
+    /// Look up a primary site by its tag.
+    ///
+    /// # Panics
+    ///
+    /// Panics when the tag is absent from the microstate.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use hoomd_microstate::{Body, Microstate};
+    /// use hoomd_vector::Cartesian;
+    ///
+    /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
+    /// let microstate = Microstate::builder()
+    ///     .bodies([
+    ///         Body::point(Cartesian::from([0.0, 0.0])),
+    ///         Body::point(Cartesian::from([1.0, 0.0])),
+    ///     ])
+    ///     .try_build()?;
+    /// assert_eq!(microstate.site_with_tag(1).properties.position, [1.0, 0.0].into());
+    /// # Ok(())
+    /// # }
+    /// ```
+    #[inline]
+    pub fn site_with_tag(&self, tag: usize) -> &Site<S> {
+        let index = self
+            .site_indices()
+            .get(tag)
+            .and_then(|&index| index)
+            .expect("tag should be present in the microstate");
+        &self.sites()[index]
+    }
+
     /// Iterate over all the sites (in the system reference frame) associated with a body.
     ///
     /// Use `iter_body_sites` to perform computations

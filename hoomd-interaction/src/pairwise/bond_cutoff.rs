@@ -300,8 +300,8 @@ impl<E> BondCutoff<E> {
     {
         self.inter_body_bond_energy_one(
             microstate.boundary(),
-            site_with_tag(microstate, a),
-            site_with_tag(microstate, b),
+            microstate.site_with_tag(a),
+            microstate.site_with_tag(b),
             E::site_pair_energy,
         )
     }
@@ -319,7 +319,7 @@ impl<E> BondCutoff<E> {
             .map(Vec::as_slice)
             .unwrap_or_default()
             .iter()
-            .map(|&tag| site_with_tag(microstate, tag))
+            .map(|&tag| microstate.site_with_tag(tag))
             .filter(move |bonded_site| bonded_site.body_tag != body_tag)
     }
 
@@ -421,12 +421,12 @@ impl<E> BondCutoff<E> {
             if unique_bonded_tags.is_empty() {
                 continue;
             }
-            let first = site_with_tag(microstate, a);
+            let first = microstate.site_with_tag(a);
             for &b in unique_bonded_tags {
                 let contribution = self.inter_body_bond_energy_one(
                     microstate.boundary(),
                     first,
-                    site_with_tag(microstate, b),
+                    microstate.site_with_tag(b),
                     &energy,
                 );
                 if contribution == f64::INFINITY {
@@ -486,16 +486,6 @@ impl<E> BondCutoff<E> {
         bonded_site_tags.remove(index);
         true
     }
-}
-
-/// Look up a site by its tag.
-fn site_with_tag<B, S, X, C>(microstate: &Microstate<B, S, X, C>, tag: usize) -> &Site<S> {
-    let index = microstate
-        .site_indices()
-        .get(tag)
-        .and_then(|&index| index)
-        .expect("tag should be present in the microstate");
-    &microstate.sites()[index]
 }
 
 impl<E: MaximumInteractionRange> MaximumInteractionRange for BondCutoff<E> {
