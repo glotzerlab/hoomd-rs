@@ -85,6 +85,19 @@ impl<E> BondCutoff<E> {
     /// There are no bonded sites after construction. See [`add_bond`].
     ///
     /// [`add_bond`]: Self::add_bond
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use hoomd_interaction::{pairwise::{BondCutoff, Isotropic}, univariate::Harmonic};
+    ///
+    /// let spring = Isotropic {
+    ///     interaction: Harmonic { k: 300.0, r_0: 1.0 },
+    ///     r_cut: 2.0,
+    /// };
+    /// let mut bonds = BondCutoff::new(spring);
+    /// assert!(bonds.add_bond(0, 1));
+    /// ```
     #[inline]
     #[must_use]
     pub const fn new(evaluator: E) -> Self {
@@ -95,12 +108,37 @@ impl<E> BondCutoff<E> {
     }
 
     /// Access the evaluator.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// # use hoomd_interaction::{pairwise::{BondCutoff, Isotropic}, univariate::Harmonic};
+    /// # let spring = Isotropic {
+    /// #     interaction: Harmonic { k: 300.0, r_0: 1.0 },
+    /// #     r_cut: 2.0,
+    /// # };
+    /// # let bonds = BondCutoff::new(spring);
+    /// assert_eq!(bonds.evaluator().interaction.k, 300.0);
+    /// ```
     #[inline]
     pub const fn evaluator(&self) -> &E {
         &self.evaluator
     }
 
     /// Access the evaluator.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// # use hoomd_interaction::{pairwise::{BondCutoff, Isotropic}, univariate::Harmonic};
+    /// # let spring = Isotropic {
+    /// #     interaction: Harmonic { k: 300.0, r_0: 1.0 },
+    /// #     r_cut: 2.0,
+    /// # };
+    /// # let mut bonds = BondCutoff::new(spring);
+    /// bonds.evaluator_mut().interaction.k = 600.0;
+    /// assert_eq!(bonds.evaluator().interaction.k, 600.0);
+    /// ```
     #[inline]
     pub const fn evaluator_mut(&mut self) -> &mut E {
         &mut self.evaluator
@@ -110,6 +148,19 @@ impl<E> BondCutoff<E> {
     ///
     /// Add a bond between sites with tags `a` and `b`. Returns `false` when there is
     /// already a bond between `a` and `b`.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// # use hoomd_interaction::{pairwise::{BondCutoff, Isotropic}, univariate::Harmonic};
+    /// # let spring = Isotropic {
+    /// #     interaction: Harmonic { k: 300.0, r_0: 1.0 },
+    /// #     r_cut: 2.0,
+    /// # };
+    /// # let mut bonds = BondCutoff::new(spring);
+    /// assert!(bonds.add_bond(0, 1));
+    /// assert!(!bonds.add_bond(1, 0));
+    /// ```
     #[inline]
     pub fn add_bond(&mut self, a: usize, b: usize) -> bool {
         if a == b {
@@ -139,6 +190,20 @@ impl<E> BondCutoff<E> {
     /// See also: [`remove_all_site_bonds`].
     ///
     /// [`remove_all_site_bonds`]: Self::remove_all_site_bonds
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// # use hoomd_interaction::{pairwise::{BondCutoff, Isotropic}, univariate::Harmonic};
+    /// # let spring = Isotropic {
+    /// #     interaction: Harmonic { k: 300.0, r_0: 1.0 },
+    /// #     r_cut: 2.0,
+    /// # };
+    /// # let mut bonds = BondCutoff::new(spring);
+    /// bonds.add_bond(0, 1);
+    /// assert!(bonds.remove_bond(1, 0));
+    /// assert!(!bonds.remove_bond(0, 1));
+    /// ```
     #[inline]
     #[expect(clippy::missing_panics_doc, reason = "the panic will never occur")]
     pub fn remove_bond(&mut self, a: usize, b: usize) -> bool {
@@ -156,6 +221,20 @@ impl<E> BondCutoff<E> {
     ///
     /// Remove all bonds with `a` as a member `(a,b)`. Return the number of
     /// bonds removed.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// # use hoomd_interaction::{pairwise::{BondCutoff, Isotropic}, univariate::Harmonic};
+    /// # let spring = Isotropic {
+    /// #     interaction: Harmonic { k: 300.0, r_0: 1.0 },
+    /// #     r_cut: 2.0,
+    /// # };
+    /// # let mut bonds = BondCutoff::new(spring);
+    /// bonds.add_bond(0, 1);
+    /// assert_eq!(bonds.remove_all_site_bonds(0), 1);
+    /// assert_eq!(bonds.remove_all_site_bonds(1), 0);
+    /// ```
     #[inline]
     #[expect(clippy::missing_panics_doc, reason = "the panic will never occur")]
     pub fn remove_all_site_bonds(&mut self, a: usize) -> usize {
@@ -183,6 +262,29 @@ impl<E> BondCutoff<E> {
     /// # Panics
     ///
     /// Panics when `a` or `b` are not valid site tags in `microstate`.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// # use hoomd_interaction::{pairwise::{BondCutoff, Isotropic}, univariate::Harmonic};
+    /// # let spring = Isotropic {
+    /// #     interaction: Harmonic { k: 300.0, r_0: 1.0 },
+    /// #     r_cut: 2.0,
+    /// # };
+    /// # let bonds = BondCutoff::new(spring);
+    /// use hoomd_microstate::{Body, Microstate, boundary::Open};
+    /// use hoomd_vector::Cartesian;
+    ///
+    /// let state = Microstate::builder()
+    ///     .boundary(Open)
+    ///     .bodies([
+    ///         Body::point(Cartesian::from([0.0, 0.0])),
+    ///         Body::point(Cartesian::from([1.5, 0.0])),
+    ///     ])
+    ///     .try_build()?;
+    /// assert_eq!(bonds.bond_energy(&state, 0, 1), 37.5);
+    /// # Ok::<(), hoomd_microstate::Error>(())
+    /// ```
     #[inline]
     pub fn bond_energy<P, B, S, X, C>(
         &self,
@@ -397,6 +499,19 @@ fn site_with_tag<B, S, X, C>(microstate: &Microstate<B, S, X, C>, tag: usize) ->
 }
 
 impl<E: MaximumInteractionRange> MaximumInteractionRange for BondCutoff<E> {
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use hoomd_interaction::MaximumInteractionRange;
+    /// # use hoomd_interaction::{pairwise::{BondCutoff, Isotropic}, univariate::Harmonic};
+    /// # let spring = Isotropic {
+    /// #     interaction: Harmonic { k: 300.0, r_0: 1.0 },
+    /// #     r_cut: 2.0,
+    /// # };
+    /// # let bonds = BondCutoff::new(spring);
+    /// assert_eq!(bonds.maximum_interaction_range(), 2.0);
+    /// ```
     #[inline]
     fn maximum_interaction_range(&self) -> f64 {
         self.evaluator.maximum_interaction_range()
@@ -411,6 +526,31 @@ where
     C: GenerateMinimumImageCandidates<S>,
 {
     /// Compute the total energy of the microstate contributed by bonded pairs of sites.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use hoomd_interaction::TotalEnergy;
+    /// # use hoomd_interaction::{pairwise::{BondCutoff, Isotropic}, univariate::Harmonic};
+    /// # let spring = Isotropic {
+    /// #     interaction: Harmonic { k: 300.0, r_0: 1.0 },
+    /// #     r_cut: 2.0,
+    /// # };
+    /// # let mut bonds = BondCutoff::new(spring);
+    /// use hoomd_microstate::{Body, Microstate, boundary::Open};
+    /// use hoomd_vector::Cartesian;
+    ///
+    /// let state = Microstate::builder()
+    ///     .boundary(Open)
+    ///     .bodies([
+    ///         Body::point(Cartesian::from([0.0, 0.0])),
+    ///         Body::point(Cartesian::from([1.5, 0.0])),
+    ///     ])
+    ///     .try_build()?;
+    /// bonds.add_bond(0, 1);
+    /// assert_eq!(bonds.total_energy(&state), 37.5);
+    /// # Ok::<(), hoomd_microstate::Error>(())
+    /// ```
     #[inline]
     fn total_energy(&self, microstate: &Microstate<B, S, X, C>) -> f64 {
         self.microstate_bond_energy(microstate, E::site_pair_energy)
@@ -419,6 +559,33 @@ where
     /// Compute the difference in energy between two microstates.
     ///
     /// Returns $` E_\mathrm{final} - E_\mathrm{initial} `$.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use hoomd_interaction::TotalEnergy;
+    /// # use hoomd_interaction::{pairwise::{BondCutoff, Isotropic}, univariate::Harmonic};
+    /// # let spring = Isotropic {
+    /// #     interaction: Harmonic { k: 300.0, r_0: 1.0 },
+    /// #     r_cut: 2.0,
+    /// # };
+    /// # let mut bonds = BondCutoff::new(spring);
+    /// use hoomd_microstate::{Body, Microstate, boundary::Open};
+    /// use hoomd_vector::Cartesian;
+    ///
+    /// let state = Microstate::builder()
+    ///     .boundary(Open)
+    ///     .bodies([
+    ///         Body::point(Cartesian::from([0.0, 0.0])),
+    ///         Body::point(Cartesian::from([1.5, 0.0])),
+    ///     ])
+    ///     .try_build()?;
+    /// bonds.add_bond(0, 1);
+    /// let mut stretched = state.clone();
+    /// stretched.update_body_properties(1, hoomd_microstate::property::Point::new([1.75, 0.0].into()))?;
+    /// assert_eq!(bonds.delta_energy_total(&state, &stretched), 46.875);
+    /// # Ok::<(), hoomd_microstate::Error>(())
+    /// ```
     #[inline]
     fn delta_energy_total(
         &self,
@@ -442,6 +609,32 @@ where
     C: GenerateMinimumImageCandidates<S> + Wrap<B> + Wrap<S>,
 {
     /// Evaluate the change in energy contributed by `BondCutoff` when one body is updated.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use hoomd_interaction::DeltaEnergyOne;
+    /// # use hoomd_interaction::{pairwise::{BondCutoff, Isotropic}, univariate::Harmonic};
+    /// # let spring = Isotropic {
+    /// #     interaction: Harmonic { k: 300.0, r_0: 1.0 },
+    /// #     r_cut: 2.0,
+    /// # };
+    /// # let mut bonds = BondCutoff::new(spring);
+    /// use hoomd_microstate::{Body, Microstate, boundary::Open};
+    /// use hoomd_vector::Cartesian;
+    ///
+    /// let state = Microstate::builder()
+    ///     .boundary(Open)
+    ///     .bodies([
+    ///         Body::point(Cartesian::from([0.0, 0.0])),
+    ///         Body::point(Cartesian::from([1.5, 0.0])),
+    ///     ])
+    ///     .try_build()?;
+    /// bonds.add_bond(0, 1);
+    /// let trial = Body::point(Cartesian::from([1.75, 0.0]));
+    /// assert_eq!(bonds.delta_energy_one(&state, 1, &trial), 46.875);
+    /// # Ok::<(), hoomd_microstate::Error>(())
+    /// ```
     #[inline]
     fn delta_energy_one(
         &self,
@@ -487,6 +680,31 @@ where
     C: GenerateMinimumImageCandidates<S>,
 {
     /// Evaluate the change in energy contributed by `BondCutoff` when one body is removed.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use hoomd_interaction::DeltaEnergyRemove;
+    /// # use hoomd_interaction::{pairwise::{BondCutoff, Isotropic}, univariate::Harmonic};
+    /// # let spring = Isotropic {
+    /// #     interaction: Harmonic { k: 300.0, r_0: 1.0 },
+    /// #     r_cut: 2.0,
+    /// # };
+    /// # let mut bonds = BondCutoff::new(spring);
+    /// use hoomd_microstate::{Body, Microstate, boundary::Open};
+    /// use hoomd_vector::Cartesian;
+    ///
+    /// let state = Microstate::builder()
+    ///     .boundary(Open)
+    ///     .bodies([
+    ///         Body::point(Cartesian::from([0.0, 0.0])),
+    ///         Body::point(Cartesian::from([1.5, 0.0])),
+    ///     ])
+    ///     .try_build()?;
+    /// bonds.add_bond(0, 1);
+    /// assert_eq!(bonds.delta_energy_remove(&state, 1), -37.5);
+    /// # Ok::<(), hoomd_microstate::Error>(())
+    /// ```
     #[inline]
     fn delta_energy_remove(
         &self,
@@ -509,6 +727,33 @@ where
     type Force = V;
 
     /// Compute the net force and virial on a given site.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use hoomd_interaction::NetSiteForceAndVirial;
+    /// # use hoomd_interaction::{pairwise::{BondCutoff, Isotropic}, univariate::Harmonic};
+    /// # let spring = Isotropic {
+    /// #     interaction: Harmonic { k: 300.0, r_0: 1.0 },
+    /// #     r_cut: 2.0,
+    /// # };
+    /// # let mut bonds = BondCutoff::new(spring);
+    /// use hoomd_microstate::{Body, Microstate, boundary::Open};
+    /// use hoomd_vector::Cartesian;
+    ///
+    /// let state = Microstate::builder()
+    ///     .boundary(Open)
+    ///     .bodies([
+    ///         Body::point(Cartesian::from([0.0, 0.0])),
+    ///         Body::point(Cartesian::from([1.5, 0.0])),
+    ///     ])
+    ///     .try_build()?;
+    /// bonds.add_bond(0, 1);
+    /// let (force, virial) = bonds.net_site_force_and_virial(&state, 0);
+    /// assert_eq!(force, Cartesian::from([150.0, 0.0]));
+    /// assert_eq!(virial[(0, 0)], -112.5);
+    /// # Ok::<(), hoomd_microstate::Error>(())
+    /// ```
     #[inline]
     fn net_site_force_and_virial(
         &self,
@@ -545,6 +790,34 @@ where
     type Force = V;
 
     /// Compute the net force, virial, and torque on a given site.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use hoomd_interaction::NetSiteForceVirialAndTorque;
+    /// # use hoomd_interaction::{pairwise::{BondCutoff, Isotropic}, univariate::Harmonic};
+    /// # let spring = Isotropic {
+    /// #     interaction: Harmonic { k: 300.0, r_0: 1.0 },
+    /// #     r_cut: 2.0,
+    /// # };
+    /// # let mut bonds = BondCutoff::new(spring);
+    /// use hoomd_microstate::{Body, Microstate, boundary::Open};
+    /// use hoomd_vector::Cartesian;
+    ///
+    /// let state = Microstate::builder()
+    ///     .boundary(Open)
+    ///     .bodies([
+    ///         Body::point(Cartesian::from([0.0, 0.0])),
+    ///         Body::point(Cartesian::from([1.5, 0.0])),
+    ///     ])
+    ///     .try_build()?;
+    /// bonds.add_bond(0, 1);
+    /// let (force, virial, torque) = bonds.net_site_force_virial_and_torque(&state, 0);
+    /// assert_eq!(force, Cartesian::from([150.0, 0.0]));
+    /// assert_eq!(virial[(0, 0)], -112.5);
+    /// assert_eq!(torque, 0.0);
+    /// # Ok::<(), hoomd_microstate::Error>(())
+    /// ```
     #[inline]
     fn net_site_force_virial_and_torque(
         &self,
