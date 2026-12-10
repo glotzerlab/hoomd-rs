@@ -1,6 +1,8 @@
 // Copyright (c) 2026 The Regents of the University of Michigan.
 // Part of hoomd-rs, released under the BSD 3-Clause License.
 
+//! Implement `BondCutoff`.
+
 use std::ops::AddAssign;
 
 use hoomd_microstate::{
@@ -256,8 +258,12 @@ impl<E> BondCutoff<E> {
     {
         let mut total = 0.0;
         for bonded_site in self.bonded_sites_on_other_bodies(microstate, site) {
-            let contribution =
-                self.inter_body_bond_energy_one(microstate.boundary(), site, bonded_site, &energy);
+            let contribution = self.evaluate_pair(
+                microstate.boundary(),
+                &site.properties,
+                &bonded_site.properties,
+                &energy,
+            );
             if contribution == f64::INFINITY {
                 return contribution;
             }
@@ -268,7 +274,7 @@ impl<E> BondCutoff<E> {
 
     /// Compute the bond energy sum over all sites in an initial body
     #[inline(always)]
-    fn initial_body_body_energy<P, B, S, X, C>(
+    fn initial_body_bond_energy<P, B, S, X, C>(
         &self,
         microstate: &Microstate<B, S, X, C>,
         body_index: usize,
@@ -380,6 +386,7 @@ impl<E> BondCutoff<E> {
     }
 }
 
+/// Look up a site by its tag.
 fn site_with_tag<B, S, X, C>(microstate: &Microstate<B, S, X, C>, tag: usize) -> &Site<S> {
     let index = microstate
         .site_indices()
@@ -468,7 +475,7 @@ where
             }
             final_energy += contribution;
         }
-        final_energy - self.initial_body_body_energy(initial_microstate, body_index)
+        final_energy - self.initial_body_bond_energy(initial_microstate, body_index)
     }
 }
 
@@ -486,7 +493,7 @@ where
         initial_microstate: &Microstate<B, S, X, C>,
         body_index: usize,
     ) -> f64 {
-        -self.initial_body_body_energy(initial_microstate, body_index)
+        -self.initial_body_bond_energy(initial_microstate, body_index)
     }
 }
 
@@ -565,73 +572,144 @@ where
 
 #[cfg(test)]
 mod tests {
-    use hoomd_geometry::shape::Rectangle;
+    use hoomd_geometry::shape::{Rectangle, Rhomboid};
+    use hoomd_linear_algebra::matrix::Matrix;
     use hoomd_microstate::{
-        boundary::{Closed, Periodic},
+        boundary::{Closed, GenerateGhosts, Periodic},
         property::Point,
     };
-    use hoomd_vector::Cartesian;
+    use hoomd_vector::{Cartesian, InnerProduct};
 
     use super::*;
     use crate::pairwise::Isotropic;
 
+    type Point2 = Point<Cartesian<2>>;
+
+    struct TestEvaluator;
+
+    impl MaximumInteractionRange for TestEvaluator {
+        fn maximum_interaction_range(&self) -> f64 {
+            2.0
+        }
+    }
+
+    impl SitePairEnergy<Point2> for TestEvaluator {
+        fn site_pair_energy(&self, site_properties_i: &Point2, site_properties_j: &Point2) -> f64 {
+            self.displacement(site_properties_i, site_properties_j)
+                .norm_squared()
+        }
+    }
+
+    impl TestEvaluator {
+        fn displacement(&self, first: &Point2, second: &Point2) -> Cartesian<2> {
+            let displacement = second.position - first.position;
+            if displacement.norm_squared() < self.maximum_interaction_range().powi(2) {
+                displacement
+            } else {
+                Cartesian::default()
+            }
+        }
+    }
+
+    impl SitePairForceAndVirial<Point2> for TestEvaluator {
+        type Force = Cartesian<2>;
+
+        fn site_pair_force_and_virial(
+            &self,
+            site_properties_i: &Point2,
+            site_properties_j: &Point2,
+        ) -> (Self::Force, <Self::Force as Outer>::Tensor) {
+            let force = self.displacement(site_properties_i, site_properties_j);
+            (force, force.outer(&force))
+        }
+    }
+
+    impl SitePairForceVirialAndTorque<Point2> for TestEvaluator {
+        type Force = Cartesian<2>;
+
+        fn site_pair_force_virial_and_torque(
+            &self,
+            site_properties_i: &Point2,
+            site_properties_j: &Point2,
+        ) -> (Self::Force, <Self::Force as Outer>::Tensor, f64) {
+            let (force, virial) =
+                self.site_pair_force_and_virial(site_properties_i, site_properties_j);
+            (force, virial, site_properties_i.position.wedge(&force))
+        }
+    }
+
     #[test]
-    fn net_site_force_periodic() -> anyhow::Result<()> {
-        struct Evaluator;
+    fn rectangular_periodic_bond() -> anyhow::Result<()> {
+        let boundary = Periodic::new(0.0, Rectangle::with_equal_edges(10.0.try_into()?))?;
+        check_periodic_bond(&boundary, [-4.5, 1.0].into(), [10.0, 0.0].into(), 0)
+    }
 
-        impl MaximumInteractionRange for Evaluator {
-            fn maximum_interaction_range(&self) -> f64 {
-                2.0
-            }
-        }
+    #[test]
+    fn tilted_periodic_bond() -> anyhow::Result<()> {
+        let boundary = Periodic::new(
+            0.0,
+            Rhomboid {
+                extents: [8.0.try_into()?, 8.0.try_into()?],
+                xy: 0.5,
+            },
+        )?;
+        check_periodic_bond(&boundary, [-1.5, -3.5].into(), [4.0, 8.0].into(), 1)
+    }
 
-        impl SitePairForceAndVirial<Point<Cartesian<2>>> for Evaluator {
-            type Force = Cartesian<2>;
-
-            fn site_pair_force_and_virial(
-                &self,
-                site_properties_i: &Point<Cartesian<2>>,
-                site_properties_j: &Point<Cartesian<2>>,
-            ) -> (Self::Force, <Self::Force as Outer>::Tensor) {
-                let displacement = site_properties_j.position - site_properties_i.position;
-                (displacement, displacement.outer(&displacement))
-            }
-        }
-
-        impl SitePairForceVirialAndTorque<Point<Cartesian<2>>> for Evaluator {
-            type Force = Cartesian<2>;
-
-            fn site_pair_force_virial_and_torque(
-                &self,
-                site_properties_i: &Point<Cartesian<2>>,
-                site_properties_j: &Point<Cartesian<2>>,
-            ) -> (Self::Force, <Self::Force as Outer>::Tensor, f64) {
-                let (force, virial) = self.site_pair_force_and_virial(site_properties_i, site_properties_j);
-                (force, virial, site_properties_i.position.wedge(&force))
-            }
-        }
-
-        let microstate = Microstate::builder()
-            .boundary(Periodic::new(0.0, Rectangle::with_equal_edges(10.0.try_into()?))?)
-            .bodies([
-                Body::point(Cartesian::from([-4.5, 1.0])),
-                Body::point(Cartesian::from([4.5, 1.0])),
-                Body::point(Cartesian::from([0.0, 0.0])),
-            ])
-            .try_build()?;
-        let mut bonds = BondCutoff::new(Evaluator);
+    fn check_periodic_bond<C>(
+        boundary: &C,
+        first_position: Cartesian<2>,
+        image_shift: Cartesian<2>,
+        axis: usize,
+    ) -> anyhow::Result<()>
+    where
+        C: Clone + Wrap<Point2> + GenerateGhosts<Point2> + GenerateMinimumImageCandidates<Point2>,
+    {
+        let mut bonds = BondCutoff::new(TestEvaluator);
         assert!(bonds.add_bond(0, 1));
+        let evaluator = bonds.evaluator();
 
-        for (site_index, direction) in [(0, -1.0), (1, 1.0), (2, 0.0)] {
-            let force = Cartesian::from([direction, 0.0]);
-            let virial = force.outer(&force);
+        for separation in [1.0, 2.0, 3.0] {
+            let mut second_image = first_position;
+            second_image[axis] -= separation;
+            let second_position = second_image + image_shift;
+            let microstate = Microstate::builder()
+                .boundary(boundary.clone())
+                .bodies([
+                    Body::point(first_position),
+                    Body::point(second_position),
+                    Body::point(Cartesian::default()),
+                ])
+                .try_build()?;
+            assert_eq!(microstate.ghosts(), []);
             assert_eq!(
-                bonds.net_site_force_and_virial(&microstate, site_index),
-                (force, virial)
+                bonds.total_energy(&microstate),
+                evaluator.site_pair_energy(&Point::new(first_position), &Point::new(second_image))
+            );
+
+            let first_image = first_position + image_shift;
+            for (site_index, position, bonded_image) in [
+                (0, first_position, second_image),
+                (1, second_position, first_image),
+            ] {
+                let point = Point::new(position);
+                let image = Point::new(bonded_image);
+                assert_eq!(
+                    bonds.net_site_force_and_virial(&microstate, site_index),
+                    evaluator.site_pair_force_and_virial(&point, &image)
+                );
+                assert_eq!(
+                    bonds.net_site_force_virial_and_torque(&microstate, site_index),
+                    evaluator.site_pair_force_virial_and_torque(&point, &image)
+                );
+            }
+            assert_eq!(
+                bonds.net_site_force_and_virial(&microstate, 2),
+                (Cartesian::default(), Matrix::default())
             );
             assert_eq!(
-                bonds.net_site_force_virial_and_torque(&microstate, site_index),
-                (force, virial, -direction)
+                bonds.net_site_force_virial_and_torque(&microstate, 2),
+                (Cartesian::default(), Matrix::default(), 0.0)
             );
         }
         Ok(())
@@ -658,6 +736,19 @@ mod tests {
     }
 
     #[test]
+    #[should_panic(expected = "the number of sites in the body must remain constant")]
+    fn delta_energy_one_requires_matching_site_counts() {
+        let mut trial = Body::point(Cartesian::from([0.0, 0.0]));
+        let microstate = Microstate::builder()
+            .bodies([trial.clone()])
+            .try_build()
+            .expect("the initial body should be valid");
+        trial.sites.clear();
+        let bonds = BondCutoff::new(TestEvaluator);
+        let _ = bonds.delta_energy_one(&microstate, 0, &trial);
+    }
+
+    #[test]
     fn delta_energy_one_vs_total_energy() -> anyhow::Result<()> {
         let neighbor = Body::point(Cartesian::from([4.0, 0.0]));
         let initial_body = Body {
@@ -680,6 +771,7 @@ mod tests {
             interaction: |distance: f64| distance,
             r_cut: 10.0,
         });
+        assert_eq!(bonds.bond_energy(&initial, 0, 1), 0.0);
         assert!(bonds.add_bond(0, 1));
         assert!(bonds.add_bond(0, 2));
         assert!(bonds.add_bond(1, 2));
@@ -700,6 +792,35 @@ mod tests {
         assert_eq!(bonds.remove_all_site_bonds(1), 1);
         initial.remove_body(0);
         assert_eq!(remove_delta, bonds.total_energy(&initial) - initial_energy);
+        Ok(())
+    }
+
+    #[test]
+    fn bonds_follow_tags() -> anyhow::Result<()> {
+        let mut microstate = Microstate::builder()
+            .bodies([0.0, 2.0, 5.0].map(|x| Body::point(Cartesian::from([x, 0.0]))))
+            .try_build()?;
+        let mut bonds = BondCutoff::new(Isotropic {
+            interaction: |distance: f64| distance,
+            r_cut: 10.0,
+        });
+        assert!(bonds.add_bond(0, 2));
+        assert!(bonds.add_bond(1, 2));
+        assert_eq!(bonds.total_energy(&microstate), 8.0);
+        assert_eq!(bonds.remove_all_site_bonds(0), 1);
+        microstate.remove_body(0);
+        assert_eq!(microstate.site_indices()[2], Some(0));
+        assert_eq!(bonds.bond_energy(&microstate, 1, 2), 3.0);
+        assert_eq!(bonds.total_energy(&microstate), 3.0);
+
+        assert_eq!(
+            microstate.add_body(Body::point(Cartesian::from([1.0, 0.0])))?,
+            0
+        );
+        assert_eq!(microstate.sites().last().unwrap().site_tag, 0);
+        assert_eq!(bonds.total_energy(&microstate), 3.0);
+        assert!(bonds.add_bond(0, 2));
+        assert_eq!(bonds.total_energy(&microstate), 7.0);
         Ok(())
     }
 
