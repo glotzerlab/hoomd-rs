@@ -2,11 +2,13 @@
 // Part of hoomd-rs, released under the BSD 3-Clause License.
 
 use hoomd_microstate::{
-    Microstate, Site, boundary::GenerateMinimumImageCandidates, property::Position,
+    Body, Microstate, Site, Transform,
+    boundary::{GenerateMinimumImageCandidates, Wrap},
+    property::Position,
 };
 use hoomd_vector::Metric;
 
-use crate::{MaximumInteractionRange, SitePairEnergy};
+use crate::{DeltaEnergyOne, DeltaEnergyRemove, MaximumInteractionRange, SitePairEnergy, TotalEnergy};
 
 /// Explicit bonds between pairs of site tags.
 #[derive(Clone, Debug)]
@@ -99,18 +101,121 @@ impl<E> BondCutoff<E> {
         P: Metric,
         C: GenerateMinimumImageCandidates<S>,
     {
-        let first = site_by_tag(microstate, a.min(b));
-        let second = site_by_tag(microstate, a.max(b));
+        self.evaluate_bond_energy(
+            microstate.boundary(),
+            site_by_tag(microstate, a),
+            site_by_tag(microstate, b),
+            E::site_pair_energy,
+        )
+    }
+
+    /// Evaluate an inter-body bond in ascending site tag order.
+    fn evaluate_bond_energy<P, S, C>(
+        &self,
+        boundary: &C,
+        a: &Site<S>,
+        b: &Site<S>,
+        energy: impl Fn(&E, &S, &S) -> f64,
+    ) -> f64
+    where
+        E: MaximumInteractionRange,
+        S: Position<Position = P>,
+        P: Metric,
+        C: GenerateMinimumImageCandidates<S>,
+    {
+        let (first, second) = if a.site_tag < b.site_tag { (a, b) } else { (b, a) };
         if first.body_tag == second.body_tag {
             return 0.0;
         }
+        self.evaluate_pair(boundary, &first.properties, &second.properties, energy)
+    }
 
-        self.evaluate_pair(
-            microstate.boundary(),
-            &first.properties,
-            &second.properties,
-            E::site_pair_energy,
-        )
+    /// Access the tags bonded to the given site.
+    fn bonded_site_tags(&self, site_tag: usize) -> &[usize] {
+        self.bonded_site_tags.get(site_tag).map_or(&[], Vec::as_slice)
+    }
+
+    /// Sum the energy of all bonds incident to one site.
+    fn incident_energy<P, B, S, X, C>(
+        &self,
+        microstate: &Microstate<B, S, X, C>,
+        site: &Site<S>,
+        energy: impl Fn(&E, &S, &S) -> f64,
+    ) -> f64
+    where
+        E: MaximumInteractionRange,
+        S: Position<Position = P>,
+        P: Metric,
+        C: GenerateMinimumImageCandidates<S>,
+    {
+        let mut total = 0.0;
+        for &tag in self.bonded_site_tags(site.site_tag) {
+            let bonded_site = site_by_tag(microstate, tag);
+            let contribution =
+                self.evaluate_bond_energy(microstate.boundary(), site, bonded_site, &energy);
+            if contribution == f64::INFINITY {
+                return contribution;
+            }
+            total += contribution;
+        }
+        total
+    }
+
+    /// Sum the initial inter-body bond energy incident to one body.
+    fn initial_body_energy<P, B, S, X, C>(
+        &self,
+        microstate: &Microstate<B, S, X, C>,
+        body_index: usize,
+    ) -> f64
+    where
+        E: SitePairEnergy<S> + MaximumInteractionRange,
+        S: Position<Position = P>,
+        P: Metric,
+        C: GenerateMinimumImageCandidates<S>,
+    {
+        if E::is_only_infinite_or_zero() {
+            return 0.0;
+        }
+
+        let mut total = 0.0;
+        for site in microstate.iter_body_sites(body_index) {
+            let contribution = self.incident_energy(microstate, site, E::site_pair_energy_initial);
+            if contribution == f64::INFINITY {
+                return contribution;
+            }
+            total += contribution;
+        }
+        total
+    }
+
+    /// Sum the energy of each registered bond once.
+    fn sum_bond_energy<P, B, S, X, C>(
+        &self,
+        microstate: &Microstate<B, S, X, C>,
+        energy: impl Fn(&E, &S, &S) -> f64,
+    ) -> f64
+    where
+        E: MaximumInteractionRange,
+        S: Position<Position = P>,
+        P: Metric,
+        C: GenerateMinimumImageCandidates<S>,
+    {
+        let mut total = 0.0;
+        for (a, tags) in self.bonded_site_tags.iter().enumerate() {
+            for &b in &tags[tags.partition_point(|&tag| tag <= a)..] {
+                let contribution = self.evaluate_bond_energy(
+                    microstate.boundary(),
+                    site_by_tag(microstate, a),
+                    site_by_tag(microstate, b),
+                    &energy,
+                );
+                if contribution == f64::INFINITY {
+                    return contribution;
+                }
+                total += contribution;
+            }
+        }
+        total
     }
 
     /// Evaluate a pair using the closest available image of the second site.
@@ -170,14 +275,167 @@ impl<E: MaximumInteractionRange> MaximumInteractionRange for BondCutoff<E> {
     }
 }
 
+impl<P, B, S, X, C, E> TotalEnergy<Microstate<B, S, X, C>> for BondCutoff<E>
+where
+    E: SitePairEnergy<S> + MaximumInteractionRange,
+    S: Position<Position = P>,
+    P: Metric,
+    C: GenerateMinimumImageCandidates<S>,
+{
+    fn total_energy(&self, microstate: &Microstate<B, S, X, C>) -> f64 {
+        self.sum_bond_energy(microstate, E::site_pair_energy)
+    }
+
+    fn delta_energy_total(
+        &self,
+        initial_microstate: &Microstate<B, S, X, C>,
+        final_microstate: &Microstate<B, S, X, C>,
+    ) -> f64 {
+        let final_energy = self.total_energy(final_microstate);
+        if final_energy == f64::INFINITY || E::is_only_infinite_or_zero() {
+            return final_energy;
+        }
+        final_energy - self.sum_bond_energy(initial_microstate, E::site_pair_energy_initial)
+    }
+}
+
+impl<P, B, S, X, C, E> DeltaEnergyOne<B, S, X, C> for BondCutoff<E>
+where
+    E: SitePairEnergy<S> + MaximumInteractionRange,
+    B: Clone + Transform<S>,
+    S: Position<Position = P>,
+    P: Metric,
+    C: GenerateMinimumImageCandidates<S> + Wrap<B> + Wrap<S>,
+{
+    fn delta_energy_one(
+        &self,
+        initial_microstate: &Microstate<B, S, X, C>,
+        body_index: usize,
+        final_body: &Body<B, S>,
+    ) -> f64 {
+        assert_eq!(
+            initial_microstate.bodies()[body_index].item.sites.len(),
+            final_body.sites.len(),
+            "bonded body trials must preserve the number of site slots"
+        );
+
+        let boundary = initial_microstate.boundary();
+        let Ok(body_properties) = boundary.wrap(final_body.properties.clone()) else {
+            return f64::INFINITY;
+        };
+        let mut final_energy = 0.0;
+        for (current, local) in initial_microstate.iter_body_sites(body_index).zip(&final_body.sites) {
+            let Ok(properties) = boundary.wrap(body_properties.transform(local)) else {
+                return f64::INFINITY;
+            };
+            let trial = Site {
+                site_tag: current.site_tag,
+                body_tag: current.body_tag,
+                properties,
+            };
+            let contribution = self.incident_energy(initial_microstate, &trial, E::site_pair_energy);
+            if contribution == f64::INFINITY {
+                return contribution;
+            }
+            final_energy += contribution;
+        }
+        final_energy - self.initial_body_energy(initial_microstate, body_index)
+    }
+}
+
+impl<P, B, S, X, C, E> DeltaEnergyRemove<B, S, X, C> for BondCutoff<E>
+where
+    E: SitePairEnergy<S> + MaximumInteractionRange,
+    S: Position<Position = P>,
+    P: Metric,
+    C: GenerateMinimumImageCandidates<S>,
+{
+    fn delta_energy_remove(
+        &self,
+        initial_microstate: &Microstate<B, S, X, C>,
+        body_index: usize,
+    ) -> f64 {
+        -self.initial_body_energy(initial_microstate, body_index)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use hoomd_geometry::shape::Rectangle;
-    use hoomd_microstate::{Body, boundary::Periodic};
+    use hoomd_microstate::{
+        boundary::{Closed, Periodic},
+        property::Point,
+    };
     use hoomd_vector::Cartesian;
 
     use super::*;
     use crate::pairwise::Isotropic;
+
+    #[test]
+    fn rejects_trial_site_outside_closed_boundary() -> anyhow::Result<()> {
+        let microstate = Microstate::builder()
+            .boundary(Closed(Rectangle::with_equal_edges(10.0.try_into()?)))
+            .bodies([
+                Body::point(Cartesian::from([0.0, 0.0])),
+                Body::point(Cartesian::from([1.0, 0.0])),
+            ])
+            .try_build()?;
+        let mut bonds = BondCutoff::new(Isotropic {
+            interaction: |distance: f64| distance,
+            r_cut: 2.0,
+        });
+        assert!(bonds.add_bond(0, 1));
+        let mut trial = microstate.bodies()[0].item.clone();
+        trial.sites[0].position = [6.0, 0.0].into();
+        assert_eq!(bonds.delta_energy_one(&microstate, 0, &trial), f64::INFINITY);
+        Ok(())
+    }
+
+    #[test]
+    fn body_deltas_match_total_energy_differences() -> anyhow::Result<()> {
+        let neighbor = Body::point(Cartesian::from([4.0, 0.0]));
+        let initial_body = Body {
+            properties: Point::new(Cartesian::from([0.0, 0.0])),
+            sites: vec![
+                Point::new(Cartesian::from([0.0, 0.0])),
+                Point::new(Cartesian::from([1.0, 0.0])),
+            ],
+        };
+        let mut trial = initial_body.clone();
+        trial.properties.position = [1.0, 0.0].into();
+        trial.sites[1].position = [2.0, 0.0].into();
+        let mut initial = Microstate::builder()
+            .bodies([initial_body, neighbor.clone()])
+            .try_build()?;
+        let moved = Microstate::builder()
+            .bodies([trial.clone(), neighbor])
+            .try_build()?;
+        let mut bonds = BondCutoff::new(Isotropic {
+            interaction: |distance: f64| distance,
+            r_cut: 10.0,
+        });
+        assert!(bonds.add_bond(0, 1));
+        assert!(bonds.add_bond(0, 2));
+        assert!(bonds.add_bond(1, 2));
+        let initial_energy = bonds.total_energy(&initial);
+        let moved_energy = bonds.total_energy(&moved);
+        assert_eq!(initial_energy, 7.0);
+        assert_eq!(moved_energy, 4.0);
+        assert_eq!(
+            bonds.delta_energy_one(&initial, 0, &trial),
+            moved_energy - initial_energy
+        );
+        assert_eq!(
+            bonds.delta_energy_total(&initial, &moved),
+            moved_energy - initial_energy
+        );
+        let remove_delta = bonds.delta_energy_remove(&initial, 0);
+        assert_eq!(bonds.remove_site_bonds(0), 2);
+        assert_eq!(bonds.remove_site_bonds(1), 1);
+        initial.remove_body(0);
+        assert_eq!(remove_delta, bonds.total_energy(&initial) - initial_energy);
+        Ok(())
+    }
 
     #[test]
     fn evaluates_proposed_bond_across_periodic_boundary() -> anyhow::Result<()> {
