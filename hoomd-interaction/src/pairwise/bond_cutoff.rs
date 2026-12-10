@@ -1,14 +1,20 @@
 // Copyright (c) 2026 The Regents of the University of Michigan.
 // Part of hoomd-rs, released under the BSD 3-Clause License.
 
+use std::ops::AddAssign;
+
 use hoomd_microstate::{
     Body, Microstate, Site, Transform,
     boundary::{GenerateMinimumImageCandidates, Wrap},
     property::Position,
 };
-use hoomd_vector::Metric;
+use hoomd_vector::{Metric, Outer, Wedge};
 
-use crate::{DeltaEnergyOne, DeltaEnergyRemove, MaximumInteractionRange, SitePairEnergy, TotalEnergy};
+use crate::{
+    DeltaEnergyOne, DeltaEnergyRemove, MaximumInteractionRange, NetSiteForceAndVirial,
+    NetSiteForceVirialAndTorque, SitePairEnergy, SitePairForceAndVirial, SitePairForceVirialAndTorque,
+    TotalEnergy,
+};
 
 /// Explicit bonds between pairs of site tags.
 #[derive(Clone, Debug)]
@@ -133,6 +139,19 @@ impl<E> BondCutoff<E> {
     /// Access the tags bonded to the given site.
     fn bonded_site_tags(&self, site_tag: usize) -> &[usize] {
         self.bonded_site_tags.get(site_tag).map_or(&[], Vec::as_slice)
+    }
+
+    /// Iterate over the bonded sites on other bodies.
+    fn bonded_sites_on_other_bodies<'a, B, S, X, C>(
+        &'a self,
+        microstate: &'a Microstate<B, S, X, C>,
+        site: &Site<S>,
+    ) -> impl Iterator<Item = &'a Site<S>> {
+        let body_tag = site.body_tag;
+        self.bonded_site_tags(site.site_tag)
+            .iter()
+            .map(|&tag| site_by_tag(microstate, tag))
+            .filter(move |bonded_site| bonded_site.body_tag != body_tag)
     }
 
     /// Sum the energy of all bonds incident to one site.
@@ -359,6 +378,75 @@ where
     }
 }
 
+impl<P, B, S, X, C, E, V> NetSiteForceAndVirial<B, S, X, C> for BondCutoff<E>
+where
+    E: MaximumInteractionRange + SitePairForceAndVirial<S, Force = V>,
+    S: Position<Position = P>,
+    P: Metric,
+    C: GenerateMinimumImageCandidates<S>,
+    V: Outer + Default + AddAssign,
+    V::Tensor: Default + AddAssign,
+{
+    type Force = V;
+
+    fn net_site_force_and_virial(
+        &self,
+        microstate: &Microstate<B, S, X, C>,
+        site_index: usize,
+    ) -> (V, V::Tensor) {
+        let site = &microstate.sites()[site_index];
+        let mut force = V::default();
+        let mut virial = V::Tensor::default();
+        for bonded_site in self.bonded_sites_on_other_bodies(microstate, site) {
+            let (bond_force, bond_virial) = self.evaluate_pair(
+                microstate.boundary(),
+                &site.properties,
+                &bonded_site.properties,
+                E::site_pair_force_and_virial,
+            );
+            force += bond_force;
+            virial += bond_virial;
+        }
+        (force, virial)
+    }
+}
+
+impl<P, B, S, X, C, E, V> NetSiteForceVirialAndTorque<B, S, X, C> for BondCutoff<E>
+where
+    E: MaximumInteractionRange + SitePairForceVirialAndTorque<S, Force = V>,
+    S: Position<Position = P>,
+    P: Metric,
+    C: GenerateMinimumImageCandidates<S>,
+    V: Outer + Wedge + Default + AddAssign,
+    V::Tensor: Default + AddAssign,
+    V::Bivector: Default + AddAssign,
+{
+    type Force = V;
+
+    fn net_site_force_virial_and_torque(
+        &self,
+        microstate: &Microstate<B, S, X, C>,
+        site_index: usize,
+    ) -> (V, V::Tensor, V::Bivector) {
+        let site = &microstate.sites()[site_index];
+        let mut force = V::default();
+        let mut virial = V::Tensor::default();
+        let mut torque = V::Bivector::default();
+        for bonded_site in self.bonded_sites_on_other_bodies(microstate, site) {
+            let (bond_force, bond_virial, bond_torque) = self.evaluate_pair(
+                microstate.boundary(),
+                &site.properties,
+                &bonded_site.properties,
+                E::site_pair_force_virial_and_torque,
+            );
+            force += bond_force;
+            virial += bond_virial;
+            torque += bond_torque;
+        }
+        (force, virial, torque)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use hoomd_geometry::shape::Rectangle;
@@ -370,6 +458,68 @@ mod tests {
 
     use super::*;
     use crate::pairwise::Isotropic;
+
+    #[test]
+    fn net_site_forces_use_periodic_image_from_both_endpoints() -> anyhow::Result<()> {
+        struct Evaluator;
+
+        impl MaximumInteractionRange for Evaluator {
+            fn maximum_interaction_range(&self) -> f64 {
+                2.0
+            }
+        }
+
+        impl SitePairForceAndVirial<Point<Cartesian<2>>> for Evaluator {
+            type Force = Cartesian<2>;
+
+            fn site_pair_force_and_virial(
+                &self,
+                first: &Point<Cartesian<2>>,
+                second: &Point<Cartesian<2>>,
+            ) -> (Self::Force, <Self::Force as Outer>::Tensor) {
+                let displacement = second.position - first.position;
+                (displacement, displacement.outer(&displacement))
+            }
+        }
+
+        impl SitePairForceVirialAndTorque<Point<Cartesian<2>>> for Evaluator {
+            type Force = Cartesian<2>;
+
+            fn site_pair_force_virial_and_torque(
+                &self,
+                first: &Point<Cartesian<2>>,
+                second: &Point<Cartesian<2>>,
+            ) -> (Self::Force, <Self::Force as Outer>::Tensor, f64) {
+                let (force, virial) = self.site_pair_force_and_virial(first, second);
+                (force, virial, first.position.wedge(&force))
+            }
+        }
+
+        let microstate = Microstate::builder()
+            .boundary(Periodic::new(0.0, Rectangle::with_equal_edges(10.0.try_into()?))?)
+            .bodies([
+                Body::point(Cartesian::from([-4.5, 1.0])),
+                Body::point(Cartesian::from([4.5, 1.0])),
+                Body::point(Cartesian::from([0.0, 0.0])),
+            ])
+            .try_build()?;
+        let mut bonds = BondCutoff::new(Evaluator);
+        assert!(bonds.add_bond(0, 1));
+
+        for (site_index, direction) in [(0, -1.0), (1, 1.0), (2, 0.0)] {
+            let force = Cartesian::from([direction, 0.0]);
+            let virial = force.outer(&force);
+            assert_eq!(
+                bonds.net_site_force_and_virial(&microstate, site_index),
+                (force, virial)
+            );
+            assert_eq!(
+                bonds.net_site_force_virial_and_torque(&microstate, site_index),
+                (force, virial, -direction)
+            );
+        }
+        Ok(())
+    }
 
     #[test]
     fn rejects_trial_site_outside_closed_boundary() -> anyhow::Result<()> {
