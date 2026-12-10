@@ -4,16 +4,24 @@
 
 *Added:*
 
+* `[hoomd-derive]`: Add derive macros for `AngularMomentum`, `Drag`, `Mass`, `MomentOfInertia`, `Momentum`, `NetForce`, `NetTorque`, `NetVirial`, and `RotationalDrag` (#520).
+* `[hoomd-derive]`: Add `derive_dynamic_point` and `derive_dynamic_oriented_point` macros to help create custom dynamic body properties (#520).
 * `[hoomd-geometry]`: New `ConvexHull` trait that computes convex hulls of points in two and three dimensions (#426).
 * `[hoomd-geometry]`: New `ConvexSurfaceMesh3d` type for explicit convex faceted bodies in three dimensions (#426).
 * `[hoomd-geometry]`: Add `ConvexPolyhedron::icosahedron` and `ConvexPolyhedron::dodecahedron` (#426).
 * `[hoomd-geometry]`: Add `Error::NotFinite`, returned by convex hull construction when a coordinate is not finite (#426).
+* `[hoomd-md]`: Add `Langevin` and `Brownian` integration methods (#520).
+* `[hoomd-microstate]`: Add `Drag` and `RotationalDrag` body property traits (#520).
 * `[hoomd-order]`: Add `KNearestSitesInBall` that finds up to the *k* nearest sites in a ball (#519).
 
 *Changed:*
 
 * `[hoomd-manifold]`: Optimize `Spherical<4>::to_versor` (#487).
 * `[hoomd-mc]`: Improve translation performance for points on the 2-sphere and 3-sphere (#487).
+* `[hoomd-md]`: Add the `R` generic parameter to `RotationalMotion` (#520).
+* `[hoomd-microstate]`: Add associated types and required methods to `RotationalMotionTypes` (#520).
+* `[hoomd-microstate]`: `DynamicPoint` adds a `drag` field used for `Langevin` and `Brownian` dynamics integration. This breaks deserialization of old restart files (#520).
+* `[hoomd-microstate]`: `DynamicOrientedPoint` adds `drag` and `rotational_drag` fields used for `Langevin` and `Brownian` dynamics integration. This breaks deserialization of old restart files (#520).
 * Many existing functions across several crates can now be used in const contexts (#492).
 
 *Deprecated:*
@@ -21,10 +29,18 @@
 *Removed:*
 
 * `[hoomd-geometry]`: Removed `ConvexSurfaceMesh2d::construct_convex_hull`. Use `ConvexHull::convex_hull` (#426).
+* `[hoomd-md]`: Moved `hoomd_md::RotationalKineticEnergy` to `hoomd_md::compute::RotationalKineticEnergy` (#520).
+* `[hoomd-md]`: Moved `hoomd_md::TranslationalKineticEnergy` to `hoomd_md::compute::TranslationalKineticEnergy` (#520).
+* `[hoomd-md]`: Moved `hoomd_md::ThermalizeAngularMomentum` to `hoomd_md::modify::ThermalizeAngularMomentum` (#520).
+* `[hoomd-md]`: Moved `hoomd_md::ThermalizeMomentum` to `hoomd_md::modify::ThermalizeMomentum` (#520).
+* `[hoomd-md]`: Moved `hoomd_md::ZeroCenterAngularMomentum` to `hoomd_md::modify::ZeroCenterAngularMomentum` (#520).
+* `[hoomd-md]`: Moved `hoomd_md::ZeroCenterMomentum` to `hoomd_md::modify::ZeroCenterMomentum` (#520).
 
 *Fixed:*
 
+* `[documentation]`: Fixed rendering of KaTeX equations in sections that are closed by default (#520).
 * `[hoomd-manifold]`: Sample `SphericalDisk<4>` uniformly in volume, independent of the disk center (#487).
+* `[hoomd-md]`: `ConstantVolume` now properly thermostats when applied to a subset of the bodies (#520).
 * `[hoomd-spatial]`: Correct conversion from geodesic distances to Euclidean chord distances in `SphericalVecCell` (#487).
 
 ## 1.5.1 (2026-12-02)

@@ -191,7 +191,10 @@ pub use dynamic_oriented_point::DynamicOrientedPoint;
 mod oriented_hyperbolic_point;
 pub use oriented_hyperbolic_point::OrientedHyperbolicPoint;
 
-pub use hoomd_derive::{Orientation, Position};
+pub use hoomd_derive::{
+    AngularMomentum, Drag, Mass, MomentOfInertia, Momentum, NetForce, NetTorque, NetVirial,
+    Orientation, Position, RotationalDrag,
+};
 
 /// Locate a site or body in space: $` \vec{r} `$
 ///
@@ -425,13 +428,48 @@ pub trait NetTorque {
     fn net_torque_mut(&mut self) -> &mut Self::NetTorque;
 }
 
+/// A body's translational drag coefficient.
+///
+/// Translational drag is used for `Langevin` and `Brownian` integration.
+///
+/// # Units
+///
+/// The units of [`Drag`] are $` [\mathrm{mass} / \mathrm{time}] `$
+pub trait Drag {
+    /// The drag coefficient on this body.
+    fn drag(&self) -> f64;
+}
+
+/// A body's rotational drag coefficient.
+///
+/// Rotational drag is used for `Langevin` and `Brownian` integration.
+///
+/// # Units
+///
+/// The units of [`RotationalDrag`] are $` [\mathrm{mass} \mathrm{length}^2 \mathrm{time}^{-1}] `$
+pub trait RotationalDrag {
+    /// Type that can express the rotational drag coefficients for a body.
+    type RotationalDrag;
+
+    /// The rotational drag coefficient(s) on this body.
+    fn rotational_drag(&self) -> Self::RotationalDrag;
+}
+
 /// Moment of inertia and angular momentum types.
 ///
 /// [`RotationalMotionTypes`] sets which structs store the moment of inertia
 /// and angular momentum for a given `Rotation` representation.
 pub trait RotationalMotionTypes {
-    /// Type that stores the moment of inertia in the natural coordinate frame of the body's  local rotation.
+    /// Type that stores the moment of inertia in the natural coordinate frame of the body's local rotation.
     type MomentOfInertia;
     /// Type that stores the angular momentum.
     type AngularMomentum;
+    /// Type that stores the rotational drag coefficients.
+    type RotationalDrag;
+
+    /// Return a default value for the moment of inertia.
+    fn default_moment_of_inertia() -> Self::MomentOfInertia;
+
+    /// Return a default value for the rotational drag.
+    fn default_rotational_drag() -> Self::RotationalDrag;
 }

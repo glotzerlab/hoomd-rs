@@ -4,69 +4,124 @@
 //! Implement `RotationalKineticEnergy`
 
 use super::RotationalKineticEnergy;
-use hoomd_microstate::{Body, Microstate, Tagged, property::DynamicOrientedPoint};
-use hoomd_vector::{Angle, Outer, Versor, Wedge};
+use hoomd_microstate::{
+    Body, Microstate, Tagged,
+    property::{AngularMomentum, MomentOfInertia, Orientation, RotationalMotionTypes},
+};
+use hoomd_vector::{Angle, Versor};
 
-impl<P, S, X, C> RotationalKineticEnergy<DynamicOrientedPoint<P, Angle>, S>
-    for Microstate<DynamicOrientedPoint<P, Angle>, S, X, C>
-where
-    P: Wedge + Outer,
-{
+/// Compute the rotational kinetic energy (and degrees of freedom) of a single body.
+///
+/// This trait binds the per-body computation to the type that represents
+/// orientation. Implement this trait on a type that represents body orientation
+/// to make a [`Microstate`] containing such bodies compatible with
+/// [`RotationalKineticEnergy`].
+///
+/// [`Microstate`]: hoomd_microstate::Microstate
+pub trait BodyRotationalKineticEnergy: RotationalMotionTypes {
+    /// Return the contribution of a single body to the system's rotational kinetic energy (and degrees of freedom).
+    fn body_rotational_kinetic_energy(
+        moment_of_inertia: &Self::MomentOfInertia,
+        angular_momentum: &Self::AngularMomentum,
+    ) -> (f64, usize);
+}
+
+/// Compute rotational kinetic energy for a body in 2-dimensional cartesian space.
+impl BodyRotationalKineticEnergy for Angle {
+    /// Return the contribution of a single body to the system's rotational kinetic energy (and degrees of freedom).
+    ///
+    /// In 2-dimensional cartesian space, each body has either 0 rotational
+    /// degrees of freedom (when $` I = 0 `$) or 1 (when $` I \ne 0 `$). The
+    /// number of rotational degrees of freedom for one body is given by
+    ///
+    /// ```math
+    /// N_{rot} = \left| I \ne 0 \right|
+    /// ```
+    ///
+    /// where $` \left| \right| `$ is the [Iverson bracket].
+    ///
+    /// [Iverson bracket]: https://en.wikipedia.org/wiki/Iverson_bracket
+    ///
+    /// The body's rotational kinetic energy is given by
+    ///
+    /// ```math
+    /// K_{rot} = \frac{L^2}{2 I}
+    /// ```
+    ///
+    /// returning zero when $` I = 0 `$.
     #[inline]
-    fn rotational_kinetic_energy_with_filter<
-        F: Fn(&Tagged<Body<DynamicOrientedPoint<P, Angle>, S>>) -> bool,
-    >(
-        &self,
-        should_sum_body: F,
+    fn body_rotational_kinetic_energy(
+        moment_of_inertia: &Self::MomentOfInertia,
+        angular_momentum: &Self::AngularMomentum,
     ) -> (f64, usize) {
-        self.bodies()
-            .iter()
-            .filter(|&body| should_sum_body(body))
-            .fold((0.0, 0), |(total, count), body| {
-                let moment_of_inertia = body.item.properties.moment_of_inertia;
-                let angular_momentum = body.item.properties.angular_momentum;
-
-                if moment_of_inertia == 0.0 {
-                    (total, count)
-                } else {
-                    (
-                        total + angular_momentum.powi(2) / (2.0 * moment_of_inertia),
-                        count + 1,
-                    )
-                }
-            })
+        if *moment_of_inertia == 0.0 {
+            (0.0, 0)
+        } else {
+            (angular_momentum.powi(2) / (2.0 * moment_of_inertia), 1)
+        }
     }
 }
 
-impl<P, S, X, C> RotationalKineticEnergy<DynamicOrientedPoint<P, Versor>, S>
-    for Microstate<DynamicOrientedPoint<P, Versor>, S, X, C>
+/// Compute rotational kinetic energy for a body in 3-dimensional cartesian space.
+impl BodyRotationalKineticEnergy for Versor {
+    /// Return the contribution of a single body to the system's rotational kinetic energy (and degrees of freedom).
+    ///
+    /// In 3-dimensional cartesian space, each body has 0 to 3 rotational
+    /// degrees of freedom, depending on the number of non-zero components of
+    /// the body's diagonalized moment of inertia. The number of
+    /// rotational degrees of freedom is given by
+    ///
+    /// ```math
+    /// N_{rot} = \left| I_{xx} \ne 0 \right| + \left| I_{yy} \ne 0 \right| + \left| I_{zz} \ne 0 \right|
+    /// ```
+    ///
+    /// The body's rotational kinetic energy is given by
+    ///
+    /// ```math
+    /// K_{rot} = \frac{L_x^2}{2I_{xx}} + \frac{L_y^2}{2I_{yy}} + \frac{L_z^2}{2I_{zz}}
+    /// ```
+    ///
+    /// ignoring terms for which $` I_{jj} = 0 `$.
+    #[inline]
+    fn body_rotational_kinetic_energy(
+        moment_of_inertia: &Self::MomentOfInertia,
+        angular_momentum: &Self::AngularMomentum,
+    ) -> (f64, usize) {
+        let (mut energy_total, mut dof_count) = (0.0, 0);
+
+        for (momentum, inertia) in angular_momentum.coordinates.iter().zip(moment_of_inertia) {
+            if *inertia != 0.0 {
+                energy_total += momentum.powi(2) / (2.0 * inertia);
+                dof_count += 1;
+            }
+        }
+
+        (energy_total, dof_count)
+    }
+}
+
+impl<B, S, X, C> RotationalKineticEnergy<B, S> for Microstate<B, S, X, C>
 where
-    P: Wedge + Outer,
+    B: Orientation<Rotation: BodyRotationalKineticEnergy>
+        + MomentOfInertia<MomentOfInertia = <B::Rotation as RotationalMotionTypes>::MomentOfInertia>
+        + AngularMomentum<AngularMomentum = <B::Rotation as RotationalMotionTypes>::AngularMomentum>,
 {
     #[inline]
-    fn rotational_kinetic_energy_with_filter<
-        F: Fn(&Tagged<Body<DynamicOrientedPoint<P, Versor>, S>>) -> bool,
-    >(
+    fn rotational_kinetic_energy_with_filter<F: Fn(&Tagged<Body<B, S>>) -> bool>(
         &self,
         should_sum_body: F,
     ) -> (f64, usize) {
         self.bodies()
             .iter()
             .filter(|&body| should_sum_body(body))
-            .fold((0.0, 0), |(mut total, mut count), body| {
-                let moment_of_inertia = body.item.properties.moment_of_inertia;
-                let angular_momentum = body.item.properties.angular_momentum;
+            .fold((0.0, 0), |(cum_total, cum_count), body| {
+                let (total, count) =
+                    <B::Rotation as BodyRotationalKineticEnergy>::body_rotational_kinetic_energy(
+                        body.item.properties.moment_of_inertia(),
+                        body.item.properties.angular_momentum(),
+                    );
 
-                for (momentum, inertia) in
-                    angular_momentum.coordinates.iter().zip(moment_of_inertia)
-                {
-                    if inertia != 0.0 {
-                        total += momentum.powi(2) / (2.0 * inertia);
-                        count += 1;
-                    }
-                }
-
-                (total, count)
+                (cum_total + total, cum_count + count)
             })
     }
 }

@@ -13,8 +13,12 @@ use hoomd_interaction::{
     univariate::{LennardJones, WeeksChandlerAnderson},
 };
 use hoomd_md::{
-    RotationalMotion, ThermalizeAngularMomentum, ThermalizeMomentum,
-    ZeroCenterAngularMomentum, ZeroCenterMomentum, method::ConstantVolume,
+    RotationalMotion,
+    method::ConstantVolume,
+    modify::{
+        ThermalizeAngularMomentum, ThermalizeMomentum,
+        ZeroCenterAngularMomentum, ZeroCenterMomentum,
+    },
     thermostat::Bussi,
 };
 use hoomd_microstate::{

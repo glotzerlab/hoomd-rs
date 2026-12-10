@@ -7,8 +7,12 @@ use hoomd_interaction::{
     univariate::LennardJones,
 };
 use hoomd_md::{
-    ThermalizeMomentum, TranslationalMotion, ZeroCenterAngularMomentum,
-    ZeroCenterMomentum, method::ConstantVolume, thermostat::Bussi,
+    TranslationalMotion,
+    method::ConstantVolume,
+    modify::{
+        ThermalizeMomentum, ZeroCenterAngularMomentum, ZeroCenterMomentum,
+    },
+    thermostat::Bussi,
 };
 use hoomd_microstate::{
     Body, Microstate, SiteKey,

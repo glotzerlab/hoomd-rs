@@ -9,17 +9,42 @@ use super::{
     AngularMomentum, Mass, MomentOfInertia, Momentum, NetForce, NetTorque, Orientation,
     OrientedPoint, Point, Position, RotationalMotionTypes,
 };
-use crate::{Transform, property::NetVirial};
+use crate::{
+    Transform,
+    property::{Drag, NetVirial, RotationalDrag},
+};
 use hoomd_vector::{Angle, Cartesian, Outer, Rotate, Rotation, Vector, Versor, Wedge};
 
 impl RotationalMotionTypes for Angle {
     type MomentOfInertia = f64;
     type AngularMomentum = f64;
+    type RotationalDrag = f64;
+
+    #[inline]
+    fn default_moment_of_inertia() -> Self::MomentOfInertia {
+        1.0
+    }
+
+    #[inline]
+    fn default_rotational_drag() -> Self::RotationalDrag {
+        1.0
+    }
 }
 
 impl RotationalMotionTypes for Versor {
     type MomentOfInertia = [f64; 3];
     type AngularMomentum = Cartesian<3>;
+    type RotationalDrag = [f64; 3];
+
+    #[inline]
+    fn default_moment_of_inertia() -> Self::MomentOfInertia {
+        [1.0; 3]
+    }
+
+    #[inline]
+    fn default_rotational_drag() -> Self::RotationalDrag {
+        [1.0; 3]
+    }
 }
 
 /// A position in space with the properties necessary for translational and
@@ -27,8 +52,9 @@ impl RotationalMotionTypes for Versor {
 ///
 /// Use [`DynamicOrientedPoint`] as a [`Body`](crate::Body) property type.
 ///
-/// A default [`DynamicOrientedPoint`] has a mass of 1.0 and position, momentum,
-/// and net force of $` \vec{0} `$, and a zero-tensor for net virial.
+/// A default [`DynamicOrientedPoint`] has a mass of 1.0, drag of 1.0, and
+/// rotational drag of 1.0 about each axis. The position, momentum,
+/// and net force default to $` \vec{0} `$. The net virial defaults to a zero tensor.
 /// Orientation defaults to the identity. `DynamicOrientedPoint<_, Angle>` has a
 /// default moment of inertia of 1.0. `DynamicOrientedPoint<_, Versor>` has a
 /// default moment of inertia of `[1.0, 1.0, 1.0]`.
@@ -78,6 +104,12 @@ where
 
     /// The net torque applied to the body by others in a [`Microstate`](crate::Microstate) $` [\mathrm{energy}] `$.
     pub net_torque: V::Bivector,
+
+    /// The translational drag coefficient.
+    pub drag: f64,
+
+    /// The rotational drag coefficient(s).
+    pub rotational_drag: R::RotationalDrag,
 }
 
 impl<V> Default for DynamicOrientedPoint<V, Angle>
@@ -106,6 +138,8 @@ where
     /// assert_eq!(dynamic_point.net_force, [0.0, 0.0].into());
     /// assert_eq!(dynamic_point.net_virial, Matrix::zeros());
     /// assert_eq!(dynamic_point.net_torque, 0.0);
+    /// assert_eq!(dynamic_point.drag, 1.0);
+    /// assert_eq!(dynamic_point.rotational_drag, 1.0);
     /// ```
     #[inline]
     fn default() -> Self {
@@ -113,12 +147,14 @@ where
             position: Default::default(),
             orientation: Angle::default(),
             mass: 1.0,
-            moment_of_inertia: 1.0,
+            moment_of_inertia: Angle::default_moment_of_inertia(),
             momentum: Default::default(),
             angular_momentum: Default::default(),
             net_force: Default::default(),
             net_virial: V::Tensor::default(),
             net_torque: Default::default(),
+            drag: 1.0,
+            rotational_drag: Angle::default_rotational_drag(),
         }
     }
 }
@@ -147,6 +183,8 @@ where
     /// assert_eq!(dynamic_point.angular_momentum, [0.0, 0.0, 0.0].into());
     /// assert_eq!(dynamic_point.net_force, [0.0, 0.0, 0.0].into());
     /// assert_eq!(dynamic_point.net_torque, [0.0, 0.0, 0.0].into());
+    /// assert_eq!(dynamic_point.drag, 1.0);
+    /// assert_eq!(dynamic_point.rotational_drag, [1.0; 3]);
     /// ```
     #[inline]
     fn default() -> Self {
@@ -154,12 +192,14 @@ where
             position: Default::default(),
             orientation: Versor::default(),
             mass: 1.0,
-            moment_of_inertia: [1.0, 1.0, 1.0],
+            moment_of_inertia: Versor::default_moment_of_inertia(),
             momentum: Default::default(),
             angular_momentum: Cartesian::default(),
             net_force: Default::default(),
             net_virial: V::default().outer(&V::default()),
             net_torque: Default::default(),
+            drag: 1.0,
+            rotational_drag: Versor::default_rotational_drag(),
         }
     }
 }
@@ -292,12 +332,12 @@ where
     type Momentum = V;
 
     #[inline]
-    fn momentum(&self) -> &V {
+    fn momentum(&self) -> &Self::Momentum {
         &self.momentum
     }
 
     #[inline]
-    fn momentum_mut(&mut self) -> &mut V {
+    fn momentum_mut(&mut self) -> &mut Self::Momentum {
         &mut self.momentum
     }
 
@@ -413,6 +453,31 @@ where
     }
 }
 
+impl<V, R> Drag for DynamicOrientedPoint<V, R>
+where
+    V: Wedge + Outer,
+    R: RotationalMotionTypes,
+{
+    #[inline]
+    fn drag(&self) -> f64 {
+        self.drag
+    }
+}
+
+impl<V, R> RotationalDrag for DynamicOrientedPoint<V, R>
+where
+    V: Wedge + Outer,
+    R: RotationalMotionTypes,
+    R::RotationalDrag: Copy,
+{
+    type RotationalDrag = <R as RotationalMotionTypes>::RotationalDrag;
+
+    #[inline]
+    fn rotational_drag(&self) -> Self::RotationalDrag {
+        self.rotational_drag
+    }
+}
+
 #[cfg(test)]
 mod test {
     use super::*;
@@ -490,5 +555,27 @@ mod test {
         *dynamic_point.net_torque_mut() = 2.0;
         assert_eq!(dynamic_point.net_torque, 2.0);
         assert_eq!(dynamic_point.net_torque(), &2.0);
+    }
+
+    #[test]
+    fn drag() {
+        let dynamic_point = DynamicOrientedPoint::<Cartesian<2>, Angle> {
+            drag: 2.0,
+            ..Default::default()
+        };
+
+        assert_eq!(dynamic_point.drag, 2.0);
+        assert_eq!(dynamic_point.drag(), 2.0);
+    }
+
+    #[test]
+    fn rotational_drag() {
+        let dynamic_point = DynamicOrientedPoint::<Cartesian<2>, Angle> {
+            rotational_drag: 2.0,
+            ..Default::default()
+        };
+
+        assert_eq!(dynamic_point.rotational_drag, 2.0);
+        assert_eq!(dynamic_point.rotational_drag(), 2.0);
     }
 }
