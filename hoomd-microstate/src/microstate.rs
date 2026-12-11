@@ -1265,9 +1265,7 @@ impl<B, S, X, C> Microstate<B, S, X, C> {
 
     /// Look up a primary site by its tag.
     ///
-    /// # Panics
-    ///
-    /// Panics when the tag is absent from the microstate.
+    /// Returns `None` when the tag is absent from the microstate.
     ///
     /// # Example
     ///
@@ -1276,24 +1274,24 @@ impl<B, S, X, C> Microstate<B, S, X, C> {
     /// use hoomd_vector::Cartesian;
     ///
     /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
-    /// let microstate = Microstate::builder()
+    /// let mut microstate = Microstate::builder()
     ///     .bodies([
     ///         Body::point(Cartesian::from([0.0, 0.0])),
     ///         Body::point(Cartesian::from([1.0, 0.0])),
     ///     ])
     ///     .try_build()?;
-    /// assert_eq!(microstate.site_with_tag(1).properties.position, [1.0, 0.0].into());
+    /// microstate.remove_body(0);
+    /// let site = microstate.site_with_tag(1).expect("site 1 is present");
+    /// assert_eq!(site.properties.position, [1.0, 0.0].into());
+    /// assert!(microstate.site_with_tag(0).is_none());
+    /// assert!(microstate.site_with_tag(2).is_none());
     /// # Ok(())
     /// # }
     /// ```
     #[inline]
-    pub fn site_with_tag(&self, tag: usize) -> &Site<S> {
-        let index = self
-            .site_indices()
-            .get(tag)
-            .and_then(|&index| index)
-            .expect("tag should be present in the microstate");
-        &self.sites()[index]
+    pub fn site_with_tag(&self, tag: usize) -> Option<&Site<S>> {
+        let index = self.site_indices().get(tag).copied().flatten()?;
+        Some(&self.sites()[index])
     }
 
     /// Iterate over all the sites (in the system reference frame) associated with a body.

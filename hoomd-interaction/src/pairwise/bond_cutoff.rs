@@ -300,8 +300,12 @@ impl<E> BondCutoff<E> {
     {
         self.inter_body_bond_energy_one(
             microstate.boundary(),
-            microstate.site_with_tag(a),
-            microstate.site_with_tag(b),
+            microstate
+                .site_with_tag(a)
+                .expect("site tag should be present in the microstate"),
+            microstate
+                .site_with_tag(b)
+                .expect("site tag should be present in the microstate"),
             E::site_pair_energy,
         )
     }
@@ -319,7 +323,11 @@ impl<E> BondCutoff<E> {
             .map(Vec::as_slice)
             .unwrap_or_default()
             .iter()
-            .map(|&tag| microstate.site_with_tag(tag))
+            .map(|&tag| {
+                microstate
+                    .site_with_tag(tag)
+                    .expect("site tag should be present in the microstate")
+            })
             .filter(move |bonded_site| bonded_site.body_tag != body_tag)
     }
 
@@ -421,12 +429,16 @@ impl<E> BondCutoff<E> {
             if unique_bonded_tags.is_empty() {
                 continue;
             }
-            let first = microstate.site_with_tag(a);
+            let first = microstate
+                .site_with_tag(a)
+                .expect("site tag should be present in the microstate");
             for &b in unique_bonded_tags {
                 let contribution = self.inter_body_bond_energy_one(
                     microstate.boundary(),
                     first,
-                    microstate.site_with_tag(b),
+                    microstate
+                        .site_with_tag(b)
+                        .expect("site tag should be present in the microstate"),
                     &energy,
                 );
                 if contribution == f64::INFINITY {
