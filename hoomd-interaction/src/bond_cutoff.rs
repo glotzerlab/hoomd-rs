@@ -98,7 +98,7 @@ impl<E> BondCutoff<E> {
     /// # Examples
     ///
     /// ```
-    /// use hoomd_interaction::{pairwise::{BondCutoff, Isotropic}, univariate::Harmonic};
+    /// use hoomd_interaction::{BondCutoff, pairwise::Isotropic, univariate::Harmonic};
     ///
     /// let spring = Isotropic {
     ///     interaction: Harmonic { k: 300.0, r_0: 1.0 },
@@ -121,7 +121,7 @@ impl<E> BondCutoff<E> {
     /// # Examples
     ///
     /// ```
-    /// # use hoomd_interaction::{pairwise::{BondCutoff, Isotropic}, univariate::Harmonic};
+    /// # use hoomd_interaction::{BondCutoff, pairwise::Isotropic, univariate::Harmonic};
     /// # let spring = Isotropic {
     /// #     interaction: Harmonic { k: 300.0, r_0: 1.0 },
     /// #     r_cut: 2.0,
@@ -139,7 +139,7 @@ impl<E> BondCutoff<E> {
     /// # Examples
     ///
     /// ```
-    /// # use hoomd_interaction::{pairwise::{BondCutoff, Isotropic}, univariate::Harmonic};
+    /// # use hoomd_interaction::{BondCutoff, pairwise::Isotropic, univariate::Harmonic};
     /// # let spring = Isotropic {
     /// #     interaction: Harmonic { k: 300.0, r_0: 1.0 },
     /// #     r_cut: 2.0,
@@ -161,7 +161,7 @@ impl<E> BondCutoff<E> {
     /// # Examples
     ///
     /// ```
-    /// # use hoomd_interaction::{pairwise::{BondCutoff, Isotropic}, univariate::Harmonic};
+    /// # use hoomd_interaction::{BondCutoff, pairwise::Isotropic, univariate::Harmonic};
     /// # let spring = Isotropic {
     /// #     interaction: Harmonic { k: 300.0, r_0: 1.0 },
     /// #     r_cut: 2.0,
@@ -203,7 +203,7 @@ impl<E> BondCutoff<E> {
     /// # Examples
     ///
     /// ```
-    /// # use hoomd_interaction::{pairwise::{BondCutoff, Isotropic}, univariate::Harmonic};
+    /// # use hoomd_interaction::{BondCutoff, pairwise::Isotropic, univariate::Harmonic};
     /// # let spring = Isotropic {
     /// #     interaction: Harmonic { k: 300.0, r_0: 1.0 },
     /// #     r_cut: 2.0,
@@ -234,7 +234,7 @@ impl<E> BondCutoff<E> {
     /// # Examples
     ///
     /// ```
-    /// # use hoomd_interaction::{pairwise::{BondCutoff, Isotropic}, univariate::Harmonic};
+    /// # use hoomd_interaction::{BondCutoff, pairwise::Isotropic, univariate::Harmonic};
     /// # let spring = Isotropic {
     /// #     interaction: Harmonic { k: 300.0, r_0: 1.0 },
     /// #     r_cut: 2.0,
@@ -275,7 +275,7 @@ impl<E> BondCutoff<E> {
     /// # Examples
     ///
     /// ```
-    /// # use hoomd_interaction::{pairwise::{BondCutoff, Isotropic}, univariate::Harmonic};
+    /// # use hoomd_interaction::{BondCutoff, pairwise::Isotropic, univariate::Harmonic};
     /// # let spring = Isotropic {
     /// #     interaction: Harmonic { k: 300.0, r_0: 1.0 },
     /// #     r_cut: 2.0,
@@ -515,7 +515,7 @@ impl<E: MaximumInteractionRange> MaximumInteractionRange for BondCutoff<E> {
     ///
     /// ```
     /// use hoomd_interaction::MaximumInteractionRange;
-    /// # use hoomd_interaction::{pairwise::{BondCutoff, Isotropic}, univariate::Harmonic};
+    /// # use hoomd_interaction::{BondCutoff, pairwise::Isotropic, univariate::Harmonic};
     /// # let spring = Isotropic {
     /// #     interaction: Harmonic { k: 300.0, r_0: 1.0 },
     /// #     r_cut: 2.0,
@@ -542,7 +542,7 @@ where
     ///
     /// ```
     /// use hoomd_interaction::TotalEnergy;
-    /// # use hoomd_interaction::{pairwise::{BondCutoff, Isotropic}, univariate::Harmonic};
+    /// # use hoomd_interaction::{BondCutoff, pairwise::Isotropic, univariate::Harmonic};
     /// # let spring = Isotropic {
     /// #     interaction: Harmonic { k: 300.0, r_0: 1.0 },
     /// #     r_cut: 2.0,
@@ -575,7 +575,7 @@ where
     ///
     /// ```
     /// use hoomd_interaction::TotalEnergy;
-    /// # use hoomd_interaction::{pairwise::{BondCutoff, Isotropic}, univariate::Harmonic};
+    /// # use hoomd_interaction::{BondCutoff, pairwise::Isotropic, univariate::Harmonic};
     /// # let spring = Isotropic {
     /// #     interaction: Harmonic { k: 300.0, r_0: 1.0 },
     /// #     r_cut: 2.0,
@@ -625,7 +625,7 @@ where
     ///
     /// ```
     /// use hoomd_interaction::DeltaEnergyOne;
-    /// # use hoomd_interaction::{pairwise::{BondCutoff, Isotropic}, univariate::Harmonic};
+    /// # use hoomd_interaction::{BondCutoff, pairwise::Isotropic, univariate::Harmonic};
     /// # let spring = Isotropic {
     /// #     interaction: Harmonic { k: 300.0, r_0: 1.0 },
     /// #     r_cut: 2.0,
@@ -696,7 +696,7 @@ where
     ///
     /// ```
     /// use hoomd_interaction::DeltaEnergyRemove;
-    /// # use hoomd_interaction::{pairwise::{BondCutoff, Isotropic}, univariate::Harmonic};
+    /// # use hoomd_interaction::{BondCutoff, pairwise::Isotropic, univariate::Harmonic};
     /// # let spring = Isotropic {
     /// #     interaction: Harmonic { k: 300.0, r_0: 1.0 },
     /// #     r_cut: 2.0,
@@ -743,7 +743,7 @@ where
     ///
     /// ```
     /// use hoomd_interaction::NetSiteForceAndVirial;
-    /// # use hoomd_interaction::{pairwise::{BondCutoff, Isotropic}, univariate::Harmonic};
+    /// # use hoomd_interaction::{BondCutoff, pairwise::Isotropic, univariate::Harmonic};
     /// # let spring = Isotropic {
     /// #     interaction: Harmonic { k: 300.0, r_0: 1.0 },
     /// #     r_cut: 2.0,
@@ -806,7 +806,7 @@ where
     ///
     /// ```
     /// use hoomd_interaction::NetSiteForceVirialAndTorque;
-    /// # use hoomd_interaction::{pairwise::{BondCutoff, Isotropic}, univariate::Harmonic};
+    /// # use hoomd_interaction::{BondCutoff, pairwise::Isotropic, univariate::Harmonic};
     /// # let spring = Isotropic {
     /// #     interaction: Harmonic { k: 300.0, r_0: 1.0 },
     /// #     r_cut: 2.0,

@@ -132,7 +132,7 @@
 pub mod external;
 pub mod pairwise;
 pub mod univariate;
-
+mod bond_cutoff;
 mod external_type;
 mod pairwise_cutoff;
 mod rigid;
@@ -146,6 +146,7 @@ pub use hoomd_derive::{
 };
 use hoomd_microstate::{Body, Microstate};
 use hoomd_vector::{Outer, Wedge};
+pub use bond_cutoff::BondCutoff;
 pub use pairwise_cutoff::PairwiseCutoff;
 pub use rigid::Rigid;
 pub use zero::Zero;
