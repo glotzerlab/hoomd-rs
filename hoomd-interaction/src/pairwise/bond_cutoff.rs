@@ -62,11 +62,20 @@ use crate::{
 ///
 /// # The bond topology
 ///
-/// TODO
+/// [`BondCutoff`] stores the bonds internally by site tag. Add new bonds with
+/// [`add_bond`]. Remove individual bonds with [`remove_bond`] and all bonds
+/// attached to a site with [`remove_all_site_bonds`]. 
+///
+/// You are responsible for keeping the microstate in sync. [`BondCutoff`]
+/// has no way to know when sites are removed a microstate. It will panic
+/// when asked to compute energies/forces that involve tags that are missing.
 ///
 /// [`Anisotropic`]: crate::pairwise::Anisotropic
 /// [`Isotropic`]: crate::pairwise::Isotropic
 /// [`HardShape`]: crate::pairwise::HardShape
+/// [`add_bond`]: Self::add_bond
+/// [`remove_bond`]: Self::remove_bond
+/// [`remove_all_site_bonds`]: Self::remove_all_site_bonds
 #[derive(Clone, Debug)]
 pub struct BondCutoff<E> {
     /// Evaluate the interaction between two bonded sites.
