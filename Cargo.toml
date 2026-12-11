@@ -235,9 +235,13 @@ opt-level = 3
 # opt-level = 3
 [profile.dev.package.bevy_camera]
 opt-level = 3
+[profile.dev.package.bevy_clipboard]
+opt-level = 3
 [profile.dev.package.bevy_color]
 opt-level = 3
 [profile.dev.package.bevy_core_pipeline]
+opt-level = 3
+[profile.dev.package.bevy_curve]
 opt-level = 3
 [profile.dev.package.bevy_derive]
 opt-level = 3
@@ -247,6 +251,8 @@ opt-level = 3
 opt-level = 3
 [profile.dev.package.bevy_ecs]
 opt-level = 3
+[profile.dev.package.bevy_ecs_macro_logic]
+opt-level = 3
 [profile.dev.package.bevy_ecs_macros]
 opt-level = 3
 [profile.dev.package.bevy_egui]
@@ -255,6 +261,10 @@ opt-level = 3
 opt-level = 3
 # [profile.dev.package.bevy_gilrs]
 # opt-level = 3
+[profile.dev.package.bevy_extract]
+opt-level = 3
+[profile.dev.package.bevy_extract_macros]
+opt-level = 3
 [profile.dev.package.bevy_gizmos]
 opt-level = 3
 [profile.dev.package.bevy_gizmos_macros]
@@ -276,6 +286,8 @@ opt-level = 3
 [profile.dev.package.bevy_macro_utils]
 opt-level = 3
 [profile.dev.package.bevy_material]
+opt-level = 3
+[profile.dev.package.bevy_material_macros]
 opt-level = 3
 [profile.dev.package.bevy_math]
 opt-level = 3
@@ -304,6 +316,8 @@ opt-level = 3
 [profile.dev.package.bevy_scene]
 opt-level = 3
 [profile.dev.package.bevy_shader]
+opt-level = 3
+[profile.dev.package.bevy_shape]
 opt-level = 3
 [profile.dev.package.bevy_sprite]
 opt-level = 3
