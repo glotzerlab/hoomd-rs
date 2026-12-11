@@ -37,8 +37,11 @@ use crate::{
 /// However, *hoomd-rs* requires a maximum interaction range to formally
 /// validate the periodic boundary conditions and to size the checkerboard
 /// spaces in parallel Monte Carlo. Set `r_cut` as small as possible to boost
-/// performance, but not so small that your bonds break. Alternately, use a FENE
-/// bond potential that cannot break.
+/// performance, but not so small that your bonds break. To remove any possibility
+/// for bond breaks, set `r_cut` to $`r_\mathrm{max} + \delta`$ where
+/// $`U(r) \ge 800 kT`$ when $`r \ge r_\mathrm{max}`$ and limit your maximum translation
+/// trial move sizes to less than $`\delta`$. This works because $`e^{-800}`$
+/// rounds to 0.0 in double precision floating point arithmetic.
 ///
 /// [`BondCutoff`] does not reference site ghosts directly. Therefore, you *may*
 /// set the bond's `r_cut` to the boundary's maximum allowable interaction range
@@ -278,6 +281,7 @@ impl<E> BondCutoff<E> {
     /// bonds.add_bond(1, 0);
     /// assert!(bonds.iter_bonds().eq([(0, 1)]));
     /// ```
+    #[inline]
     pub fn iter_bonds(&self) -> impl Iterator<Item = (usize, usize)> {
         self.unique_bonded_site_tags()
             .flat_map(|(a, tags)| tags.iter().map(move |&b| (a, b)))
