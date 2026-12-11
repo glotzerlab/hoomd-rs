@@ -394,6 +394,7 @@ impl<E> BondCutoff<E> {
             return 0.0;
         }
         self.evaluate_pair(boundary, &site_a.properties, &site_b.properties, energy)
+            .unwrap_or(0.0)
     }
 
     /// Sum the energy of all bonds connected to a site.
@@ -412,12 +413,14 @@ impl<E> BondCutoff<E> {
     {
         let mut total = 0.0;
         for bonded_site in self.bonded_sites_on_other_bodies(microstate, site) {
-            let contribution = self.evaluate_pair(
+            let Some(contribution) = self.evaluate_pair(
                 microstate.boundary(),
                 &site.properties,
                 &bonded_site.properties,
                 &energy,
-            );
+            ) else {
+                continue;
+            };
             if contribution == f64::INFINITY {
                 return contribution;
             }
@@ -493,6 +496,7 @@ impl<E> BondCutoff<E> {
     /// Helper that evaluates the energy or force on a pair.
     ///
     /// Handles periodic boundary conditions by choosing the minimum image.
+    /// Returns `None` when the separation is at or beyond the cutoff.
     /// `first` must be a site inside the microstate's boundary.
     fn evaluate_pair<P, S, C, T>(
         &self,
@@ -500,7 +504,7 @@ impl<E> BondCutoff<E> {
         first: &S,
         second: &S,
         evaluate: impl FnOnce(&E, &S, &S) -> T,
-    ) -> T
+    ) -> Option<T>
     where
         E: MaximumInteractionRange,
         S: Position<Position = P>,
@@ -509,8 +513,9 @@ impl<E> BondCutoff<E> {
     {
         let mut closest_distance_squared = first.position().distance_squared(second.position());
 
-        if closest_distance_squared < self.maximum_interaction_range().powi(2) {
-            return evaluate(&self.evaluator, first, second);
+        let cutoff_squared = self.maximum_interaction_range().powi(2);
+        if closest_distance_squared < cutoff_squared {
+            return Some(evaluate(&self.evaluator, first, second));
         }
 
         let candidates = boundary.generate_minimum_image_candidates(second);
@@ -522,7 +527,8 @@ impl<E> BondCutoff<E> {
                 closest_site = candidate;
             }
         }
-        evaluate(&self.evaluator, first, closest_site)
+        (closest_distance_squared < cutoff_squared)
+            .then(|| evaluate(&self.evaluator, first, closest_site))
     }
 
     /// Helper that removes one bonded site tag from a sorted list.
@@ -806,12 +812,14 @@ where
         let mut force = V::default();
         let mut virial = V::Tensor::default();
         for bonded_site in self.bonded_sites_on_other_bodies(microstate, site) {
-            let (bond_force, bond_virial) = self.evaluate_pair(
+            let Some((bond_force, bond_virial)) = self.evaluate_pair(
                 microstate.boundary(),
                 &site.properties,
                 &bonded_site.properties,
                 E::site_pair_force_and_virial,
-            );
+            ) else {
+                continue;
+            };
             force += bond_force;
             virial += bond_virial;
         }
@@ -871,12 +879,14 @@ where
         let mut virial = V::Tensor::default();
         let mut torque = V::Bivector::default();
         for bonded_site in self.bonded_sites_on_other_bodies(microstate, site) {
-            let (bond_force, bond_virial, bond_torque) = self.evaluate_pair(
+            let Some((bond_force, bond_virial, bond_torque)) = self.evaluate_pair(
                 microstate.boundary(),
                 &site.properties,
                 &bonded_site.properties,
                 E::site_pair_force_virial_and_torque,
-            );
+            ) else {
+                continue;
+            };
             force += bond_force;
             virial += bond_virial;
             torque += bond_torque;
@@ -918,11 +928,8 @@ mod tests {
     impl TestEvaluator {
         fn displacement(&self, first: &Point2, second: &Point2) -> Cartesian<2> {
             let displacement = second.position - first.position;
-            if displacement.norm_squared() < self.maximum_interaction_range().powi(2) {
-                displacement
-            } else {
-                Cartesian::default()
-            }
+            assert!(displacement.norm_squared() < self.maximum_interaction_range().powi(2));
+            displacement
         }
     }
 
@@ -997,6 +1004,21 @@ mod tests {
                 ])
                 .try_build()?;
             assert_eq!(microstate.ghosts(), []);
+            if separation >= bonds.maximum_interaction_range() {
+                assert_eq!(bonds.bond_energy(&microstate, 0, 1), 0.0);
+                assert_eq!(bonds.total_energy(&microstate), 0.0);
+                for site_index in [0, 1] {
+                    assert_eq!(
+                        bonds.net_site_force_and_virial(&microstate, site_index),
+                        (Cartesian::default(), Matrix::default())
+                    );
+                    assert_eq!(
+                        bonds.net_site_force_virial_and_torque(&microstate, site_index),
+                        (Cartesian::default(), Matrix::default(), 0.0)
+                    );
+                }
+                continue;
+            }
             assert_eq!(
                 bonds.total_energy(&microstate),
                 evaluator.site_pair_energy(&Point::new(first_position), &Point::new(second_image))
