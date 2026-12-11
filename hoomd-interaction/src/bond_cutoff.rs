@@ -40,6 +40,10 @@ use crate::{
 /// performance, but not so small that your bonds break. Alternately, use a FENE
 /// bond potential that cannot break.
 ///
+/// [`BondCutoff`] does not reference site ghosts directly. Therefore, you *may*
+/// set the bond's `r_cut` to the boundary's maximum allowable interaction range
+/// and exclude it from `Periodic`'s and `VecCell`'s `maximum_interaction_range`.
+///
 /// A [`BondCutoff`] with an evaluator that implements
 /// [`SitePairForceAndVirial`] and/or [`SitePairForceVirialAndTorque`] represents:
 /// ```math

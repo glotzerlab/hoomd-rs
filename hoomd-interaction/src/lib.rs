@@ -114,6 +114,15 @@
 //! including [`Isotropic`] (which wraps any univariate potential), [`HardShape`]
 //! (which wraps a shape from [`hoomd_geometry`], and many others.
 //!
+//! # Bond interactions
+//!
+//! [`BondCutoff`] follows the same generalizations as [`PairwiseCutoff`],
+//! except that it applies pairwise interactions between user-defined pairs
+//! of sites. Typically you would use [`BondCutoff`] with something like
+//! `Isotropic<Harmonic>`, but the bond potential can be any isotropic
+//! or anisotropic interaction. Bond interactions must be given a cutoff radius
+//! to allow usage with the parallel Monte Carlo implementation.
+//!
 //! # Zero
 //!
 //! [`Zero`] implements all Hamiltonian and force interaction traits. It
