@@ -34,7 +34,8 @@ const INITIAL_MAXIMUM_DISTANCE: PositiveReal = positive_real!(0.07);
 const INITIAL_MAXIMUM_ROTATION: PositiveReal = positive_real!(0.05);
 
 /// The maximum translation move size prevents cutoff bonds from breaking
-const MAX_TRANSLATION_MOVE_SIZE: PositiveReal = positive_real!((BOND_CUTOFF - MAX_BOND_LENGTH) * 0.99);
+const MAX_TRANSLATION_MOVE_SIZE: PositiveReal =
+    positive_real!((BOND_CUTOFF - MAX_BOND_LENGTH) * 0.99);
 
 type PositionVector = Cartesian<2>;
 type Orientation = Angle;
@@ -51,7 +52,12 @@ struct Hamiltonian<E> {
 #[cfg_attr(feature = "bevy", derive(Resource))]
 struct HexagonPolymers {
     /// Positions and orientations of all the bodies in the simulation.
-    microstate: Microstate<BodyProperties, SiteProperties, VecCell<SiteKey, 2>, Boundary>,
+    microstate: Microstate<
+        BodyProperties,
+        SiteProperties,
+        VecCell<SiteKey, 2>,
+        Boundary,
+    >,
     /// How sites interact with other sites.
     hamiltonian: Hamiltonian<HardShape<ConvexSurfaceMesh2d>>,
     /// Soft overlap penalty interaction for use during compression
@@ -165,9 +171,11 @@ impl HexagonPolymers {
             hamiltonian,
             overlap_penalty_hamiltonian,
             translate: Sweep(Translate::with_maximum_distance(
-                INITIAL_MAXIMUM_DISTANCE
+                INITIAL_MAXIMUM_DISTANCE,
             )),
-            rotate: Sweep(Rotate::with_maximum_rotation(INITIAL_MAXIMUM_ROTATION)),
+            rotate: Sweep(Rotate::with_maximum_rotation(
+                INITIAL_MAXIMUM_ROTATION,
+            )),
             quick_compress,
             translate_tune_count: Count::default(),
             rotate_tune_count: Count::default(),

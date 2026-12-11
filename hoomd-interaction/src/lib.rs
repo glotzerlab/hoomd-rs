@@ -138,24 +138,24 @@
 //!
 //! [complete documentation]: https://hoomd-rs.readthedocs.io
 
-pub mod external;
-pub mod pairwise;
-pub mod univariate;
 mod bond_cutoff;
+pub mod external;
 mod external_type;
+pub mod pairwise;
 mod pairwise_cutoff;
 mod rigid;
+pub mod univariate;
 mod zero;
 
 pub use external_type::External;
 
+pub use bond_cutoff::BondCutoff;
 pub use hoomd_derive::{
     DeltaEnergyInsert, DeltaEnergyOne, DeltaEnergyRemove, MaximumInteractionRange,
     NetSiteForceAndVirial, NetSiteForceVirialAndTorque, SitePairEnergy, TotalEnergy,
 };
 use hoomd_microstate::{Body, Microstate};
 use hoomd_vector::{Outer, Wedge};
-pub use bond_cutoff::BondCutoff;
 pub use pairwise_cutoff::PairwiseCutoff;
 pub use rigid::Rigid;
 pub use zero::Zero;

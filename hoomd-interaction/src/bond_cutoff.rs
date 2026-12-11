@@ -14,8 +14,8 @@ use hoomd_vector::{Metric, Outer, Wedge};
 
 use crate::{
     DeltaEnergyOne, DeltaEnergyRemove, MaximumInteractionRange, NetSiteForceAndVirial,
-    NetSiteForceVirialAndTorque, SitePairEnergy, SitePairForceAndVirial, SitePairForceVirialAndTorque,
-    TotalEnergy,
+    NetSiteForceVirialAndTorque, SitePairEnergy, SitePairForceAndVirial,
+    SitePairForceVirialAndTorque, TotalEnergy,
 };
 
 /// Short-ranged pairwise interactions between specific pairs of sites.
@@ -71,7 +71,7 @@ use crate::{
 ///
 /// [`BondCutoff`] stores the bonds internally by site tag. Add new bonds with
 /// [`add_bond`]. Remove individual bonds with [`remove_bond`] and all bonds
-/// attached to a site with [`remove_all_site_bonds`]. 
+/// attached to a site with [`remove_all_site_bonds`].
 ///
 /// You are responsible for keeping the microstate in sync. [`BondCutoff`]
 /// has no way to know when sites are removed a microstate. It will panic
@@ -105,7 +105,9 @@ impl<E> BondCutoff<E> {
     /// # Examples
     ///
     /// ```
-    /// use hoomd_interaction::{BondCutoff, pairwise::Isotropic, univariate::Harmonic};
+    /// use hoomd_interaction::{
+    ///     BondCutoff, pairwise::Isotropic, univariate::Harmonic,
+    /// };
     ///
     /// let spring = Isotropic {
     ///     interaction: Harmonic { k: 300.0, r_0: 1.0 },
@@ -289,17 +291,20 @@ impl<E> BondCutoff<E> {
 
     /// Group bonds by their smaller endpoint.
     fn unique_bonded_site_tags(&self) -> impl Iterator<Item = (usize, &[usize])> {
-        self.bonded_site_tags.iter().enumerate().filter_map(|(a, tags)| {
-            let tags = &tags[tags.partition_point(|&b| b <= a)..];
-            (!tags.is_empty()).then_some((a, tags))
-        })
+        self.bonded_site_tags
+            .iter()
+            .enumerate()
+            .filter_map(|(a, tags)| {
+                let tags = &tags[tags.partition_point(|&b| b <= a)..];
+                (!tags.is_empty()).then_some((a, tags))
+            })
     }
 
     /// Evaluate the bond energy between any two sites.
     ///
     /// `bond_energy` evaluates the bond energy between two site tags:
     /// ```math
-    /// U\left(s_a, s_b \right) \left[ \left|\vec{r}_b - \vec{r}_a\right| \lt r_\mathrm{cut} \right]\left[b_a \ne b_b\right] 
+    /// U\left(s_a, s_b \right) \left[ \left|\vec{r}_b - \vec{r}_a\right| \lt r_\mathrm{cut} \right]\left[b_a \ne b_b\right]
     /// ```
     /// even when the bond `(a,b`) has not been added.
     ///
@@ -554,7 +559,6 @@ impl<E> BondCutoff<E> {
 }
 
 impl<E: MaximumInteractionRange> MaximumInteractionRange for BondCutoff<E> {
-    ///
     /// # Examples
     ///
     /// ```
@@ -708,8 +712,13 @@ where
 
         // The incoming final_body does not have tags attached. Match the
         // initial and final body sites in index order to match the tags.
-        for (initial_site, local_trial_site) in initial_microstate.iter_body_sites(body_index).zip(&final_body.sites) {
-            let Ok(site_i_properties) = boundary.wrap(final_body.properties.transform(local_trial_site)) else {
+        for (initial_site, local_trial_site) in initial_microstate
+            .iter_body_sites(body_index)
+            .zip(&final_body.sites)
+        {
+            let Ok(site_i_properties) =
+                boundary.wrap(final_body.properties.transform(local_trial_site))
+            else {
                 return f64::INFINITY;
             };
             let trial_site_i = Site {
@@ -717,7 +726,8 @@ where
                 body_tag: initial_site.body_tag,
                 properties: site_i_properties,
             };
-            let contribution = self.site_bond_energy(initial_microstate, &trial_site_i, E::site_pair_energy);
+            let contribution =
+                self.site_bond_energy(initial_microstate, &trial_site_i, E::site_pair_energy);
             if contribution == f64::INFINITY {
                 return contribution;
             }
@@ -1079,7 +1089,10 @@ mod tests {
         assert!(bonds.add_bond(0, 1));
         let mut trial = microstate.bodies()[0].item.clone();
         trial.sites[0].position = [6.0, 0.0].into();
-        assert_eq!(bonds.delta_energy_one(&microstate, 0, &trial), f64::INFINITY);
+        assert_eq!(
+            bonds.delta_energy_one(&microstate, 0, &trial),
+            f64::INFINITY
+        );
         Ok(())
     }
 
@@ -1177,7 +1190,10 @@ mod tests {
     #[test]
     fn bond_energy_periodic() -> anyhow::Result<()> {
         let microstate = Microstate::builder()
-            .boundary(Periodic::new(0.0, Rectangle::with_equal_edges(10.0.try_into()?))?)
+            .boundary(Periodic::new(
+                0.0,
+                Rectangle::with_equal_edges(10.0.try_into()?),
+            )?)
             .bodies([
                 Body::point(Cartesian::from([-4.5, 0.0])),
                 Body::point(Cartesian::from([4.5, 0.0])),
@@ -1212,7 +1228,10 @@ mod tests {
 
     fn periodic_bond_energy_with_cutoff(r_cut: f64) -> anyhow::Result<f64> {
         let microstate = Microstate::builder()
-            .boundary(Periodic::new(2.0, Rectangle::with_equal_edges(10.0.try_into()?))?)
+            .boundary(Periodic::new(
+                2.0,
+                Rectangle::with_equal_edges(10.0.try_into()?),
+            )?)
             .bodies([
                 Body::point(Cartesian::from([-3.0, 0.0])),
                 Body::point(Cartesian::from([3.0, 0.0])),
