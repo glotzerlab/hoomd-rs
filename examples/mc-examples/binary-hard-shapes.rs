@@ -357,6 +357,7 @@ impl BinaryHardShapes {
                 tune_options.target_acceptance,
                 &self.translate_tune_count,
             );
+            self.translate_sweep.0.limit_to(positive_real!(0.2));
             self.translate_tune_count = Count::default();
         }
 
