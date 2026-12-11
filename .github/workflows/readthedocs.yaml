@@ -43,6 +43,7 @@ jobs:
         - hard-disk-self-assembly
         - hard-ellipse-self-assembly
         - hard-tetrahedron-self-assembly
+        - hexagon-polymers
         - lj-fluid
         - multi-site-patchy-shapes
         - patchy-body-2d

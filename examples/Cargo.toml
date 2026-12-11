@@ -177,6 +177,9 @@ path = "mc-examples"
 name = "hexagon-polymers"
 path = "mc-examples/hexagon-polymers.rs"
 
+[package.metadata.example.hexagon-polymers]
+path = "mc-examples"
+
 [[example]]
 name = "multi-site-patchy-shapes"
 path = "mc-examples/multi-site-patchy-shapes.rs"

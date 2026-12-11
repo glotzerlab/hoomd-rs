@@ -1,3 +1,4 @@
+// ANCHOR: all
 use hoomd_geometry::{
     Volume,
     shape::{ConvexPolygon, ConvexSurfaceMesh2d, Rectangle},
@@ -286,6 +287,8 @@ fn main() -> anyhow::Result<()> {
 
     Ok(())
 }
+
+// ANCHOR_END: all
 
 #[cfg(feature = "bevy")]
 mod hexagon_polymers_interactive;
