@@ -8,6 +8,9 @@
 * `[hoomd-geometry]`: New `ConvexSurfaceMesh3d` type for explicit convex faceted bodies in three dimensions (#426).
 * `[hoomd-geometry]`: Add `ConvexPolyhedron::icosahedron` and `ConvexPolyhedron::dodecahedron` (#426).
 * `[hoomd-geometry]`: Add `Error::NotFinite`, returned by convex hull construction when a coordinate is not finite (#426).
+* `[hoomd-interaction]`: Add `BondCutoff` that applies pairwise interactions to specific bonded site-pairs (#527).
+* `[hoomd-mc]`: Add `Translate::limit_to` and `Rotate::limit_to` to cap translation and rotation trial move sizes (#527).
+* `[hoomd-microstate]`: Add `Microstate::site_with_tag` to access a site by tag (#527).
 * `[hoomd-order]`: Add `KNearestSitesInBall` that finds up to the *k* nearest sites in a ball (#519).
 
 *Changed:*
