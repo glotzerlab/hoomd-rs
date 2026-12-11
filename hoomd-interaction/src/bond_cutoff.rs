@@ -41,7 +41,9 @@ use crate::{
 /// for bond breaks, set `r_cut` to $`r_\mathrm{max} + \delta`$ where
 /// $`U(r) \ge 800 kT`$ when $`r \ge r_\mathrm{max}`$ and limit your maximum translation
 /// trial move sizes to less than $`\delta`$. This works because $`e^{-800}`$
-/// rounds to 0.0 in double precision floating point arithmetic.
+/// rounds to 0.0 in double precision floating point arithmetic. When working
+/// with extended bodies, you also need to limit the rotation move size so that
+/// the largest displacement of a bonded site does not exceed $`\delta`$.
 ///
 /// [`BondCutoff`] does not reference site ghosts directly. Therefore, you *may*
 /// set the bond's `r_cut` to the boundary's maximum allowable interaction range

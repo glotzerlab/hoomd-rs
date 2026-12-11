@@ -416,7 +416,8 @@ pub trait SiteEnergy<S> {
 ///
 /// The `SitePairEnergy` trait describes a type that can compute the energy
 /// contribution from a pair of sites to the system's total energy *as a function
-/// only of those site's properties*.
+/// only of those site's properties*. It *must* be symmetric when swapping the order
+/// of the sites.
 ///
 /// The [`pairwise`] module provides a number of commonly used implementations,
 /// such as [`Isotropic`], [`Anisotropic`], and [`HardShape`]. Combine any
@@ -1148,7 +1149,7 @@ pub trait SiteForceVirialAndTorque<S> {
 ///
 /// The `SitePairForceAndVirial` trait describes a type that can compute the
 /// force and virial on a site by another site *as a function of the two sites'
-/// properties*.
+/// properties*. The force *must* only change sign when swapping the site order.
 ///
 /// The [`pairwise`] module provides a number of commonly used implementations.
 /// Combine them with [`PairwiseCutoff`] newtype for use with MD simulations.
@@ -1171,7 +1172,8 @@ pub trait SitePairForceAndVirial<S> {
 ///
 /// The `SitePairForceVirialAndTorque` trait describes a type that can compute
 /// the force, virial, and torque on a site by another site *as a function of
-/// the two sites' properties*.
+/// the two sites' properties*. The force *must* only change sign when swapping
+/// the site order and the torque must also be commensurate with the swap.
 ///
 /// The [`pairwise`] module provides a number of commonly used implementations.
 /// Combine them with [`PairwiseCutoff`] newtype for use with MD simulations.
