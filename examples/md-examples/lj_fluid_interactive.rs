@@ -13,8 +13,10 @@ use super::LennardJonesFluid;
 struct A;
 
 pub(crate) fn main() -> anyhow::Result<()> {
-    let simulation =
-        LennardJonesFluid::new().context("failed to setup simulation")?;
+    let simulation = Context::context(
+        LennardJonesFluid::new(),
+        "failed to setup simulation",
+    )?;
     let l =
         simulation.microstate.boundary().shape().edge_lengths[1].get() as f32;
     let hoomd_bevy_plugin = HoomdBevyPlugin {

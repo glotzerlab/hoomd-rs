@@ -124,7 +124,7 @@ wayland-sys = "0.31.8"
 version = "0.20.0"
 default-features = false
 
-# Include all 2d and 3d features, but NOT audio or gamepad support.
+# Enable the renderers used by the examples without audio or gamepad support.
 # (gamepad requires libudev on Linux)
 features = ["default_app",
             "bevy_winit",
@@ -133,14 +133,11 @@ features = ["default_app",
             "webgl2",
             "x11",
             "wayland",
-            "sysinfo_plugin",
-            "2d_bevy_render",
-            "3d_bevy_render",
-            "ui_api",
-            "ui_bevy_render",
-            "scene",
-            "picking",
-            "bevy_dev_tools"]
+            "bevy_pbr",
+            "bevy_ui_render",
+            "png",
+            "tonemapping_luts",
+            "zstd_rust"]
 
 [workspace.dependencies.bevy_diagnostic]
 version = "0.20.0"
@@ -263,8 +260,6 @@ opt-level = 3
 [profile.dev.package.bevy_gizmos_macros]
 opt-level = 3
 [profile.dev.package.bevy_gizmos_render]
-opt-level = 3
-[profile.dev.package.bevy_gltf]
 opt-level = 3
 [profile.dev.package.bevy_image]
 opt-level = 3

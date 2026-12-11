@@ -21,7 +21,7 @@ use itertools::{
 use std::marker::PhantomData;
 
 /// Location of the shader implementation
-const SHADER_ASSET_PATH: &str = "embedded://hoomd_bevy/representation/hyperbolic_disk.wgsl";
+const SHADER_ASSET_PATH: &str = "embedded://hoomd_bevy/representation/hyperbolic_disk.wesl";
 
 /// Represent an entity with a 2D disk in the xy plane.
 ///
@@ -60,7 +60,7 @@ pub struct HyperbolicDiskAssets<T> {
 /// Initialize needed plugins and add assets for this representation.
 pub(crate) fn build(app: &mut App) {
     app.add_plugins(Material2dPlugin::<HyperbolicDiskMaterial>::default());
-    embedded_asset!(app, "hyperbolic_disk.wgsl");
+    embedded_asset!(app, "hyperbolic_disk.wesl");
 }
 
 impl<T: Send + Sync + 'static> HyperbolicDisk<T> {

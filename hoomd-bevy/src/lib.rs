@@ -361,9 +361,9 @@ where
         let step_time = Instant::now();
         let mut steps = 0;
         while step_time.elapsed() < frame_budget.0 && steps < max_steps {
-            let result = simulation
-                .advance()
-                .with_context(|| format!("failed at step: {}", simulation.step()));
+            let result = Context::with_context(simulation.advance(), || {
+                format!("failed at step: {}", simulation.step())
+            });
             if let Err(error) = result {
                 error!("{error:?}");
                 exit.write(AppExit::Error(1.try_into().expect("1 is non-zero")));
@@ -383,9 +383,9 @@ where
     ) {
         let simulation = simulation.into_inner();
         for _ in event.read() {
-            let result = simulation
-                .advance()
-                .with_context(|| format!("failed at step: {}", simulation.step()));
+            let result = Context::with_context(simulation.advance(), || {
+                format!("failed at step: {}", simulation.step())
+            });
             if let Err(error) = result {
                 error!("{error:?}");
                 exit.write(AppExit::Error(1.try_into().expect("1 is non-zero")));

@@ -13,8 +13,10 @@ use super::HardTetrahedronSelfAssembly;
 struct A;
 
 pub(crate) fn main() -> anyhow::Result<()> {
-    let simulation = HardTetrahedronSelfAssembly::new()
-        .context("failed to setup simulation")?;
+    let simulation = Context::context(
+        HardTetrahedronSelfAssembly::new(),
+        "failed to setup simulation",
+    )?;
     let vertices = simulation.hamiltonian.0.0.0.vertices().to_vec();
 
     let l =

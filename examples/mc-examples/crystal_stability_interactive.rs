@@ -18,7 +18,7 @@ struct Ghost;
 
 pub(crate) fn main() -> anyhow::Result<()> {
     let simulation =
-        HardHexagonMelt::new().context("failed to setup simulation")?;
+        Context::context(HardHexagonMelt::new(), "failed to setup simulation")?;
     let l = simulation.microstate.boundary().shape().extents[1].get() as f32;
     let hoomd_bevy_plugin = HoomdBevyPlugin {
         initial_settings: Settings {

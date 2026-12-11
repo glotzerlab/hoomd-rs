@@ -25,8 +25,10 @@ struct Bottom;
 struct Ghost;
 
 pub(crate) fn main() -> anyhow::Result<()> {
-    let simulation =
-        SeededSelfAssembly::new().context("failed to setup simulation")?;
+    let simulation = Context::context(
+        SeededSelfAssembly::new(),
+        "failed to setup simulation",
+    )?;
 
     let inner_radius =
         (simulation.hamiltonian.0.hard_disk.diameter / 2.0) as f32;

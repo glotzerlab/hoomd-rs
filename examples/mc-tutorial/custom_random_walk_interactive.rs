@@ -13,8 +13,10 @@ use super::CustomRandomWalk;
 struct A;
 
 pub(crate) fn main() -> anyhow::Result<()> {
-    let simulation =
-        CustomRandomWalk::new().context("failed to setup simulation")?;
+    let simulation = Context::context(
+        CustomRandomWalk::new(),
+        "failed to setup simulation",
+    )?;
 
     let viewport_height =
         (simulation.microstate.boundary().0.radius * 2.0 + 10.0) as f32;

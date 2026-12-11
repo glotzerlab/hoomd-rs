@@ -20,8 +20,10 @@ struct B;
 struct Ghost;
 
 pub(crate) fn main() -> anyhow::Result<()> {
-    let simulation = TypeDependentInteractions::new()
-        .context("failed to setup simulation")?;
+    let simulation = Context::context(
+        TypeDependentInteractions::new(),
+        "failed to setup simulation",
+    )?;
 
     let l =
         simulation.microstate.boundary().shape().edge_lengths[1].get() as f32;

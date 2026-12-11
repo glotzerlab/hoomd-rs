@@ -16,8 +16,10 @@ use super::Quasi2dCapsuleSelfAssembly;
 struct A;
 
 pub(crate) fn main() -> anyhow::Result<()> {
-    let simulation = Quasi2dCapsuleSelfAssembly::new()
-        .context("failed to setup simulation")?;
+    let simulation = Context::context(
+        Quasi2dCapsuleSelfAssembly::new(),
+        "failed to setup simulation",
+    )?;
 
     let l =
         simulation.microstate.boundary().0.shape().edge_lengths[1].get() as f32;

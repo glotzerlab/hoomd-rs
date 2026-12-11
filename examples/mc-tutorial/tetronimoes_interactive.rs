@@ -18,7 +18,7 @@ struct A;
 
 pub(crate) fn main() -> anyhow::Result<()> {
     let simulation =
-        Tetronimoes::new().context("failed to setup simulation")?;
+        Context::context(Tetronimoes::new(), "failed to setup simulation")?;
     let l = simulation.microstate.boundary().0.edge_lengths[1].get() as f32;
     let hoomd_bevy_plugin = HoomdBevyPlugin {
         initial_settings: Settings {

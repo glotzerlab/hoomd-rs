@@ -1,24 +1,22 @@
-#import bevy_sprite::{
-    mesh2d_functions as mesh_functions,
-    mesh2d_view_bindings::view,
-}
+import bevy_sprite_render::mesh2d::{
+    functions as mesh_functions,
+    vertex_input::{Vertex, decompress_vertex},
+};
 
 // webgl2 does not support storage buffers. Use a uniform buffer of fixed size instead.
 
 struct DiskMaterial {
     outline_color: vec4<f32>,
     outline_width: f32,
-    #ifdef WEBGL2
+    @if(WEBGL2)
     n_background_colors: u32,
-    #endif
 }
 
-@group(2) @binding(0) var<uniform> disk_material: DiskMaterial;
-#ifdef WEBGL2
-@group(2) @binding(1) var<uniform> background_colors: array<vec4<f32>, 1024>;
-#else
-@group(2) @binding(1) var<storage, read> background_colors: array<vec4<f32>>;
-#endif
+@group(constants::MATERIAL_BIND_GROUP) @binding(0) var<uniform> disk_material: DiskMaterial;
+@if(WEBGL2)
+@group(constants::MATERIAL_BIND_GROUP) @binding(1) var<uniform> background_colors: array<vec4<f32>, 1024>;
+@else
+@group(constants::MATERIAL_BIND_GROUP) @binding(1) var<storage, read> background_colors: array<vec4<f32>>;
 
 // Modify the mesh2d vertex shader to look up a per instance background color.
 
@@ -30,43 +28,20 @@ struct VertexOutput {
     @location(3) @interpolate(flat) aspect: f32,
 }
 
-struct Vertex {
-    @builtin(instance_index) instance_index: u32,
-#ifdef VERTEX_POSITIONS
-    @location(0) position: vec3<f32>,
-#endif
-#ifdef VERTEX_NORMALS
-    @location(1) normal: vec3<f32>,
-#endif
-#ifdef VERTEX_UVS
-    @location(2) uv: vec2<f32>,
-#endif
-#ifdef VERTEX_TANGENTS
-    @location(3) tangent: vec4<f32>,
-#endif
-#ifdef VERTEX_COLORS
-    @location(4) color: vec4<f32>,
-#endif
-};
-
-
 ///// Vertex shader
 
 @vertex
-fn vertex(vertex: Vertex) -> VertexOutput {
-    // Adapted from: bevy/crates/bevy_sprite/src/mesh2d/mesh2d.wgsl
+fn vertex(input_vertex: Vertex) -> VertexOutput {
+    let vertex = decompress_vertex(input_vertex, input_vertex.instance_index);
     var out: VertexOutput;
 
-#ifdef VERTEX_POSITIONS
     var world_from_local = mesh_functions::get_world_from_local(vertex.instance_index);
     out.world_position = mesh_functions::mesh2d_position_local_to_world(
         world_from_local,
         vec4<f32>(vertex.position, 1.0)
     );
     out.position = mesh_functions::mesh2d_position_world_to_clip(out.world_position);
-#endif
 
-#ifdef VERTEX_UVS
     // Scale the UV coordinates to have the same aspect ratio as the rectangle.
     // This is based on the assumption that the mesh rendered for each ellipse
     // is a square that has been scaled appropriately.
@@ -75,14 +50,12 @@ fn vertex(vertex: Vertex) -> VertexOutput {
     let aspect = b/a;
     out.uv = vec2<f32>(vertex.uv.x - 0.5, (vertex.uv.y - 0.5) * aspect);
     out.aspect = aspect;
-#endif
 
     let tag = mesh_functions::get_tag(vertex.instance_index);
-    #ifdef WEBGL2
+    @if(WEBGL2)
     let n_background_colors = disk_material.n_background_colors;
-    #else
+    @else
     let n_background_colors = arrayLength(&background_colors);
-    #endif
     out.background_color = background_colors[tag % n_background_colors];
     return out;
 }
