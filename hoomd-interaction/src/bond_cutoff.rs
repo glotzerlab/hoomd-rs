@@ -7,7 +7,7 @@ use std::ops::AddAssign;
 
 use hoomd_microstate::{
     Body, Microstate, Site, Transform,
-    boundary::{GenerateMinimumImageCandidates, Wrap},
+    boundary::{GenerateMinimumImageCandidates, MaximumAllowableInteractionRange, Wrap},
     property::Position,
 };
 use hoomd_vector::{Metric, Outer, Wedge};
@@ -340,7 +340,7 @@ impl<E> BondCutoff<E> {
         E: SitePairEnergy<S> + MaximumInteractionRange,
         S: Position<Position = P>,
         P: Metric,
-        C: GenerateMinimumImageCandidates<S>,
+        C: GenerateMinimumImageCandidates<S> + MaximumAllowableInteractionRange,
     {
         self.inter_body_bond_energy_one(
             microstate.boundary(),
@@ -388,7 +388,7 @@ impl<E> BondCutoff<E> {
         E: MaximumInteractionRange,
         S: Position<Position = P>,
         P: Metric,
-        C: GenerateMinimumImageCandidates<S>,
+        C: GenerateMinimumImageCandidates<S> + MaximumAllowableInteractionRange,
     {
         if site_a.body_tag == site_b.body_tag {
             return 0.0;
@@ -409,7 +409,7 @@ impl<E> BondCutoff<E> {
         E: MaximumInteractionRange,
         S: Position<Position = P>,
         P: Metric,
-        C: GenerateMinimumImageCandidates<S>,
+        C: GenerateMinimumImageCandidates<S> + MaximumAllowableInteractionRange,
     {
         let mut total = 0.0;
         for bonded_site in self.bonded_sites_on_other_bodies(microstate, site) {
@@ -440,7 +440,7 @@ impl<E> BondCutoff<E> {
         E: SitePairEnergy<S> + MaximumInteractionRange,
         S: Position<Position = P>,
         P: Metric,
-        C: GenerateMinimumImageCandidates<S>,
+        C: GenerateMinimumImageCandidates<S> + MaximumAllowableInteractionRange,
     {
         if E::is_only_infinite_or_zero() {
             return 0.0;
@@ -468,7 +468,7 @@ impl<E> BondCutoff<E> {
         E: MaximumInteractionRange,
         S: Position<Position = P>,
         P: Metric,
-        C: GenerateMinimumImageCandidates<S>,
+        C: GenerateMinimumImageCandidates<S> + MaximumAllowableInteractionRange,
     {
         let mut total = 0.0;
         for (a, unique_bonded_tags) in self.unique_bonded_site_tags() {
@@ -497,6 +497,7 @@ impl<E> BondCutoff<E> {
     ///
     /// Handles periodic boundary conditions by choosing the minimum image.
     /// Returns `None` when the separation is at or beyond the cutoff.
+    /// Panics when the cutoff exceeds the boundary's minimum-image range limit.
     /// `first` must be a site inside the microstate's boundary.
     fn evaluate_pair<P, S, C, T>(
         &self,
@@ -509,11 +510,17 @@ impl<E> BondCutoff<E> {
         E: MaximumInteractionRange,
         S: Position<Position = P>,
         P: Metric,
-        C: GenerateMinimumImageCandidates<S>,
+        C: GenerateMinimumImageCandidates<S> + MaximumAllowableInteractionRange,
     {
-        let mut closest_distance_squared = first.position().distance_squared(second.position());
+        let cutoff = self.maximum_interaction_range();
+        let limit = boundary.maximum_allowable_interaction_range();
+        assert!(
+            cutoff <= limit,
+            "bond cutoff {cutoff} exceeds the boundary's minimum-image range limit {limit}"
+        );
 
-        let cutoff_squared = self.maximum_interaction_range().powi(2);
+        let mut closest_distance_squared = first.position().distance_squared(second.position());
+        let cutoff_squared = cutoff.powi(2);
         if closest_distance_squared < cutoff_squared {
             return Some(evaluate(&self.evaluator, first, second));
         }
@@ -571,7 +578,7 @@ where
     E: SitePairEnergy<S> + MaximumInteractionRange,
     S: Position<Position = P>,
     P: Metric,
-    C: GenerateMinimumImageCandidates<S>,
+    C: GenerateMinimumImageCandidates<S> + MaximumAllowableInteractionRange,
 {
     /// Compute the total energy of the microstate contributed by bonded pairs of sites.
     ///
@@ -654,7 +661,7 @@ where
     B: Clone + Transform<S>,
     S: Position<Position = P>,
     P: Metric,
-    C: GenerateMinimumImageCandidates<S> + Wrap<B> + Wrap<S>,
+    C: GenerateMinimumImageCandidates<S> + MaximumAllowableInteractionRange + Wrap<B> + Wrap<S>,
 {
     /// Evaluate the change in energy contributed by `BondCutoff` when one body is updated.
     ///
@@ -725,7 +732,7 @@ where
     E: SitePairEnergy<S> + MaximumInteractionRange,
     S: Position<Position = P>,
     P: Metric,
-    C: GenerateMinimumImageCandidates<S>,
+    C: GenerateMinimumImageCandidates<S> + MaximumAllowableInteractionRange,
 {
     /// Evaluate the change in energy contributed by `BondCutoff` when one body is removed.
     ///
@@ -768,7 +775,7 @@ where
     E: MaximumInteractionRange + SitePairForceAndVirial<S, Force = V>,
     S: Position<Position = P>,
     P: Metric,
-    C: GenerateMinimumImageCandidates<S>,
+    C: GenerateMinimumImageCandidates<S> + MaximumAllowableInteractionRange,
     V: Outer + Default + AddAssign,
     V::Tensor: Default + AddAssign,
 {
@@ -832,7 +839,7 @@ where
     E: MaximumInteractionRange + SitePairForceVirialAndTorque<S, Force = V>,
     S: Position<Position = P>,
     P: Metric,
-    C: GenerateMinimumImageCandidates<S>,
+    C: GenerateMinimumImageCandidates<S> + MaximumAllowableInteractionRange,
     V: Outer + Wedge + Default + AddAssign,
     V::Tensor: Default + AddAssign,
     V::Bivector: Default + AddAssign,
@@ -985,7 +992,11 @@ mod tests {
         axis: usize,
     ) -> anyhow::Result<()>
     where
-        C: Clone + Wrap<Point2> + GenerateGhosts<Point2> + GenerateMinimumImageCandidates<Point2>,
+        C: Clone
+            + Wrap<Point2>
+            + GenerateGhosts<Point2>
+            + GenerateMinimumImageCandidates<Point2>
+            + MaximumAllowableInteractionRange,
     {
         let mut bonds = BondCutoff::new(TestEvaluator);
         assert!(bonds.add_bond(0, 1));
@@ -1186,6 +1197,32 @@ mod tests {
         assert_eq!(bonds.bond_energy(&microstate, 0, 3), 0.0);
         assert_eq!(bonds.bond_energy(&microstate, 0, 0), 0.0);
         Ok(())
+    }
+
+    #[test]
+    fn periodic_bond_at_range_limit() {
+        assert_eq!(periodic_bond_energy_with_cutoff(5.0).unwrap(), 4.0);
+    }
+
+    #[test]
+    #[should_panic(expected = "bond cutoff 7 exceeds the boundary's minimum-image range limit 5")]
+    fn periodic_bond_above_range_limit() {
+        periodic_bond_energy_with_cutoff(7.0).unwrap();
+    }
+
+    fn periodic_bond_energy_with_cutoff(r_cut: f64) -> anyhow::Result<f64> {
+        let microstate = Microstate::builder()
+            .boundary(Periodic::new(2.0, Rectangle::with_equal_edges(10.0.try_into()?))?)
+            .bodies([
+                Body::point(Cartesian::from([-3.0, 0.0])),
+                Body::point(Cartesian::from([3.0, 0.0])),
+            ])
+            .try_build()?;
+        let bonds = BondCutoff::new(Isotropic {
+            interaction: |distance: f64| distance,
+            r_cut,
+        });
+        Ok(bonds.bond_energy(&microstate, 0, 1))
     }
 
     #[test]
