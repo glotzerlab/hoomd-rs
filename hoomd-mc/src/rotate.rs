@@ -95,6 +95,12 @@ impl<P> Rotate<P> {
     pub const fn maximum_rotation_mut(&mut self) -> &mut PositiveReal {
         &mut self.maximum_rotation
     }
+
+    /// Reduce the maximum rotation to `limit` if it currently exceeds it.
+    #[inline]
+    pub fn limit_to(&mut self, limit: PositiveReal) {
+        self.maximum_rotation = self.maximum_rotation.min(limit);
+    }
 }
 
 impl<P> fmt::Display for Rotate<P> {

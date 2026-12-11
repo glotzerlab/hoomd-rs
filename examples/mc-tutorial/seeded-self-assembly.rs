@@ -174,6 +174,7 @@ impl SeededSelfAssembly {
         let mut microstate = Microstate::builder()
             .boundary(periodic_square)
             .spatial_data(vec_cell)
+            .seed(10)
             .try_build()?;
 
         Self::place_seed(&mut microstate, &hamiltonian)?;
@@ -316,6 +317,7 @@ impl SeededSelfAssembly {
                 tune_options.target_acceptance,
                 &self.translate_tune_count,
             );
+            self.translate_sweep.0.limit_to(positive_real!(0.2));
             self.translate_tune_count = Count::default();
         }
 

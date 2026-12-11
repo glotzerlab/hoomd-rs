@@ -82,6 +82,12 @@ impl<P> Translate<P> {
     pub const fn maximum_distance_mut(&mut self) -> &mut PositiveReal {
         &mut self.maximum_distance
     }
+
+    /// Reduce the maximum distance to `limit` if it currently exceeds it.
+    #[inline]
+    pub fn limit_to(&mut self, limit: PositiveReal) {
+        self.maximum_distance = self.maximum_distance.min(limit);
+    }
 }
 
 impl<P> Adjust for Translate<P> {

@@ -114,6 +114,15 @@
 //! including [`Isotropic`] (which wraps any univariate potential), [`HardShape`]
 //! (which wraps a shape from [`hoomd_geometry`], and many others.
 //!
+//! # Bond interactions
+//!
+//! [`BondCutoff`] follows the same generalizations as [`PairwiseCutoff`],
+//! except that it applies pairwise interactions between user-defined pairs
+//! of sites. Typically you would use [`BondCutoff`] with something like
+//! `Isotropic<Harmonic>`, but the bond potential can be any isotropic
+//! or anisotropic interaction. Bond interactions must be given a cutoff radius
+//! to allow usage with the parallel Monte Carlo implementation.
+//!
 //! # Zero
 //!
 //! [`Zero`] implements all Hamiltonian and force interaction traits. It
@@ -129,17 +138,18 @@
 //!
 //! [complete documentation]: https://hoomd-rs.readthedocs.io
 
+mod bond_cutoff;
 pub mod external;
-pub mod pairwise;
-pub mod univariate;
-
 mod external_type;
+pub mod pairwise;
 mod pairwise_cutoff;
 mod rigid;
+pub mod univariate;
 mod zero;
 
 pub use external_type::External;
 
+pub use bond_cutoff::BondCutoff;
 pub use hoomd_derive::{
     DeltaEnergyInsert, DeltaEnergyOne, DeltaEnergyRemove, MaximumInteractionRange,
     NetSiteForceAndVirial, NetSiteForceVirialAndTorque, SitePairEnergy, TotalEnergy,
@@ -406,7 +416,8 @@ pub trait SiteEnergy<S> {
 ///
 /// The `SitePairEnergy` trait describes a type that can compute the energy
 /// contribution from a pair of sites to the system's total energy *as a function
-/// only of those site's properties*.
+/// only of those site's properties*. It *must* be symmetric when swapping the order
+/// of the sites.
 ///
 /// The [`pairwise`] module provides a number of commonly used implementations,
 /// such as [`Isotropic`], [`Anisotropic`], and [`HardShape`]. Combine any
@@ -1138,7 +1149,7 @@ pub trait SiteForceVirialAndTorque<S> {
 ///
 /// The `SitePairForceAndVirial` trait describes a type that can compute the
 /// force and virial on a site by another site *as a function of the two sites'
-/// properties*.
+/// properties*. The force *must* only change sign when swapping the site order.
 ///
 /// The [`pairwise`] module provides a number of commonly used implementations.
 /// Combine them with [`PairwiseCutoff`] newtype for use with MD simulations.
@@ -1161,7 +1172,8 @@ pub trait SitePairForceAndVirial<S> {
 ///
 /// The `SitePairForceVirialAndTorque` trait describes a type that can compute
 /// the force, virial, and torque on a site by another site *as a function of
-/// the two sites' properties*.
+/// the two sites' properties*. The force *must* only change sign when swapping
+/// the site order and the torque must also be commensurate with the swap.
 ///
 /// The [`pairwise`] module provides a number of commonly used implementations.
 /// Combine them with [`PairwiseCutoff`] newtype for use with MD simulations.
