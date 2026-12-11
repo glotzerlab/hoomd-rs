@@ -264,6 +264,33 @@ impl<E> BondCutoff<E> {
         bonded_site_tags.len()
     }
 
+    /// Iterate over each bond once, in lexicographic order with the smaller site tag first.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// # use hoomd_interaction::{BondCutoff, pairwise::Isotropic, univariate::Harmonic};
+    /// # let spring = Isotropic {
+    /// #     interaction: Harmonic { k: 300.0, r_0: 1.0 },
+    /// #     r_cut: 2.0,
+    /// # };
+    /// # let mut bonds = BondCutoff::new(spring);
+    /// bonds.add_bond(1, 0);
+    /// assert!(bonds.iter_bonds().eq([(0, 1)]));
+    /// ```
+    pub fn iter_bonds(&self) -> impl Iterator<Item = (usize, usize)> {
+        self.unique_bonded_site_tags()
+            .flat_map(|(a, tags)| tags.iter().map(move |&b| (a, b)))
+    }
+
+    /// Group bonds by their smaller endpoint.
+    fn unique_bonded_site_tags(&self) -> impl Iterator<Item = (usize, &[usize])> {
+        self.bonded_site_tags.iter().enumerate().filter_map(|(a, tags)| {
+            let tags = &tags[tags.partition_point(|&b| b <= a)..];
+            (!tags.is_empty()).then_some((a, tags))
+        })
+    }
+
     /// Evaluate the bond energy between any two sites.
     ///
     /// `bond_energy` evaluates the bond energy between two site tags:
@@ -437,11 +464,7 @@ impl<E> BondCutoff<E> {
         C: GenerateMinimumImageCandidates<S>,
     {
         let mut total = 0.0;
-        for (a, tags) in self.bonded_site_tags.iter().enumerate() {
-            let unique_bonded_tags = &tags[tags.partition_point(|&tag| tag <= a)..];
-            if unique_bonded_tags.is_empty() {
-                continue;
-            }
+        for (a, unique_bonded_tags) in self.unique_bonded_site_tags() {
             let first = microstate
                 .site_with_tag(a)
                 .expect("site tag should be present in the microstate");
@@ -1076,7 +1099,9 @@ mod tests {
             moved_energy - initial_energy
         );
         let remove_delta = bonds.delta_energy_remove(&initial, 0);
+        assert!(bonds.iter_bonds().eq([(0, 1), (0, 2), (1, 2)]));
         assert_eq!(bonds.remove_all_site_bonds(0), 2);
+        assert!(bonds.iter_bonds().eq([(1, 2)]));
         assert_eq!(bonds.remove_all_site_bonds(1), 1);
         initial.remove_body(0);
         assert_eq!(remove_delta, bonds.total_energy(&initial) - initial_energy);
@@ -1158,7 +1183,9 @@ mod tests {
         assert!(bonds.add_bond(0, 1));
         assert!(bonds.add_bond(0, 2));
         assert!(bonds.add_bond(1, 2));
+        assert!(bonds.iter_bonds().eq([(0, 1), (0, 2), (1, 2)]));
         assert_eq!(bonds.remove_all_site_bonds(0), 2);
+        assert!(bonds.iter_bonds().eq([(1, 2)]));
         assert_eq!(bonds.bonded_site_tags[0], [] as [usize; 0]);
         assert_eq!(bonds.bonded_site_tags[1], [2]);
         assert_eq!(bonds.bonded_site_tags[2], [1]);
