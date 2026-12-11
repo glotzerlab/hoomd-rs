@@ -7,7 +7,11 @@ use hoomd_bevy::{
 };
 
 use anyhow::Context;
-use bevy::prelude::*;
+use bevy::prelude::{
+    App, Children, CircularSector, ColorMaterial, Commands, Entity,
+    IntoScheduleConfigs, IntoSystem, MeshBuilder, Meshable, Query, Res, Ring,
+    Single, Startup, Transform, Update, Vec3, With, default, resource_changed,
+};
 use bevy_egui::EguiPlugin;
 
 use super::SeededSelfAssembly;
@@ -25,10 +29,8 @@ struct Bottom;
 struct Ghost;
 
 pub(crate) fn main() -> anyhow::Result<()> {
-    let simulation = Context::context(
-        SeededSelfAssembly::new(),
-        "failed to setup simulation",
-    )?;
+    let simulation =
+        SeededSelfAssembly::new().context("failed to setup simulation")?;
 
     let inner_radius =
         (simulation.hamiltonian.0.hard_disk.diameter / 2.0) as f32;

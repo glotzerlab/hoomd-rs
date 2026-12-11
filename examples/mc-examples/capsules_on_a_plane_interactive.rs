@@ -6,7 +6,11 @@ use hoomd_bevy::{
 };
 
 use anyhow::Context;
-use bevy::prelude::*;
+use bevy::prelude::{
+    App, Capsule3d, Commands, Entity, IntoScheduleConfigs, IntoSystem,
+    MeshBuilder, Meshable, Quat, Query, Res, StandardMaterial, Startup,
+    Transform, Update, Vec3, With, default, resource_changed,
+};
 use bevy_egui::EguiPlugin;
 use hoomd_vector::{Rotation, Versor};
 
@@ -16,10 +20,8 @@ use super::Quasi2dCapsuleSelfAssembly;
 struct A;
 
 pub(crate) fn main() -> anyhow::Result<()> {
-    let simulation = Context::context(
-        Quasi2dCapsuleSelfAssembly::new(),
-        "failed to setup simulation",
-    )?;
+    let simulation = Quasi2dCapsuleSelfAssembly::new()
+        .context("failed to setup simulation")?;
 
     let l =
         simulation.microstate.boundary().0.shape().edge_lengths[1].get() as f32;

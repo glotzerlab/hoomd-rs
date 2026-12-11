@@ -6,7 +6,11 @@ use hoomd_bevy::{
 };
 
 use anyhow::Context;
-use bevy::prelude::*;
+use bevy::prelude::{
+    App, Assets, Color, Commands, Entity, IntoScheduleConfigs, IntoSystem,
+    LinearRgba, Query, Res, ResMut, Result, Startup, Transform, Update, Vec,
+    Vec3, With, default, resource_changed,
+};
 use bevy::render::storage::ShaderBuffer;
 use bevy_egui::{EguiContexts, EguiPlugin, EguiPrimaryContextPass, egui};
 use std::iter;
@@ -18,7 +22,7 @@ struct A;
 
 pub(crate) fn main() -> anyhow::Result<()> {
     let simulation =
-        Context::context(Tetronimoes::new(), "failed to setup simulation")?;
+        Tetronimoes::new().context("failed to setup simulation")?;
     let l = simulation.microstate.boundary().0.edge_lengths[1].get() as f32;
     let hoomd_bevy_plugin = HoomdBevyPlugin {
         initial_settings: Settings {

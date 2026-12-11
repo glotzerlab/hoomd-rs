@@ -71,12 +71,22 @@ use bevy::{
         mouse::MouseWheel,
     },
     platform::time::Instant,
-    prelude::*,
+    prelude::{
+        AlignItems, App, AppExit, AssetServer, ButtonInput, Camera, Camera2d, Camera3d, ChildOf,
+        ClearColor, Color, Commands, Component, DefaultPlugins, DirectionalLight, Entity,
+        GlobalAmbientLight, GlobalTransform, ImageNode, IntoScheduleConfigs, JustifyContent, Local,
+        Message, MessageReader, MessageWriter, MouseButton, Node, OrthographicProjection,
+        PluginGroup, PositionType, Projection, Quat, Res, ResMut, Resource, Result, Single,
+        Startup, SystemCondition, SystemSet, Text, TextSpan, TextUiWriter, Time, Transform,
+        UiScale, Update, Val, Vec2, Vec3, Vec3Swizzles, Visibility, Window, WindowPlugin, With,
+        Without, children, default, error, not, on_message,
+    },
     time::common_conditions::once_after_delay,
     window::PrimaryWindow,
 };
 #[cfg(not(target_arch = "wasm32"))]
 use bevy::{
+    prelude::{Query, debug},
     render::view::window::screenshot::{Screenshot, save_to_disk},
     time::common_conditions::on_timer,
 };
@@ -361,9 +371,9 @@ where
         let step_time = Instant::now();
         let mut steps = 0;
         while step_time.elapsed() < frame_budget.0 && steps < max_steps {
-            let result = Context::with_context(simulation.advance(), || {
-                format!("failed at step: {}", simulation.step())
-            });
+            let result = simulation
+                .advance()
+                .with_context(|| format!("failed at step: {}", simulation.step()));
             if let Err(error) = result {
                 error!("{error:?}");
                 exit.write(AppExit::Error(1.try_into().expect("1 is non-zero")));
@@ -383,9 +393,9 @@ where
     ) {
         let simulation = simulation.into_inner();
         for _ in event.read() {
-            let result = Context::with_context(simulation.advance(), || {
-                format!("failed at step: {}", simulation.step())
-            });
+            let result = simulation
+                .advance()
+                .with_context(|| format!("failed at step: {}", simulation.step()));
             if let Err(error) = result {
                 error!("{error:?}");
                 exit.write(AppExit::Error(1.try_into().expect("1 is non-zero")));
@@ -823,7 +833,7 @@ where
     }
     /// Build the plugin.
     ///
-    /// [`HoomdBevyPlugin`] does not implement [`Plugin`] and cannot be used with
+    /// [`HoomdBevyPlugin`] does not implement [`Plugin`](bevy::prelude::Plugin) and cannot be used with
     /// `add_plugins` so that the `build` method can consume `self`. This allows
     /// `build` to take ownership of the `simulation` field and create the appropriate
     /// Bevy [`Resource`].

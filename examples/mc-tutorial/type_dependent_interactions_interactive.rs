@@ -5,7 +5,11 @@ use hoomd_bevy::{
 };
 
 use anyhow::Context;
-use bevy::prelude::*;
+use bevy::prelude::{
+    App, Children, Commands, Entity, IntoScheduleConfigs, IntoSystem, Query,
+    Res, Single, Startup, Transform, Update, Vec3, With, default,
+    resource_changed,
+};
 use bevy_egui::EguiPlugin;
 
 use super::{SiteType, TypeDependentInteractions};
@@ -20,10 +24,8 @@ struct B;
 struct Ghost;
 
 pub(crate) fn main() -> anyhow::Result<()> {
-    let simulation = Context::context(
-        TypeDependentInteractions::new(),
-        "failed to setup simulation",
-    )?;
+    let simulation = TypeDependentInteractions::new()
+        .context("failed to setup simulation")?;
 
     let l =
         simulation.microstate.boundary().shape().edge_lengths[1].get() as f32;

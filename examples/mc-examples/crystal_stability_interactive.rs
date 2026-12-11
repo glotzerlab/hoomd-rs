@@ -4,7 +4,11 @@ use hoomd_bevy::{
 };
 
 use anyhow::Context;
-use bevy::prelude::*;
+use bevy::prelude::{
+    App, ColorMaterial, Commands, ConvexPolygon, Entity, IntoScheduleConfigs,
+    IntoSystem, MeshBuilder, Meshable, Query, Res, Startup, Transform, Update,
+    Vec2, Vec3, With, default, resource_changed,
+};
 use bevy_egui::EguiPlugin;
 use hoomd_geometry::shape::ConvexSurfaceMesh2d;
 
@@ -18,7 +22,7 @@ struct Ghost;
 
 pub(crate) fn main() -> anyhow::Result<()> {
     let simulation =
-        Context::context(HardHexagonMelt::new(), "failed to setup simulation")?;
+        HardHexagonMelt::new().context("failed to setup simulation")?;
     let l = simulation.microstate.boundary().shape().extents[1].get() as f32;
     let hoomd_bevy_plugin = HoomdBevyPlugin {
         initial_settings: Settings {

@@ -6,7 +6,10 @@ use hoomd_bevy::{
 };
 
 use anyhow::Context;
-use bevy::prelude::*;
+use bevy::prelude::{
+    App, Commands, Entity, IntoScheduleConfigs, IntoSystem, Query, Res, ResMut,
+    Result, Startup, Transform, Update, Vec3, With, default, resource_changed,
+};
 use bevy_egui::{EguiContexts, EguiPlugin, EguiPrimaryContextPass, egui};
 
 use super::Fill;
@@ -15,8 +18,7 @@ use super::Fill;
 struct A;
 
 pub(crate) fn main() -> anyhow::Result<()> {
-    let simulation =
-        Context::context(Fill::new(), "failed to setup simulation")?;
+    let simulation = Fill::new().context("failed to setup simulation")?;
     let l = simulation.microstate.boundary().0.edge_lengths[1].get() as f32;
     let hoomd_bevy_plugin = HoomdBevyPlugin {
         initial_settings: Settings {

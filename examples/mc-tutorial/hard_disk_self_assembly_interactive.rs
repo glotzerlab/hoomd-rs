@@ -4,7 +4,10 @@ use hoomd_bevy::{
 };
 
 use anyhow::Context;
-use bevy::prelude::*;
+use bevy::prelude::{
+    App, Commands, Entity, IntoScheduleConfigs, IntoSystem, Query, Res,
+    Startup, Transform, Update, Vec3, With, default, resource_changed,
+};
 use bevy_egui::EguiPlugin;
 
 use super::HardDiskSelfAssembly;
@@ -16,10 +19,8 @@ struct A;
 struct Ghost;
 
 pub(crate) fn main() -> anyhow::Result<()> {
-    let simulation = Context::context(
-        HardDiskSelfAssembly::new(),
-        "failed to setup simulation",
-    )?;
+    let simulation =
+        HardDiskSelfAssembly::new().context("failed to setup simulation")?;
     let l = simulation.microstate.boundary().shape().extents[1].get() as f32;
     let hoomd_bevy_plugin = HoomdBevyPlugin {
         initial_settings: Settings {

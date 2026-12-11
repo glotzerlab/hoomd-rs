@@ -5,7 +5,11 @@ use hoomd_bevy::{
 };
 
 use anyhow::Context;
-use bevy::prelude::*;
+use bevy::prelude::{
+    App, Children, Commands, Entity, IntoScheduleConfigs, IntoSystem, Query,
+    Res, Single, Startup, Transform, Update, Vec3, With, default,
+    resource_changed,
+};
 use bevy_egui::EguiPlugin;
 
 use super::{PatchyBody2D, SiteType};
@@ -21,7 +25,7 @@ struct Ghost;
 
 pub(crate) fn main() -> anyhow::Result<()> {
     let simulation =
-        Context::context(PatchyBody2D::new(), "failed to setup simulation")?;
+        PatchyBody2D::new().context("failed to setup simulation")?;
     let l =
         simulation.microstate.boundary().shape().edge_lengths[1].get() as f32;
     let hoomd_bevy_plugin = HoomdBevyPlugin {

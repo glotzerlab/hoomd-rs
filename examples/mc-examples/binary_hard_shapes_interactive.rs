@@ -4,7 +4,11 @@ use hoomd_bevy::{
 };
 
 use anyhow::Context;
-use bevy::prelude::*;
+use bevy::prelude::{
+    App, ColorMaterial, Commands, ConvexPolygon, Entity, IntoScheduleConfigs,
+    IntoSystem, MeshBuilder, Meshable, Query, Res, Startup, Transform, Update,
+    Vec2, Vec3, With, default, resource_changed,
+};
 use bevy_egui::EguiPlugin;
 
 use crate::SiteType;
@@ -24,10 +28,8 @@ struct GhostA;
 struct GhostB;
 
 pub(crate) fn main() -> anyhow::Result<()> {
-    let simulation = Context::context(
-        BinaryHardShapes::new(),
-        "failed to setup simulation",
-    )?;
+    let simulation =
+        BinaryHardShapes::new().context("failed to setup simulation")?;
 
     let shape_a = simulation.hamiltonian.0.shape_a.clone();
     let shape_b = simulation.hamiltonian.0.shape_b.clone();

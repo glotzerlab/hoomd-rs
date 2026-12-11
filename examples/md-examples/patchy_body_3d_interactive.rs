@@ -4,7 +4,11 @@ use hoomd_bevy::{
 };
 
 use anyhow::Context;
-use bevy::prelude::*;
+use bevy::prelude::{
+    App, Commands, Entity, IntoScheduleConfigs, IntoSystem, MeshBuilder,
+    Meshable, Quat, Query, Res, Sphere, StandardMaterial, Startup, Transform,
+    Update, Vec3, With, default, resource_changed,
+};
 use bevy_egui::EguiPlugin;
 
 use super::{PatchyBody3D, SiteType};
@@ -16,7 +20,7 @@ struct B;
 
 pub(crate) fn main() -> anyhow::Result<()> {
     let simulation =
-        Context::context(PatchyBody3D::new(), "failed to setup simulation")?;
+        PatchyBody3D::new().context("failed to setup simulation")?;
     let l =
         simulation.microstate.boundary().shape().edge_lengths[1].get() as f32;
     let hoomd_bevy_plugin = HoomdBevyPlugin {

@@ -4,7 +4,10 @@ use hoomd_bevy::{
 };
 
 use anyhow::Context;
-use bevy::prelude::*;
+use bevy::prelude::{
+    App, Commands, Entity, IntoScheduleConfigs, IntoSystem, Query, Res,
+    Startup, Transform, Update, Vec3, With, default, resource_changed,
+};
 use bevy_egui::EguiPlugin;
 
 use super::CustomRandomWalk;
@@ -13,10 +16,8 @@ use super::CustomRandomWalk;
 struct A;
 
 pub(crate) fn main() -> anyhow::Result<()> {
-    let simulation = Context::context(
-        CustomRandomWalk::new(),
-        "failed to setup simulation",
-    )?;
+    let simulation =
+        CustomRandomWalk::new().context("failed to setup simulation")?;
 
     let viewport_height =
         (simulation.microstate.boundary().0.radius * 2.0 + 10.0) as f32;

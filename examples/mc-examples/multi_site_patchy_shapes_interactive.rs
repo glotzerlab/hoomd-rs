@@ -5,7 +5,11 @@ use hoomd_bevy::{
 };
 
 use anyhow::Context;
-use bevy::prelude::*;
+use bevy::prelude::{
+    App, ColorMaterial, Commands, ConvexPolygon, Entity, IntoScheduleConfigs,
+    IntoSystem, MeshBuilder, Meshable, Query, Res, Startup, Transform, Update,
+    Vec2, Vec3, With, default, resource_changed,
+};
 use bevy_egui::EguiPlugin;
 use hoomd_geometry::shape::ConvexSurfaceMesh2d;
 
@@ -24,10 +28,8 @@ struct GhostA;
 struct GhostP;
 
 pub(crate) fn main() -> anyhow::Result<()> {
-    let simulation = Context::context(
-        MultiSitePatchyShape::new(),
-        "failed to setup simulation",
-    )?;
+    let simulation =
+        MultiSitePatchyShape::new().context("failed to setup simulation")?;
     let l =
         simulation.microstate.boundary().shape().edge_lengths[1].get() as f32;
     let hoomd_bevy_plugin = HoomdBevyPlugin {

@@ -5,7 +5,11 @@ use hoomd_bevy::{
 };
 
 use anyhow::Context;
-use bevy::prelude::*;
+use bevy::prelude::{
+    App, Children, Commands, Entity, IntoScheduleConfigs, IntoSystem, Query,
+    Res, ResMut, Result, Single, Startup, Transform, Update, Vec3, With,
+    default, format, resource_changed,
+};
 use bevy_egui::{EguiContexts, EguiPlugin, EguiPrimaryContextPass, egui};
 
 use super::HardEllipseGCMC;
@@ -18,7 +22,7 @@ struct Ghost;
 
 pub(crate) fn main() -> anyhow::Result<()> {
     let simulation =
-        Context::context(HardEllipseGCMC::new(), "failed to setup simulation")?;
+        HardEllipseGCMC::new().context("failed to setup simulation")?;
     let l =
         simulation.microstate.boundary().shape().edge_lengths[1].get() as f32;
     let hoomd_bevy_plugin = HoomdBevyPlugin {
