@@ -254,9 +254,7 @@ impl HexagonPolymers {
                 options.target_acceptance,
                 &self.translate_tune_count,
             );
-            let distance = self.translate.0.maximum_distance_mut();
-            *distance = (*distance)
-                .min(MAX_TRANSLATION_MOVE_SIZE);
+            self.translate.0.limit_to(MAX_TRANSLATION_MOVE_SIZE);
             self.translate_tune_count = Count::default();
         }
         if self.rotate_tune_count.total() > options.samples as u64 {
