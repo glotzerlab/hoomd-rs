@@ -117,14 +117,14 @@ serde = { version = "1.0.228", features = ["derive"]}
 serde_json = "1.0.150"
 
 # Bevy and bevy-adjacent dependencies
-bevy_egui = "0.42.0"
+bevy_egui = "0.43.0"
 wayland-sys = "0.31.8"
 
 [workspace.dependencies.bevy]
-version = "0.19.0"
+version = "0.20.0"
 default-features = false
 
-# Include all 2d and 3d features, but NOT audio or gamepad support.
+# Enable the renderers used by the examples without audio or gamepad support.
 # (gamepad requires libudev on Linux)
 features = ["default_app",
             "bevy_winit",
@@ -133,20 +133,17 @@ features = ["default_app",
             "webgl2",
             "x11",
             "wayland",
-            "sysinfo_plugin",
-            "2d_bevy_render",
-            "3d_bevy_render",
-            "ui_api",
-            "ui_bevy_render",
-            "scene",
-            "picking",
-            "bevy_dev_tools"]
+            "bevy_pbr",
+            "bevy_ui_render",
+            "png",
+            "tonemapping_luts",
+            "zstd_rust"]
 
 [workspace.dependencies.bevy_diagnostic]
-version = "0.19.0"
+version = "0.20.0"
 
 [workspace.dependencies.bevy_winit]
-version = "0.19.0"
+version = "0.20.0"
 
 [workspace.lints.rust]
 missing_docs = "warn"
@@ -238,9 +235,13 @@ opt-level = 3
 # opt-level = 3
 [profile.dev.package.bevy_camera]
 opt-level = 3
+[profile.dev.package.bevy_clipboard]
+opt-level = 3
 [profile.dev.package.bevy_color]
 opt-level = 3
 [profile.dev.package.bevy_core_pipeline]
+opt-level = 3
+[profile.dev.package.bevy_curve]
 opt-level = 3
 [profile.dev.package.bevy_derive]
 opt-level = 3
@@ -250,6 +251,8 @@ opt-level = 3
 opt-level = 3
 [profile.dev.package.bevy_ecs]
 opt-level = 3
+[profile.dev.package.bevy_ecs_macro_logic]
+opt-level = 3
 [profile.dev.package.bevy_ecs_macros]
 opt-level = 3
 [profile.dev.package.bevy_egui]
@@ -258,13 +261,15 @@ opt-level = 3
 opt-level = 3
 # [profile.dev.package.bevy_gilrs]
 # opt-level = 3
+[profile.dev.package.bevy_extract]
+opt-level = 3
+[profile.dev.package.bevy_extract_macros]
+opt-level = 3
 [profile.dev.package.bevy_gizmos]
 opt-level = 3
 [profile.dev.package.bevy_gizmos_macros]
 opt-level = 3
 [profile.dev.package.bevy_gizmos_render]
-opt-level = 3
-[profile.dev.package.bevy_gltf]
 opt-level = 3
 [profile.dev.package.bevy_image]
 opt-level = 3
@@ -281,6 +286,8 @@ opt-level = 3
 [profile.dev.package.bevy_macro_utils]
 opt-level = 3
 [profile.dev.package.bevy_material]
+opt-level = 3
+[profile.dev.package.bevy_material_macros]
 opt-level = 3
 [profile.dev.package.bevy_math]
 opt-level = 3
@@ -309,6 +316,8 @@ opt-level = 3
 [profile.dev.package.bevy_scene]
 opt-level = 3
 [profile.dev.package.bevy_shader]
+opt-level = 3
+[profile.dev.package.bevy_shape]
 opt-level = 3
 [profile.dev.package.bevy_sprite]
 opt-level = 3

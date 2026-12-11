@@ -24,7 +24,7 @@ use bevy::{
 use bevy::{
     mesh::MeshVertexBufferLayoutRef,
     render::render_resource::{RenderPipelineDescriptor, SpecializedMeshPipelineError},
-    sprite_render::Material2dKey,
+    sprite_render::{Material2dKey, Material2dPipeline},
 };
 use itertools::{
     EitherOrBoth::{Both, Left, Right},
@@ -35,7 +35,7 @@ use std::marker::PhantomData;
 use crate::PRIMARY_COLOR;
 
 /// Location of the shader implementation
-const SHADER_ASSET_PATH: &str = "embedded://hoomd_bevy/representation/disk.wgsl";
+const SHADER_ASSET_PATH: &str = "embedded://hoomd_bevy/representation/disk.wesl";
 
 /// Represent an entity with a 2D disk in the xy plane.
 ///
@@ -75,7 +75,7 @@ impl<T> Representation<T> {
 /// Initialize needed plugins and add assets for this representation.
 pub(crate) fn build(app: &mut App) {
     app.add_plugins(Material2dPlugin::<Material>::default());
-    embedded_asset!(app, "disk.wgsl");
+    embedded_asset!(app, "disk.wesl");
 }
 
 impl<T: Send + Sync + 'static> Disk<T> {
@@ -94,7 +94,7 @@ impl<T: Send + Sync + 'static> Disk<T> {
         let background_colors = [material.0.background_color; 1024];
 
         #[cfg(not(all(target_arch = "wasm32", not(feature = "webgpu"))))]
-        let background_colors = buffers.add(ShaderBuffer::from([material.0.background_color]));
+        let background_colors = buffers.add(ShaderBuffer::from(vec![material.0.background_color]));
 
         let mesh = meshes.add(Rectangle::new(1.0, 1.0));
         let material = Material {
@@ -133,7 +133,7 @@ impl<T: Send + Sync + 'static> Disk<T> {
                 Left((entity, _)) => commands.entity(entity).despawn(),
                 Right((position, diameter)) => {
                     commands.spawn((
-                        MeshTag(tag as u32),
+                        MeshTag::new(tag as u32),
                         Mesh2d(disk_representation.mesh.clone()),
                         MeshMaterial2d(disk_representation.material.clone()),
                         Transform::from_translation(position).with_scale(Vec3::splat(diameter)),
@@ -269,7 +269,8 @@ impl Material {
                 .get_mut(&self.background_colors)
                 .expect("Disk::setup should have added the storage buffer");
 
-            color_buffer.set_data(colors);
+            color_buffer.clear();
+            color_buffer.extend_from_slice(colors);
         }
     }
 }
@@ -289,11 +290,15 @@ impl Material2d for Material {
 
     #[cfg(all(target_arch = "wasm32", not(feature = "webgpu")))]
     fn specialize(
+        _pipeline: &Material2dPipeline,
         descriptor: &mut RenderPipelineDescriptor,
         _layout: &MeshVertexBufferLayoutRef,
         _key: Material2dKey<Self>,
     ) -> Result<(), SpecializedMeshPipelineError> {
         descriptor.vertex.shader_defs.push("WEBGL2".into());
+        if let Some(fragment) = &mut descriptor.fragment {
+            fragment.shader_defs.push("WEBGL2".into());
+        }
 
         Ok(())
     }

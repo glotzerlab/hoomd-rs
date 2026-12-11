@@ -6,7 +6,10 @@ use hoomd_bevy::{
 };
 
 use anyhow::Context;
-use bevy::prelude::*;
+use bevy::prelude::{
+    App, Commands, Entity, IntoScheduleConfigs, IntoSystem, Query, Res, ResMut,
+    Result, Startup, Transform, Update, Vec3, With, default, resource_changed,
+};
 use bevy_egui::{EguiContexts, EguiPlugin, EguiPrimaryContextPass, egui};
 
 use super::Fill;

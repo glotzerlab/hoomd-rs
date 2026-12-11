@@ -5,7 +5,11 @@ use hoomd_bevy::{
 };
 
 use anyhow::Context;
-use bevy::prelude::*;
+use bevy::prelude::{
+    App, Children, Commands, Entity, IntoScheduleConfigs, IntoSystem, Query,
+    Res, ResMut, Result, Single, Startup, Transform, Update, Vec3, With,
+    default, format, resource_changed,
+};
 use bevy_egui::{EguiContexts, EguiPlugin, EguiPrimaryContextPass, egui};
 
 use super::HardEllipseGCMC;

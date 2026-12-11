@@ -15,6 +15,8 @@
 * `[hoomd-manifold]`: Optimize `Spherical<4>::to_versor` (#487).
 * `[hoomd-mc]`: Improve translation performance for points on the 2-sphere and 3-sphere (#487).
 * Many existing functions across several crates can now be used in const contexts (#492).
+* Bumped the `bevy` dependency to version 0.20.
+* Bumped the `bevy_egui` dependency to version 0.43.0.
 
 *Deprecated:*
 
