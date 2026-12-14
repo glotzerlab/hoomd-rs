@@ -1,0 +1,214 @@
+//! Validate hard disk simulations
+
+use anyhow::anyhow;
+use std::path::{Path, PathBuf};
+use clap::{Parser, Subcommand};
+use clap_verbosity_flag::{InfoLevel, Verbosity, log::LevelFilter};
+use log::info;
+
+use hoomd_geometry::{Volume, shape::Rectangle};
+use hoomd_interaction::{MaximumInteractionRange, PairwiseCutoff, pairwise::{HardSphere, Isotropic}, univariate::{Expanded, OverlapPenalty}};
+use hoomd_mc::{Count, QuickCompress, QuickInsert, Sweep, Translate, Trial, TuneOptions, UniformIn};
+use hoomd_microstate::{Microstate, SiteKey, boundary::Periodic, property::Point};
+use hoomd_simulation::macrostate::IsothermalIsobaric;
+use hoomd_spatial::VecCell;
+use hoomd_vector::Cartesian;
+use hoomd_workspace::Entry;
+use validation::{INITIAL_MAXIMUM_DISTANCE, INITIALIZE_STATUS_UPDATE_STEPS, INITIALIZE_TUNE_EVERY_STEPS, MAX_INITIALIZATION_STEPS, StatePoint};
+
+/// Hard disk sites are points in 2D.
+type SiteProperties = Point<Cartesian<2>>;
+/// Hard disk bodies are points in 2D.
+type BodyProperties = SiteProperties;
+///  Use the cell list data structure.
+type SpatialData = VecCell<SiteKey, 2>;
+/// Model hard disks in a 2D periodic box.
+type Boundary = Periodic<Rectangle>;
+
+/// The hard disk interaction.
+const HAMILTONIAN: PairwiseCutoff<HardSphere> = PairwiseCutoff(HardSphere { diameter: 1.0 });
+
+/// Command line options
+#[derive(Parser)]
+#[command(version, about, long_about = None)]
+struct Cli {
+    /// Subcommand.
+    #[command(subcommand)]
+    command: Commands,
+
+    /// Verbosity flag.
+    #[command(flatten)]
+    verbose: Verbosity<InfoLevel>,
+}
+
+/// Subcommands.
+#[derive(Subcommand)]
+enum Commands {
+    /// Add the validation state points to the workspace.
+    PopulateWorkspace {
+        /// Number of replicates
+        #[arg(long, default_value_t = 8)]
+        replicates: u32,
+    },
+    /// Perform NVT MC simulations.
+    NvtMc{
+        /// Run the simulation in this directory.
+        directory: PathBuf,
+    },
+}
+
+fn main() -> anyhow::Result<()> {
+    let options = Cli::parse();
+
+    let log_level = match options.verbose.log_level_filter() {
+        LevelFilter::Off => "off",
+        LevelFilter::Error => "error",
+        LevelFilter::Warn => "warn",
+
+        LevelFilter::Info => "info",
+        LevelFilter::Debug => "debug",
+        LevelFilter::Trace => "trace",
+    };
+
+    env_logger::Builder::from_env(env_logger::Env::default().default_filter_or(log_level))
+        .format_timestamp(None)
+        .init();
+
+    match &options.command {
+        Commands::PopulateWorkspace { replicates } => populate_workspace(*replicates)?,
+        Commands::NvtMc{ directory } => nvt_mc(directory)?,
+    }
+
+    Ok(())
+}
+
+/// Write the state points that this model validates.
+fn populate_workspace(replicates: u32) -> anyhow::Result<()> {
+    info!("Populating the workspace...");
+
+    let model = "hard-disk".to_string();
+
+    // The reference state point is from:
+    // http://dx.doi.org/10.1016/j.jcp.2013.07.023
+
+    for protocol in ["nvt-mc"] {
+        for replicate in 0..replicates {
+            let state_point = StatePoint {
+                model: model.clone(),
+                protocol: protocol.to_string(),
+                density: 0.888_721_202_225_143_5, // packing fraction 0.698
+                pressure: 9.17079,
+                temperature: 1.0,
+                num_bodies: 128_usize.pow(2),
+                replicate,
+            };
+            info!("Adding {protocol}[{replicate}]: {}", state_point.identifier()?);
+            hoomd_workspace::add(&state_point)?;
+
+            let macrostate = IsothermalIsobaric {
+                temperature: 1.0,
+                pressure: 1.0,
+            };
+
+            prepare(&macrostate, 0.888_721_202_225_143_5, 128*128, replicate)?;
+        }
+    }
+    Ok(())
+}
+
+/// Prepare the initial configuration.
+fn prepare(macrostate: &IsothermalIsobaric, density: f64, num_bodies: usize, seed: u32) -> anyhow::Result<Microstate<BodyProperties, SiteProperties, SpatialData, Boundary>> {
+    let target_box_volume = num_bodies as f64 / density;
+    let initial_box_volume = target_box_volume * 1.1;
+    let initial_box_edge_length = initial_box_volume.sqrt();
+    let cuboid = Rectangle::with_equal_edges(initial_box_edge_length.try_into()?);
+    let periodic_cuboid = Periodic::new(HAMILTONIAN.maximum_interaction_range(), cuboid)?;
+
+    let vec_cell = VecCell::builder()
+        .nominal_search_radius(HAMILTONIAN.maximum_interaction_range().try_into()?)
+        .build();
+    let mut microstate = Microstate::builder()
+        .seed(seed)
+        .boundary(periodic_cuboid)
+        .spatial_data(vec_cell)
+        .try_build()?;
+
+    let translate = Translate::with_maximum_distance(INITIAL_MAXIMUM_DISTANCE);
+    let mut translate_sweep = Sweep(translate);
+    let distribution = UniformIn {
+        boundary: microstate.boundary().clone(),
+        template_sites: vec![SiteProperties::default()],
+    };
+    let mut quick_insert = QuickInsert::new(distribution, num_bodies);
+    let mut quick_compress = QuickCompress::with_target_volume(target_box_volume.try_into()?);
+    let mut count = Count::default();
+    let tune_options = TuneOptions::default();
+
+    let overlap_penalty = Isotropic {
+        interaction: Expanded {
+            delta: 1.0,
+            f: OverlapPenalty::default(),
+        },
+        r_cut: 1.0,
+    };
+
+    let overlap_penalty_hamiltonian = PairwiseCutoff(overlap_penalty);
+
+    while !quick_compress.is_complete() {
+        count += translate_sweep.apply(&mut microstate, &overlap_penalty_hamiltonian, macrostate);
+
+        if quick_insert.is_complete() {
+            quick_compress.apply(
+                &mut microstate,
+                &overlap_penalty_hamiltonian,
+                |_| true,
+            );
+        } else {
+            quick_insert.apply(&mut microstate, &overlap_penalty_hamiltonian);
+        }
+
+        if microstate
+            .step()
+            .is_multiple_of(INITIALIZE_TUNE_EVERY_STEPS) && count.total() > tune_options.samples as u64 {
+            hoomd_mc::tune_by_scaling(
+                &mut translate_sweep.0,
+                tune_options.target_acceptance,
+                &count,
+            );
+            // TODO: uncomment after the bond branch is merged.
+            // translate_sweep.0.limit_to(MAXIMUM_TRANSLATION_MOVE_SIZE);
+            count = Count::default();
+        }
+
+        let current_volume = microstate.boundary().volume();
+        if microstate.step().is_multiple_of(INITIALIZE_STATUS_UPDATE_STEPS) {
+            if quick_insert.is_complete() {
+            info!("Step {}: Compressed {:0.2}%",
+                microstate.step(),
+                (1.0 - (target_box_volume - current_volume) / (target_box_volume - initial_box_volume)) * 100.0);
+            } else {
+                info!("Step {}: Inserted {} of {} bodies",
+                microstate.step(),
+                microstate.bodies().len(),
+                num_bodies,
+                );
+            }
+        }
+
+        if microstate.step() >= MAX_INITIALIZATION_STEPS {
+            return Err(anyhow!("initialization failed to converge in {MAX_INITIALIZATION_STEPS} steps"));
+        }
+
+        microstate.increment_step();
+    }    
+
+    info!("Initialization complete at step {}",
+        microstate.step());
+    Ok(microstate)
+}
+
+/// Run NVT Monte Carlo simulations in the directory.
+fn nvt_mc(directory: &Path) -> anyhow::Result<()> {
+
+    Ok(())
+}

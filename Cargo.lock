@@ -7407,6 +7407,31 @@ dependencies = [
 ]
 
 [[package]]
+name = "validation"
+version = "1.5.1"
+dependencies = [
+ "anyhow",
+ "clap",
+ "clap-verbosity-flag",
+ "env_logger",
+ "hoomd-geometry",
+ "hoomd-interaction",
+ "hoomd-mc",
+ "hoomd-md",
+ "hoomd-microstate",
+ "hoomd-rand",
+ "hoomd-simulation",
+ "hoomd-spatial",
+ "hoomd-utility",
+ "hoomd-vector",
+ "hoomd-workspace",
+ "log",
+ "parquet",
+ "parquet_derive",
+ "serde",
+]
+
+[[package]]
 name = "valuable"
 version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
