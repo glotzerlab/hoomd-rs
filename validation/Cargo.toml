@@ -18,10 +18,18 @@ publish = false
 workspace = true
 
 [dependencies]
+anyhow.workspace = true
+clap.workspace = true
+clap-verbosity-flag.workspace = true
+env_logger.workspace = true
+log.workspace = true
 parquet.workspace = true
 parquet_derive.workspace = true
+postcard.workspace = true
+serde.workspace = true
 
 hoomd-geometry.workspace = true
+hoomd-gsd.workspace = true
 hoomd-interaction.workspace = true
 hoomd-mc.workspace = true
 hoomd-md.workspace = true
@@ -33,9 +41,3 @@ hoomd-utility.workspace = true
 hoomd-vector.workspace = true
 hoomd-workspace.workspace = true
 
-anyhow.workspace = true
-clap.workspace = true
-clap-verbosity-flag.workspace = true
-env_logger.workspace = true
-log.workspace = true
-serde.workspace = true

@@ -7415,6 +7415,7 @@ dependencies = [
  "clap-verbosity-flag",
  "env_logger",
  "hoomd-geometry",
+ "hoomd-gsd",
  "hoomd-interaction",
  "hoomd-mc",
  "hoomd-md",
@@ -7428,6 +7429,7 @@ dependencies = [
  "log",
  "parquet",
  "parquet_derive",
+ "postcard",
  "serde",
 ]
 

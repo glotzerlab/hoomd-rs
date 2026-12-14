@@ -1,0 +1,184 @@
+//! Implement the validation simulation protocol
+
+use std::{env, fs::{self, File}, io::{self, Write}, path::{Path, PathBuf}, time::Instant};
+
+use anyhow::{anyhow, Context};
+use hoomd_geometry::Volume;
+use hoomd_gsd::hoomd::HoomdGsdFile;
+use hoomd_interaction::TotalEnergy;
+use hoomd_microstate::{AppendMicrostate, Microstate};
+use hoomd_simulation::Simulation;
+use hoomd_utility::data::ParquetLogger;
+use log::{debug, info};
+use parquet_derive::ParquetRecordWriter;
+use serde::{Deserialize, Serialize};
+
+use crate::{Model, ValidationSimulation, StatePoint};
+
+/// File name for save/restart
+const SIMULATION_FILE: &str = "simulation.postcard";
+/// Steps between writes to the log file
+const LOG_WRITE_STEPS: u64 = 1_000;
+/// Steps between info! status updates
+const STATUS_WRITE_STEPS: u64 = 1_000;
+/// Steps between GSD frames
+const GSD_WRITE_STEPS: u64 = 50_000;
+/// Extra wall time to allow for shutdown
+const WALL_TIME_BUFFER: f64 = 300.0;
+
+/// Load the model saved in `directory`, or construct a new one from its state point.
+///
+/// The returned flag is `true` when the model was newly constructed.
+fn get_simulation<M, F, B, S, X, C, H>(directory: &Path, new_model: F) -> anyhow::Result<(M, bool)>
+where
+F: Fn(&StatePoint) -> anyhow::Result<Model<B, S, X, C, H>>,
+M: for<'a> Deserialize<'a> + ValidationSimulation<B, S, X, C, H>
+{
+    let model_file: PathBuf = [Path::new("workspace"), directory, Path::new(SIMULATION_FILE)]
+        .iter()
+        .collect();
+    match fs::read(&model_file) {
+        Ok(bytes) => {
+            debug!("Continuing simulation from `{}`.", model_file.display());
+
+            let model = postcard::from_bytes(&bytes)
+                .with_context(|| format!("could not read `{}`", model_file.display()))?;
+            Ok((model, false))
+        }
+        Err(error) => match error.kind() {
+            io::ErrorKind::NotFound => {
+                debug!("Constructing a new simulation model.");
+                let state_point: StatePoint = hoomd_workspace::state_point(directory)
+                    .context("could not read state point")?
+                    .ok_or(anyhow!("state point not found"))?;
+                Ok((M::new_simulation(new_model(&state_point)?), true))
+            }
+            _ => Err(error).with_context(|| format!("Could not read `{SIMULATION_FILE}`")),
+        },
+    }
+}
+
+/// Store one row in the log file
+#[derive(ParquetRecordWriter)]
+struct LogRecord {
+    /// The current simulation step
+    step: u64,
+    /// Simulation execution time in seconds
+    wall_time: f64,
+    /// Total potential energy in the model's hamiltonian
+    potential_energy: f64,
+    /// Current system density in bodies per unit volume
+    density: f64,
+}
+
+/// Execute one validation simulation
+///
+/// - `directory`: The workspace directory to execute
+/// - `new_model`: Method that constructs a new model when there is no restart file in the
+///   directory.
+/// - `total_step`: The total number of steps to execute.
+///
+/// # Errors
+///
+/// Returns an error when any files cannot be written for `Simulation::advance` fails.
+#[inline]
+pub fn simulate_one<M, F, B, S, X, C, H>(directory: &Path, new_model: F, total_steps: u64) -> anyhow::Result<()>
+where
+F: Fn(&StatePoint) -> anyhow::Result<Model<B, S, X, C, H>>,
+M: for<'a> Deserialize<'a> + Serialize + ValidationSimulation<B, S, X, C, H> + Simulation,
+C: Volume,
+H: TotalEnergy<Microstate<B, S, X, C>>,
+HoomdGsdFile: AppendMicrostate<B, S, X, C>,
+{
+    let start = Instant::now();
+    let (mut simulation, is_new): (M, bool) = get_simulation(directory, new_model)
+        .with_context(|| format!("error initializing model in `{}`", directory.display()))?;
+
+    let job_directory: PathBuf = [Path::new("workspace"), directory].iter().collect();
+
+    let trajectory_path = job_directory.join("trajectory.in-progress.gsd");
+    let mut gsd_file = if is_new {
+        HoomdGsdFile::create(&trajectory_path)
+            .context("error creating trajectory.in-progress.gsd")?
+    } else {
+        HoomdGsdFile::open(&trajectory_path).context("error opening trajectory.in-progress.gsd")?
+    };
+    let mut parquet_logger =
+        ParquetLogger::<LogRecord>::create_unique(job_directory.join("log.parquet"))
+            .context("error creating `log.parquet`")?;
+    let maybe_wall_time_limit = match env::var("ACTION_WALLTIME_IN_MINUTES") {
+        Ok(value) => {
+            let parsed_value = value
+                .parse::<f64>()
+                .context("error parsing ACTION_WALLTIME_IN_MINUTES")?;
+            debug!("Limiting wall time to {parsed_value} minutes.");
+            Some(parsed_value * 60.0)
+        }
+        Err(_) => None,
+    };
+
+    while simulation.step() < total_steps {
+        if simulation.step().is_multiple_of(STATUS_WRITE_STEPS) {
+            info!(
+                "Step {} / {total_steps} ({:.0}%)",
+                simulation.step(),
+                simulation.step() as f64 / total_steps as f64 * 100.0
+            );
+        }
+        simulation.advance()?;
+
+        if simulation.step().is_multiple_of(GSD_WRITE_STEPS) {
+            gsd_file
+                .append_microstate(&simulation.model().microstate)
+                .context("error writing frame to trajectory.in-progress.gsd")?
+                .end()?;
+        }
+
+        let wall_time = start.elapsed().as_secs_f64();
+        if simulation.step().is_multiple_of(LOG_WRITE_STEPS) {
+            let model = simulation.model();
+            let potential_energy = model.hamiltonian.total_energy(&model.microstate);
+
+            let num_bodies = model.microstate.bodies().len();
+            let volume = model.microstate.boundary().volume();
+            let density = num_bodies as f64 / volume;
+        
+            let log_record = LogRecord {
+                step: simulation.step(),
+                wall_time,
+                potential_energy,
+                density,
+            };
+
+            parquet_logger
+                .log(log_record)
+                .context("error writing to log.parquet")?;
+        }
+
+        if let Some(wall_time_limit) = maybe_wall_time_limit
+            && wall_time + WALL_TIME_BUFFER > wall_time_limit
+        {
+            info!("Stopping simulation, wall time limit reached.");
+            break;
+        }
+    }
+
+    let out_bytes: Vec<u8> = postcard::to_stdvec(&simulation)?;
+    let mut file =
+        File::create(job_directory.join(SIMULATION_FILE)).context("failed to create `{MODEL_FILE}`")?;
+    file.write_all(&out_bytes)
+        .context("failed to write `{MODEL_FILE}`")?;
+
+    drop(gsd_file);
+
+    if simulation.step() == total_steps {
+        info!("Simulation complete.");
+        fs::rename(
+            job_directory.join("trajectory.in-progress.gsd"),
+            job_directory.join("trajectory.gsd"),
+        )
+        .context("failed to rename `trajectory.in-progress.gsd` to `trajectory.gsd`")?;
+    }
+
+    Ok(())
+}

@@ -1,3 +1,7 @@
+//! Define the validation workflow's state point
+
+use hoomd_simulation::macrostate::IsothermalIsobaric;
+use hoomd_workspace::Entry;
 use serde::{Deserialize, Serialize};
 
 /// Model parameters that describe a single simulation.
@@ -17,4 +21,48 @@ pub struct StatePoint {
     pub num_bodies: usize,
     /// Replicate index.
     pub replicate: u32,
+}
+
+impl StatePoint {
+    /// Helper to unpack the macrostate
+    #[inline]
+    pub const fn macrostate(&self) -> IsothermalIsobaric {
+        IsothermalIsobaric {
+            temperature: self.temperature,
+            pressure: self.pressure,
+        }
+    }
+
+    /// Derive the simulation seed from the first eight hexadecimal digits of the identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if generating the identifier or parsing its prefix fails.
+    #[inline]
+    pub fn seed(&self) -> anyhow::Result<u32> {
+        let identifier = self.identifier()?;
+        Ok(u32::from_str_radix(&identifier[..8], 16)?)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn seed() {
+        let state_point = StatePoint {
+            model: "hard-disk".into(),
+            protocol: "nvt".into(),
+            density: 0.8,
+            pressure: 1.0,
+            temperature: 1.0,
+            num_bodies: 128,
+            replicate: 1,
+        };
+        let identifier = state_point.identifier().unwrap();
+        let seed = state_point.seed().unwrap();
+
+        assert_eq!(format!("{seed:08x}"), &identifier[..8]);
+    }
 }

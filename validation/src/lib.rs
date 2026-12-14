@@ -2,9 +2,6 @@
 
 use hoomd_utility::{positive_real, valid::PositiveReal};
 
-mod model;
-mod state_point;
-
 /// Tune MC trial move sizes with this period during initialization.
 pub const INITIALIZE_TUNE_EVERY_STEPS: u64 = 100;
 /// Tune MC trial move sizes with this period during equilibration.
@@ -21,9 +18,22 @@ pub const INITIAL_MAXIMUM_DISTANCE: PositiveReal = positive_real!(0.1);
 /// Maximum translation move size
 pub const MAXIMUM_TRANSLATION_MOVE_SIZE: PositiveReal = positive_real!(0.3);
 
-
+mod model;
 pub use model::Model;
+
+mod state_point;
 pub use state_point::StatePoint;
 
 mod nvt_monte_carlo_serial;
 pub use nvt_monte_carlo_serial::NvtMonteCarloSerial;
+
+mod simulate;
+pub use simulate::simulate_one;
+
+/// Methods needed for validation simulation models
+pub trait ValidationSimulation<B, S, X, C, H> {
+    /// Construct a new simulation given a model
+    fn new_simulation(model: Model<B, S, X, C, H>) -> Self;
+    /// Get the simulation model
+    fn model(&self) -> &Model<B, S, X, C, H>;
+}

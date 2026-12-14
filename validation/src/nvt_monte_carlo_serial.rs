@@ -5,10 +5,12 @@ use hoomd_mc::{Count, LocalTrial, Sweep, Translate, Trial, TuneOptions};
 use hoomd_microstate::{SiteKey, Transform, boundary::{GenerateGhosts, Wrap}, property::Position};
 use hoomd_simulation::Simulation;
 use hoomd_spatial::{IndexFromPosition, PointUpdate};
+use serde::{Deserialize, Serialize};
 
-use crate::{EQUILIBRATE_TUNE_EVERY_STEPS, model::Model};
+use crate::{EQUILIBRATE_TUNE_EVERY_STEPS, INITIAL_MAXIMUM_DISTANCE, ValidationSimulation, model::Model};
 
 /// Monte Carlo simulations in the NVT ensemble (in serial)
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct NvtMonteCarloSerial<B, S, X, C, H, V> {
     /// The simulation model
     pub model: Model<B, S, X, C, H>,
@@ -34,6 +36,23 @@ impl<B, S, X, C, H, V> NvtMonteCarloSerial<B, S, X, C, H, V> {
             );
             self.translate_tune_count = Count::default();
         }
+    }
+}
+
+impl<B, S, X, C, H, V> ValidationSimulation<B, S, X, C, H> for NvtMonteCarloSerial<B, S, X, C, H, V> {
+    #[inline]
+    fn new_simulation(model: Model<B, S, X, C, H>) -> Self {
+        NvtMonteCarloSerial {
+            model,
+            translate_sweep: Sweep(Translate::with_maximum_distance(INITIAL_MAXIMUM_DISTANCE)),
+            translate_log_count: Count::default(),
+            translate_tune_count: Count::default(),
+        }
+    }
+
+    #[inline]
+    fn model(&self) -> &Model<B, S, X, C, H> {
+        &self.model
     }
 }
 

@@ -10,11 +10,10 @@ use hoomd_geometry::{Volume, shape::Rectangle};
 use hoomd_interaction::{MaximumInteractionRange, PairwiseCutoff, pairwise::{HardSphere, Isotropic}, univariate::{Expanded, OverlapPenalty}};
 use hoomd_mc::{Count, QuickCompress, QuickInsert, Sweep, Translate, Trial, TuneOptions, UniformIn};
 use hoomd_microstate::{Microstate, SiteKey, boundary::Periodic, property::Point};
-use hoomd_simulation::macrostate::IsothermalIsobaric;
 use hoomd_spatial::VecCell;
 use hoomd_vector::Cartesian;
 use hoomd_workspace::Entry;
-use validation::{INITIAL_MAXIMUM_DISTANCE, INITIALIZE_STATUS_UPDATE_STEPS, INITIALIZE_TUNE_EVERY_STEPS, MAX_INITIALIZATION_STEPS, StatePoint};
+use validation::{INITIAL_MAXIMUM_DISTANCE, INITIALIZE_STATUS_UPDATE_STEPS, INITIALIZE_TUNE_EVERY_STEPS, MAX_INITIALIZATION_STEPS, Model, NvtMonteCarloSerial, StatePoint, simulate_one};
 
 /// Hard disk sites are points in 2D.
 type SiteProperties = Point<Cartesian<2>>;
@@ -24,9 +23,13 @@ type BodyProperties = SiteProperties;
 type SpatialData = VecCell<SiteKey, 2>;
 /// Model hard disks in a 2D periodic box.
 type Boundary = Periodic<Rectangle>;
+/// The hard sphere interaction type
+type Hamiltonian = PairwiseCutoff<HardSphere>;
 
 /// The hard disk interaction.
-const HAMILTONIAN: PairwiseCutoff<HardSphere> = PairwiseCutoff(HardSphere { diameter: 1.0 });
+const HAMILTONIAN: Hamiltonian = PairwiseCutoff(HardSphere { diameter: 1.0 });
+/// The total number of steps to execute
+const TOTAL_STEPS: u64 = 600_000;
 
 /// Command line options
 #[derive(Parser)]
@@ -104,21 +107,18 @@ fn populate_workspace(replicates: u32) -> anyhow::Result<()> {
             };
             info!("Adding {protocol}[{replicate}]: {}", state_point.identifier()?);
             hoomd_workspace::add(&state_point)?;
-
-            let macrostate = IsothermalIsobaric {
-                temperature: 1.0,
-                pressure: 1.0,
-            };
-
-            prepare(&macrostate, 0.888_721_202_225_143_5, 128*128, replicate)?;
         }
     }
     Ok(())
 }
 
 /// Prepare the initial configuration.
-fn prepare(macrostate: &IsothermalIsobaric, density: f64, num_bodies: usize, seed: u32) -> anyhow::Result<Microstate<BodyProperties, SiteProperties, SpatialData, Boundary>> {
-    let target_box_volume = num_bodies as f64 / density;
+fn prepare(state_point: &StatePoint)
+    -> anyhow::Result<Model<BodyProperties, SiteProperties, SpatialData, Boundary, Hamiltonian>> {
+    let macrostate = state_point.macrostate();
+    let seed = state_point.seed()?;
+    
+    let target_box_volume = state_point.num_bodies as f64 / state_point.density;
     let initial_box_volume = target_box_volume * 1.1;
     let initial_box_edge_length = initial_box_volume.sqrt();
     let cuboid = Rectangle::with_equal_edges(initial_box_edge_length.try_into()?);
@@ -139,7 +139,7 @@ fn prepare(macrostate: &IsothermalIsobaric, density: f64, num_bodies: usize, see
         boundary: microstate.boundary().clone(),
         template_sites: vec![SiteProperties::default()],
     };
-    let mut quick_insert = QuickInsert::new(distribution, num_bodies);
+    let mut quick_insert = QuickInsert::new(distribution, state_point.num_bodies);
     let mut quick_compress = QuickCompress::with_target_volume(target_box_volume.try_into()?);
     let mut count = Count::default();
     let tune_options = TuneOptions::default();
@@ -155,7 +155,7 @@ fn prepare(macrostate: &IsothermalIsobaric, density: f64, num_bodies: usize, see
     let overlap_penalty_hamiltonian = PairwiseCutoff(overlap_penalty);
 
     while !quick_compress.is_complete() {
-        count += translate_sweep.apply(&mut microstate, &overlap_penalty_hamiltonian, macrostate);
+        count += translate_sweep.apply(&mut microstate, &overlap_penalty_hamiltonian, &macrostate);
 
         if quick_insert.is_complete() {
             quick_compress.apply(
@@ -190,7 +190,7 @@ fn prepare(macrostate: &IsothermalIsobaric, density: f64, num_bodies: usize, see
                 info!("Step {}: Inserted {} of {} bodies",
                 microstate.step(),
                 microstate.bodies().len(),
-                num_bodies,
+                state_point.num_bodies,
                 );
             }
         }
@@ -204,11 +204,15 @@ fn prepare(macrostate: &IsothermalIsobaric, density: f64, num_bodies: usize, see
 
     info!("Initialization complete at step {}",
         microstate.step());
-    Ok(microstate)
+
+    Ok(Model {
+        microstate,
+        hamiltonian: HAMILTONIAN,
+        macrostate: macrostate.clone(),
+    })
 }
 
 /// Run NVT Monte Carlo simulations in the directory.
 fn nvt_mc(directory: &Path) -> anyhow::Result<()> {
-
-    Ok(())
+    simulate_one::<NvtMonteCarloSerial<_, _, _, _, _, _>, _, _, _, _, _, _>(directory, prepare, TOTAL_STEPS)
 }
