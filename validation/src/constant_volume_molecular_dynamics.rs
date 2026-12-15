@@ -96,7 +96,10 @@ pub struct ConstantVolumeMolecularDynamicsBuilder<T, B, S, X, C, H> {
 impl<T, B, S, X, C, H> ConstantVolumeMolecularDynamicsBuilder<T, B, S, X, C, H> {
     /// Set independent copies of the thermostat for translation and rotation.
     #[inline]
-    pub fn thermostat<U>(self, thermostat: U) -> ConstantVolumeMolecularDynamicsBuilder<U, B, S, X, C, H> {
+    pub fn thermostat<U>(
+        self,
+        thermostat: U,
+    ) -> ConstantVolumeMolecularDynamicsBuilder<U, B, S, X, C, H> {
         ConstantVolumeMolecularDynamicsBuilder {
             model: self.model,
             delta_t: self.delta_t,
@@ -185,7 +188,9 @@ where
 
     #[inline]
     fn translational_thermostat_energy(&self) -> Option<f64> {
-        self.integrator.translational_thermostat().thermostat_energy()
+        self.integrator
+            .translational_thermostat()
+            .thermostat_energy()
     }
 
     #[inline]
@@ -204,7 +209,8 @@ where
     X: IndexFromPosition<V>,
     ConstantVolume<T>: TranslationalMotion<B, S, X, C, IsothermalIsobaric>
         + RotationalMotion<B, S, X, C, IsothermalIsobaric>,
-    Microstate<B, S, X, C>: UpdateNetForceAndVirial<Rigid<H>> + UpdateNetForceVirialAndTorque<Rigid<H>>,
+    Microstate<B, S, X, C>:
+        UpdateNetForceAndVirial<Rigid<H>> + UpdateNetForceVirialAndTorque<Rigid<H>>,
 {
     #[inline]
     fn advance(&mut self) -> anyhow::Result<()> {

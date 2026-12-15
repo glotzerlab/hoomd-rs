@@ -2,8 +2,8 @@
 
 use hoomd_interaction::DeltaEnergyOne;
 use hoomd_mc::{
-    Adjust, Checkerboard, Count, Cover, LocalTrial, ParallelSweep, Rotate, Sweep, Translate,
-    Trial, TuneOptions,
+    Adjust, Checkerboard, Count, Cover, LocalTrial, ParallelSweep, Rotate, Sweep, Translate, Trial,
+    TuneOptions,
 };
 use hoomd_microstate::{
     Microstate, SiteKey, Transform,

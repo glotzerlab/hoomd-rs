@@ -1,8 +1,14 @@
 //! Implement the validation simulation protocol
 
-use std::{env, fs::{self, File}, io::{self, Write}, path::{Path, PathBuf}, time::Instant};
+use std::{
+    env,
+    fs::{self, File},
+    io::{self, Write},
+    path::{Path, PathBuf},
+    time::Instant,
+};
 
-use anyhow::{anyhow, Context};
+use anyhow::{Context, anyhow};
 use hoomd_geometry::Volume;
 use hoomd_gsd::hoomd::HoomdGsdFile;
 use hoomd_interaction::TotalEnergy;
@@ -13,7 +19,7 @@ use log::{debug, info};
 use parquet_derive::ParquetRecordWriter;
 use serde::{Serialize, de::DeserializeOwned};
 
-use crate::{Action, Model, ValidationSimulation, StatePoint};
+use crate::{Job, Model, StatePoint, ValidationSimulation};
 
 /// File name for save/restart
 const SIMULATION_FILE: &str = "simulation.postcard";
@@ -33,29 +39,19 @@ const WALL_TIME_BUFFER: f64 = 300.0;
 ///
 /// # Errors
 ///
-/// Returns an error when the state point's model and protocol do not match `action`.
+/// Returns an error when the state point or save file cannot be read, or when
+/// `new_simulation` fails.
 fn get_simulation<M: DeserializeOwned>(
     directory: &Path,
-    action: &Action,
     new_simulation: impl FnOnce(&StatePoint) -> anyhow::Result<M>,
 ) -> anyhow::Result<(M, bool)> {
-    let state_point: StatePoint = hoomd_workspace::state_point(directory)
-        .context("could not read state point")?
-        .ok_or(anyhow!("state point not found"))?;
-    if state_point.model != action.model || state_point.protocol != action.protocol {
-        return Err(anyhow!(
-            "`{}` is a {}/{} state point, not {}/{}",
-            directory.display(),
-            state_point.model,
-            state_point.protocol,
-            action.model,
-            action.protocol,
-        ));
-    }
-
-    let model_file: PathBuf = [Path::new("workspace"), directory, Path::new(SIMULATION_FILE)]
-        .iter()
-        .collect();
+    let model_file: PathBuf = [
+        Path::new("workspace"),
+        directory,
+        Path::new(SIMULATION_FILE),
+    ]
+    .iter()
+    .collect();
     match fs::read(&model_file) {
         Ok(bytes) => {
             debug!("Continuing simulation from `{}`.", model_file.display());
@@ -67,6 +63,9 @@ fn get_simulation<M: DeserializeOwned>(
         Err(error) => match error.kind() {
             io::ErrorKind::NotFound => {
                 debug!("Constructing a new simulation model.");
+                let state_point: StatePoint = hoomd_workspace::state_point(directory)
+                    .context("could not read state point")?
+                    .ok_or(anyhow!("state point not found"))?;
                 Ok((new_simulation(&state_point)?, true))
             }
             _ => Err(error).with_context(|| format!("Could not read `{SIMULATION_FILE}`")),
@@ -132,27 +131,22 @@ struct LogRecord {
 
 /// Execute one validation simulation
 ///
-/// - `directory`: The workspace directory to execute
-/// - `action`: The model and protocol to execute. The directory's state point must match.
+/// - `job`: The workspace directory to execute and the total number of steps.
 /// - `new_model`: Method that constructs a new model when there is no restart file in the
 ///   directory.
 /// - `new_simulation`: Method that constructs the protocol from a newly prepared model
 ///   and its state point.
 /// - `measure_pressure`: Callback that measures pressure from the completed step at log time.
-/// - `total_steps`: The total number of steps to execute.
 ///
 /// # Errors
 ///
-/// Returns an error when the state point does not match `action`, or when model
-/// preparation, protocol construction, file I/O, or `Simulation::advance` fails.
+/// Returns an error when model preparation, protocol construction, file I/O, or `Simulation::advance` fails.
 #[inline]
 pub fn simulate_one<M, B, S, X, C, H, NM, NS, MP>(
-    directory: &Path,
-    action: &Action,
+    job: &Job,
     new_model: NM,
     new_simulation: NS,
     mut measure_pressure: MP,
-    total_steps: u64,
 ) -> anyhow::Result<()>
 where
     NM: FnOnce(&StatePoint) -> anyhow::Result<Model<B, S, X, C, H>>,
@@ -164,7 +158,9 @@ where
     HoomdGsdFile: AppendMicrostate<B, S, X, C>,
 {
     let start = Instant::now();
-    let (mut simulation, is_new) = get_simulation(directory, action, |state_point| {
+    let directory = job.directory;
+    let total_steps = job.total_steps;
+    let (mut simulation, is_new) = get_simulation(directory, |state_point| {
         new_simulation(new_model(state_point)?, state_point)
     })
     .with_context(|| format!("error initializing model in `{}`", directory.display()))?;
@@ -218,8 +214,10 @@ where
             let num_bodies = model.microstate.bodies().len();
             let volume = model.microstate.boundary().volume();
             let density = num_bodies as f64 / volume;
-            let (translational_kinetic_energy, translational_degrees_of_freedom) = simulation.translational_kinetic_energy().unzip();
-            let (rotational_kinetic_energy, rotational_degrees_of_freedom) = simulation.rotational_kinetic_energy().unzip();
+            let (translational_kinetic_energy, translational_degrees_of_freedom) =
+                simulation.translational_kinetic_energy().unzip();
+            let (rotational_kinetic_energy, rotational_degrees_of_freedom) =
+                simulation.rotational_kinetic_energy().unzip();
 
             let log_record = LogRecord {
                 step: simulation.step(),

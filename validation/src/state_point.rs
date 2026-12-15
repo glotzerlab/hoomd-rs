@@ -4,13 +4,15 @@ use hoomd_simulation::macrostate::IsothermalIsobaric;
 use hoomd_workspace::Entry;
 use serde::{Deserialize, Serialize};
 
+use crate::Protocol;
+
 /// Model parameters that describe a single simulation.
 #[derive(Serialize, Deserialize)]
 pub struct StatePoint {
     /// The simulation model
     pub model: String,
     /// The simulation protocol
-    pub protocol: String,
+    pub protocol: Protocol,
     /// Set point for constant density simulations
     pub density: f64,
     /// Set point for constant pressure simulations
@@ -55,7 +57,7 @@ mod tests {
     fn seed() {
         let state_point = StatePoint {
             model: "hard-disk".into(),
-            protocol: "nvt".into(),
+            protocol: Protocol::NvtMc,
             density: 0.8,
             pressure: 1.0,
             temperature: 1.0,

@@ -67,35 +67,39 @@ which protocols were run and generate only the relevant plots from those.
 
 ## Code reuse
 
-Ideally the implementation should also reuse as much code as possible so that adding
-new models is easy. This will be a challenge because the simulation struct will have
-different types i.e. for different MD thermostats and the MC steps are different for
-bodies that rotate or not.
+Each model is a binary in `src/bin/` that contains only the parts specific to that
+model:
 
-The initialization method necessarily needs to be unique for each model. The simulation
-driver method can call it when needed via a callback.
+- Type aliases for the body, site, and Hamiltonian types.
+- Constants: the Hamiltonian, step size, thermostat parameters, etc.
+- A unit struct that implements `ValidationModel`. It names the model, lists the
+  protocols it supports, gives the state point parameters and the total steps to run,
+  and maps each protocol to a one-line call in `simulate`.
+- A `prepare` function that builds the initial `Model`. Most models call
+  `random_fluid` and then initialize momenta as needed.
+- `fn main() { validation::main::<Model>() }`.
 
-The shape of a model file should include constant parameters, the model definition,
-the initialize method, and then a series of short (1-2 line) handlers for each of
-the supported actions. The methods that they call should handle the boilerplate
-setup needed checkpoint/restart, write the log file, drive the steps, and tune.
+The library implements everything else:
 
-One way to make this tractable is to implement the `Simulation` structs on the lib
-side. The model file passes in only the hamiltonian, macrostate, and microstate. The
-implementer forms an appropriate struct (e.g. with Sweep, ParallelSweep, ConstantVolume,
-etc.) and runs accordingly. To further reduce code duplication, the simulation structs
-can be broken up into a shared `Model` and separate `Simulation` structs for each
-type of simulation.
+- `main`: command line parsing, logging, `populate-workspace`, and checking that a
+  directory's state point matches the model and protocol before simulating.
+- `random_fluid`: randomly insert (and optionally compress) bodies to the target density.
+- `run_nvt_mc` and `run_md`: build the `Simulation` for a protocol (`NvtMonteCarlo` or
+  `ConstantVolumeMolecularDynamics`) in serial or parallel, with or without rotation.
+- `simulate_one`: checkpoint/restart, the GSD trajectory, the parquet log, and the
+  wall time limit.
+- `ValidationSimulation`: collect the log quantities generically from each
+  `Simulation` type.
 
-Somehow, we need to collect the log quantities in a generic way so that the
-simulation driver can write them to the log.
+To add a model, copy the closest binary, change the types, constants, parameters, and
+`prepare`, then add the binary name to `populate-workspace.sh`.
 
 ## The workflow
 
-Each model will be implemented in its own action binary. It will provide a
-`populate_workspace` subcommand that initializes its state points (in both serial
-and parallel unless `--no-serial` or `--no-parallel` is given) and one action
-subcommand for each valid simulation protocol for this model. `workflow.toml` drives
-all of these via a single `simulate` action using JSON pointers. The action is
-defined twice: once for state points with `parallel == false` (1 thread) and once
-for `parallel == true` (4 threads).
+Each model is implemented in its own action binary. It provides a
+`populate-workspace` subcommand that initializes its state points (in both serial
+and parallel unless `--no-serial` or `--no-parallel` is given) and a
+`simulate <protocol> <directory>` subcommand. `workflow.toml` drives all of these via
+a single `simulate` action using JSON pointers. The action is defined twice: once for
+state points with `parallel == false` (1 thread) and once for `parallel == true`
+(4 threads).

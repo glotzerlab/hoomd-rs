@@ -3,16 +3,16 @@
 use hoomd_utility::{positive_real, valid::PositiveReal};
 
 /// Tune MC trial move sizes with this period during initialization.
-pub const INITIALIZE_TUNE_EVERY_STEPS: u64 = 100;
+const INITIALIZE_TUNE_EVERY_STEPS: u64 = 100;
 /// Tune MC trial move sizes with this period during equilibration.
 const EQUILIBRATE_TUNE_EVERY_STEPS: u64 = 2_000;
 /// Status update period during initialization.
-pub const INITIALIZE_STATUS_UPDATE_STEPS: u64 = 200;
+const INITIALIZE_STATUS_UPDATE_STEPS: u64 = 200;
 /// Maximum number of steps to attempt initialization.
-pub const MAX_INITIALIZATION_STEPS: u64 = 20_000;
+const MAX_INITIALIZATION_STEPS: u64 = 20_000;
 
 /// Initial translation move size
-pub const INITIAL_MAXIMUM_DISTANCE: PositiveReal = positive_real!(0.1);
+const INITIAL_MAXIMUM_DISTANCE: PositiveReal = positive_real!(0.1);
 /// Initial rotation move size
 const INITIAL_MAXIMUM_ROTATION: PositiveReal = positive_real!(0.1);
 /// Maximum translation move size
@@ -35,54 +35,17 @@ pub use nvt_monte_carlo::NvtMonteCarlo;
 mod simulate;
 pub use simulate::simulate_one;
 
-/// Name of the `populate-workspace` subcommand.
-const POPULATE_WORKSPACE: &str = "populate-workspace";
+mod protocol;
+pub use protocol::Protocol;
 
-/// The model and protocol that an action subcommand executes.
-pub struct Action<'a> {
-    /// The simulation model (the binary name).
-    pub model: &'a str,
-    /// The simulation protocol (the subcommand name).
-    pub protocol: &'a str,
-}
+mod cli;
+pub use cli::{Job, Parameters, ValidationModel, main};
 
-/// List the protocols that a model's command line interface implements.
-///
-/// Every subcommand other than `populate-workspace` (and `help`) is a protocol.
-#[inline]
-pub fn protocols(command: &clap::Command) -> Vec<String> {
-    command
-        .get_subcommands()
-        .map(|subcommand| subcommand.get_name().to_string())
-        .filter(|name| name != POPULATE_WORKSPACE && name != "help")
-        .collect()
-}
+mod prepare;
+pub use prepare::{FluidMicrostate, FluidModel, InsertionDensity, random_fluid};
 
-/// Command line options for the `populate-workspace` subcommand.
-#[derive(clap::Args)]
-pub struct PopulateOptions {
-    /// Number of replicates
-    #[arg(long, default_value_t = 8)]
-    pub replicates: u32,
-
-    /// Do not add serial state points.
-    #[arg(long, conflicts_with = "no_parallel")]
-    pub no_serial: bool,
-
-    /// Do not add parallel state points.
-    #[arg(long)]
-    pub no_parallel: bool,
-}
-
-impl PopulateOptions {
-    /// Iterate over the enabled values of the `parallel` state point parameter.
-    #[inline]
-    pub fn parallel_modes(&self) -> impl Iterator<Item = bool> {
-        [(false, !self.no_serial), (true, !self.no_parallel)]
-            .into_iter()
-            .filter_map(|(parallel, enabled)| enabled.then_some(parallel))
-    }
-}
+mod run;
+pub use run::{Motion, mc_virial_pressure, run_md, run_nvt_mc};
 
 /// Methods needed for validation simulation models
 pub trait ValidationSimulation<B, S, X, C, H> {

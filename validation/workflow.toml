@@ -7,7 +7,7 @@ value_file = "signac_statepoint.json"
 
 [[action]]
 name = "simulate"
-command = "../target/release/{/model} {/protocol} {directory}"
+command = "../target/release/{/model} simulate {/protocol} {directory}"
 products = ["trajectory.gsd"]
 launchers = ["rayon"]
 

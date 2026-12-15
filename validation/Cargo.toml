@@ -31,6 +31,7 @@ serde.workspace = true
 hoomd-geometry.workspace = true
 hoomd-gsd.workspace = true
 hoomd-interaction.workspace = true
+hoomd-linear-algebra.workspace = true
 hoomd-mc.workspace = true
 hoomd-md.workspace = true
 hoomd-microstate.workspace = true
@@ -40,3 +41,5 @@ hoomd-utility.workspace = true
 hoomd-vector.workspace = true
 hoomd-workspace.workspace = true
 
+[dev-dependencies]
+serde_json.workspace = true
