@@ -9,16 +9,20 @@ use log::info;
 use hoomd_geometry::{Volume, shape::Rectangle};
 use hoomd_interaction::{MaximumInteractionRange, PairwiseCutoff, pairwise::{HardSphere, Isotropic}, univariate::{Expanded, OverlapPenalty}};
 use hoomd_mc::{Count, QuickCompress, QuickInsert, Sweep, Translate, Trial, TuneOptions, UniformIn};
-use hoomd_microstate::{Microstate, SiteKey, boundary::Periodic, property::Point};
+use hoomd_microstate::{
+    Microstate, SiteKey,
+    boundary::Periodic,
+    property::{OrientedPoint, Point},
+};
 use hoomd_spatial::VecCell;
-use hoomd_vector::Cartesian;
+use hoomd_vector::{Angle, Cartesian};
 use hoomd_workspace::Entry;
 use validation::{INITIAL_MAXIMUM_DISTANCE, INITIALIZE_STATUS_UPDATE_STEPS, INITIALIZE_TUNE_EVERY_STEPS, MAX_INITIALIZATION_STEPS, Model, NvtMonteCarloSerial, StatePoint, simulate_one};
 
 /// Hard disk sites are points in 2D.
 type SiteProperties = Point<Cartesian<2>>;
 /// Hard disk bodies are points in 2D.
-type BodyProperties = SiteProperties;
+type BodyProperties = OrientedPoint<Cartesian<2>, Angle>;
 ///  Use the cell list data structure.
 type SpatialData = VecCell<SiteKey, 2>;
 /// Model hard disks in a 2D periodic box.
@@ -217,7 +221,7 @@ fn nvt_mc(directory: &Path) -> anyhow::Result<()> {
     simulate_one(
         directory,
         prepare,
-        NvtMonteCarloSerial::new,
+        |model| Ok(NvtMonteCarloSerial::new(model, false)),
         |_| None,
         TOTAL_STEPS,
     )

@@ -21,9 +21,13 @@ use hoomd_interaction::{
     univariate::{Expanded, LennardJones, OverlapPenalty, Xplor},
 };
 use hoomd_mc::{Count, QuickCompress, QuickInsert, Sweep, Translate, Trial, TuneOptions, UniformIn};
-use hoomd_microstate::{Microstate, SiteKey, boundary::Periodic, property::{DynamicPoint, Point}};
+use hoomd_microstate::{
+    Microstate, SiteKey,
+    boundary::Periodic,
+    property::{DynamicOrientedPoint, Point},
+};
 use hoomd_spatial::VecCell;
-use hoomd_vector::Cartesian;
+use hoomd_vector::{Cartesian, Versor};
 use hoomd_workspace::Entry;
 use validation::{
     ConstantVolumeMolecularDynamics, INITIAL_MAXIMUM_DISTANCE, INITIALIZE_STATUS_UPDATE_STEPS,
@@ -34,7 +38,7 @@ use validation::{
 /// Lennard-Jones sites are points in 3D.
 type SiteProperties = Point<Cartesian<3>>;
 /// Lennard-Jones bodies are dynamic points in 3D.
-type BodyProperties = DynamicPoint<Cartesian<3>>;
+type BodyProperties = DynamicOrientedPoint<Cartesian<3>, Versor>;
 ///  Use the cell list data structure.
 type SpatialData = VecCell<SiteKey, 3>;
 /// Model Lennard-Jones in a 3D periodic box.
@@ -272,7 +276,7 @@ fn nvt_mc(directory: &Path) -> anyhow::Result<()> {
     simulate_one(
         directory,
         prepare,
-        NvtMonteCarloSerial::new,
+        |model| Ok(NvtMonteCarloSerial::new(model, false)),
         |simulation| Some(mc_pressure(&mut simulation.model)),
         TOTAL_STEPS,
     )
@@ -294,7 +298,11 @@ where
     simulate_one(
         directory,
         prepare,
-        |model| ConstantVolumeMolecularDynamics::with_thermostat_and_delta_t(model, new_thermostat(), DELTA_T),
+        |model| {
+            ConstantVolumeMolecularDynamics::with_thermostat_and_delta_t(
+                model, new_thermostat(), DELTA_T, false,
+            )
+        },
         |simulation| Some(simulation.model.microstate.isotropic_virial_pressure()),
         TOTAL_STEPS,
     )

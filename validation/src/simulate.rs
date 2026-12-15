@@ -22,7 +22,9 @@ const LOG_WRITE_STEPS: u64 = 1_000;
 /// Steps between info! status updates
 const STATUS_WRITE_STEPS: u64 = 1_000;
 /// Steps between GSD frames
-const GSD_WRITE_STEPS: u64 = 50_000;
+// const GSD_WRITE_STEPS: u64 = 50_000; // TODO: Restore
+const GSD_WRITE_STEPS: u64 = 100;
+
 /// Extra wall time to allow for shutdown
 const WALL_TIME_BUFFER: f64 = 300.0;
 
@@ -95,12 +97,13 @@ struct LogRecord {
 ///
 /// # Errors
 ///
-/// Returns an error when initialization, file I/O, or `Simulation::advance` fails.
+/// Returns an error when model preparation, protocol construction, file I/O, or
+/// `Simulation::advance` fails.
 #[inline]
 pub fn simulate_one<M, B, S, X, C, H>(
     directory: &Path,
     new_model: impl FnOnce(&StatePoint) -> anyhow::Result<Model<B, S, X, C, H>>,
-    new_simulation: impl FnOnce(Model<B, S, X, C, H>) -> M,
+    new_simulation: impl FnOnce(Model<B, S, X, C, H>) -> anyhow::Result<M>,
     mut measure_pressure: impl FnMut(&mut M) -> Option<f64>,
     total_steps: u64,
 ) -> anyhow::Result<()>
@@ -112,7 +115,7 @@ where
 {
     let start = Instant::now();
     let (mut simulation, is_new) = get_simulation(directory, |state_point| {
-        new_model(state_point).map(new_simulation)
+        new_model(state_point).and_then(new_simulation)
     })
     .with_context(|| format!("error initializing model in `{}`", directory.display()))?;
 

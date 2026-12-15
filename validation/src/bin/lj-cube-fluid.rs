@@ -2,8 +2,9 @@
 
 use anyhow::anyhow;
 use hoomd_md::{
-    IsotropicVirialPressure, ThermalizeMomentum, Thermostat, UpdateNetForceAndVirial,
-    ZeroCenterMomentum, isotropic_virial_pressure_with_kinetic_energy,
+    IsotropicVirialPressure, ThermalizeAngularMomentum, ThermalizeMomentum, Thermostat,
+    UpdateNetForceAndVirial, ZeroCenterAngularMomentum, ZeroCenterMomentum,
+    isotropic_virial_pressure_with_kinetic_energy,
     thermostat::{Bussi, MartynaTuckermanTobiasKlein, NoThermostat, NoséHooverChain},
 };
 use hoomd_simulation::macrostate::IsothermalIsobaric;
@@ -252,6 +253,8 @@ fn prepare(state_point: &StatePoint) -> anyhow::Result<LennardJonesModel> {
 
     microstate.thermalize_momentum(state_point.temperature);
     microstate.zero_center_momentum();
+    microstate.thermalize_angular_momentum(state_point.temperature);
+    microstate.zero_center_angular_momentum();
 
     Ok(Model {
         microstate,
@@ -265,7 +268,7 @@ fn nvt_mc(directory: &Path) -> anyhow::Result<()> {
     simulate_one(
         directory,
         prepare,
-        NvtMonteCarloSerial::new,
+        |model| Ok(NvtMonteCarloSerial::new(model, true)),
         |simulation| Some(mc_pressure(&mut simulation.model)),
         TOTAL_STEPS,
     )
@@ -287,7 +290,11 @@ where
     simulate_one(
         directory,
         prepare,
-        |model| ConstantVolumeMolecularDynamics::with_thermostat_and_delta_t(model, new_thermostat(), DELTA_T),
+        |model| {
+            ConstantVolumeMolecularDynamics::with_thermostat_and_delta_t(
+                model, new_thermostat(), DELTA_T, true,
+            )
+        },
         |simulation| Some(simulation.model.microstate.isotropic_virial_pressure()),
         TOTAL_STEPS,
     )

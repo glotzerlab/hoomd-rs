@@ -15,6 +15,8 @@ pub const MAX_INITIALIZATION_STEPS: u64 = 20_000;
 
 /// Initial translation move size
 pub const INITIAL_MAXIMUM_DISTANCE: PositiveReal = positive_real!(0.1);
+/// Initial rotation move size
+const INITIAL_MAXIMUM_ROTATION: PositiveReal = positive_real!(0.1);
 /// Maximum translation move size
 pub const MAXIMUM_TRANSLATION_MOVE_SIZE: PositiveReal = positive_real!(0.3);
 
@@ -48,7 +50,7 @@ pub trait ValidationSimulation<B, S, X, C, H> {
 
     /// Total rotational kinetic energy and its degrees of freedom.
     ///
-    /// `None` when translational kinetic energy is not present in the simulation model.
+    /// `None` when rotational kinetic energy is not present in the simulation model.
     #[inline]
     fn rotational_kinetic_energy(&self) -> Option<(f64, usize)> {
         None

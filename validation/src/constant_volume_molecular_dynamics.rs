@@ -1,16 +1,15 @@
 //! Implement constant-volume molecular dynamics simulations.
 
-use hoomd_interaction::{DeltaEnergyOne, Rigid};
-use hoomd_mc::{LocalTrial, Translate};
+use hoomd_interaction::Rigid;
 use hoomd_md::{
-    Thermostat, TranslationalKineticEnergy, TranslationalMotion, UpdateNetForceAndVirial,
+    RotationalKineticEnergy, RotationalMotion, TranslationalKineticEnergy, TranslationalMotion,
+    UpdateNetForceAndVirial, UpdateNetForceVirialAndTorque,
     method::ConstantVolume,
     thermostat::{Bussi, MartynaTuckermanTobiasKlein, NoThermostat, NoséHooverChain},
 };
-use hoomd_microstate::{Microstate, SiteKey, Transform, boundary::{GenerateGhosts, Wrap}, property::{Mass, Momentum, NetForce, NetVirial, Position}};
+use hoomd_microstate::{Microstate, property::Position};
 use hoomd_simulation::{Simulation, macrostate::IsothermalIsobaric};
-use hoomd_spatial::{IndexFromPosition, PointUpdate};
-use hoomd_vector::{InnerProduct, Outer};
+use hoomd_spatial::IndexFromPosition;
 use serde::{Deserialize, Serialize};
 
 use crate::{ValidationSimulation, model::Model};
@@ -54,30 +53,51 @@ impl ThermostatEnergy for NoThermostat {
 pub struct ConstantVolumeMolecularDynamics<T, B, S, X, C, H> {
     /// The simulation model
     pub model: Model<B, S, X, C, H>,
-    /// Applies translation moves
+    /// Integrates the enabled degrees of freedom
     pub integrator: ConstantVolume<T>,
     /// Rigid interaction model
     pub rigid: Rigid<H>,
+    /// Whether to integrate rotational degrees of freedom
+    rotate: bool,
 }
 
 impl<T, B, S, X, C, H> ConstantVolumeMolecularDynamics<T, B, S, X, C, H>
 where
     T: Clone,
     H: Clone,
+    Microstate<B, S, X, C>: RotationalKineticEnergy<B, S> + UpdateNetForceVirialAndTorque<Rigid<H>>,
 {
     /// Construct a constant-volume simulation using the given thermostat and delta t.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if rotation is enabled but the model has no rotational degrees of freedom.
     #[inline]
-    pub fn with_thermostat_and_delta_t(model: Model<B, S, X, C, H>, thermostat: T, delta_t: f64) -> Self {
+    pub fn with_thermostat_and_delta_t(
+        mut model: Model<B, S, X, C, H>,
+        thermostat: T,
+        delta_t: f64,
+        rotate: bool,
+    ) -> anyhow::Result<Self> {
         let integrator = ConstantVolume::builder(delta_t)
             .thermostat(thermostat)
             .build();
-    
+
         let rigid = Rigid(model.hamiltonian.clone());
-        Self {
+        if rotate {
+            anyhow::ensure!(
+                model.microstate.rotational_kinetic_energy().1 > 0,
+                "rotational integration requires at least one rotational degree of freedom"
+            );
+            model.microstate.update_net_force_virial_and_torque(&rigid);
+        }
+
+        Ok(Self {
             model,
             integrator,
             rigid,
-        }
+            rotate,
+        })
     }
 }
 
@@ -85,7 +105,7 @@ impl<T, B, S, X, C, H> ValidationSimulation<B, S, X, C, H>
     for ConstantVolumeMolecularDynamics<T, B, S, X, C, H>
 where
     T: ThermostatEnergy,
-    Microstate<B, S, X, C>: TranslationalKineticEnergy<B, S>,
+    Microstate<B, S, X, C>: TranslationalKineticEnergy<B, S> + RotationalKineticEnergy<B, S>,
 {
     #[inline]
     fn model(&self) -> &Model<B, S, X, C, H> {
@@ -94,7 +114,18 @@ where
 
     #[inline]
     fn translational_kinetic_energy(&self) -> Option<(f64, usize)> {
-        Some(self.model.microstate.translational_kinetic_energy())
+        let microstate = &self.model.microstate;
+        let (energy, degrees_of_freedom) = microstate.translational_kinetic_energy();
+        Some((
+            energy,
+            degrees_of_freedom - microstate.conserved_degrees_of_freedom(),
+        ))
+    }
+
+    #[inline]
+    fn rotational_kinetic_energy(&self) -> Option<(f64, usize)> {
+        self.rotate
+            .then(|| self.model.microstate.rotational_kinetic_energy())
     }
 
     #[inline]
@@ -104,22 +135,21 @@ where
 
     #[inline]
     fn rotational_thermostat_energy(&self) -> Option<f64> {
-        self.integrator.rotational_thermostat().thermostat_energy()
+        if self.rotate {
+            self.integrator.rotational_thermostat().thermostat_energy()
+        } else {
+            None
+        }
     }
 }
 
 impl<T, B, S, X, C, H, V> Simulation for ConstantVolumeMolecularDynamics<T, B, S, X, C, H>
 where
-    T: Thermostat<IsothermalIsobaric>,
-    V: Copy + Default + InnerProduct + Outer + Send,
-    V::Tensor: Copy + Send,
-    B: Copy + Default + Transform<S> + Position<Position = V> + Momentum<Momentum = V> + NetForce<NetForce = V> + Mass + NetVirial<NetVirial = V::Tensor> + Sync,
-    S: Copy + Default + Position<Position = V> + Sync,
-    X: IndexFromPosition<V> + PointUpdate<V, SiteKey> + Sync,
-    Translate<V>: LocalTrial<B>,
-    H: DeltaEnergyOne<B, S, X, C>,
-    C: Wrap<B> + Wrap<S> + GenerateGhosts<S> + Sync,
-    Microstate<B, S, X, C>: UpdateNetForceAndVirial<Rigid<H>>
+    S: Copy + Position<Position = V>,
+    X: IndexFromPosition<V>,
+    ConstantVolume<T>: TranslationalMotion<B, S, X, C, IsothermalIsobaric>
+        + RotationalMotion<B, S, X, C, IsothermalIsobaric>,
+    Microstate<B, S, X, C>: UpdateNetForceAndVirial<Rigid<H>> + UpdateNetForceVirialAndTorque<Rigid<H>>,
 {
     #[inline]
     fn advance(&mut self) -> anyhow::Result<()> {
@@ -127,12 +157,20 @@ where
             self.model.microstate.sort_sites();
         }
 
-        self.integrator.integrate_translation(
-            &mut self.model.microstate,
-            &self.model.macrostate,
-            &self.rigid,
-        );
-        
+        if self.rotate {
+            self.integrator.integrate_translation_and_rotation(
+                &mut self.model.microstate,
+                &self.model.macrostate,
+                &self.rigid,
+            );
+        } else {
+            self.integrator.integrate_translation(
+                &mut self.model.microstate,
+                &self.model.macrostate,
+                &self.rigid,
+            );
+        }
+
         self.model.microstate.increment_step();
         Ok(())
     }
