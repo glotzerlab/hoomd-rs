@@ -4,7 +4,7 @@ use anyhow::anyhow;
 use hoomd_md::{
     IsotropicVirialPressure, ThermalizeMomentum, Thermostat, UpdateNetForceAndVirial,
     ZeroCenterMomentum, isotropic_virial_pressure_with_kinetic_energy,
-    thermostat::{Bussi, MartynaTuckermanTobiasKlein, NoséHooverChain},
+    thermostat::{Bussi, MartynaTuckermanTobiasKlein, NoThermostat, NoséHooverChain},
 };
 use hoomd_simulation::macrostate::IsothermalIsobaric;
 use hoomd_utility::{positive_real, valid::PositiveReal};
@@ -90,6 +90,11 @@ enum Commands {
         /// Run the simulation in this directory.
         directory: PathBuf,
     },
+    /// Perform NVE MD simulations.
+    NveMd {
+        /// Run the simulation in this directory.
+        directory: PathBuf,
+    },
 }
 
 fn main() -> anyhow::Result<()> {
@@ -112,13 +117,14 @@ fn main() -> anyhow::Result<()> {
     match &options.command {
         Commands::PopulateWorkspace { replicates } => populate_workspace(*replicates)?,
         Commands::NvtMc{ directory } => nvt_mc(directory)?,
-        Commands::NvtMdBussi { directory } => nvt_md(directory, Bussi::default)?,
+        Commands::NvtMdBussi { directory } => md(directory, Bussi::default)?,
         Commands::NvtMdMttk { directory } => {
-            nvt_md(directory, || MartynaTuckermanTobiasKlein::zero(THERMOSTAT_TAU))?;
+            md(directory, || MartynaTuckermanTobiasKlein::zero(THERMOSTAT_TAU))?;
         }
         Commands::NvtMdNhc { directory } => {
-            nvt_md(directory, || NoséHooverChain::<3>::zero(THERMOSTAT_TAU))?;
+            md(directory, || NoséHooverChain::<3>::zero(THERMOSTAT_TAU))?;
         }
+        Commands::NveMd { directory } => md(directory, || NoThermostat)?,
     }
 
     Ok(())
@@ -130,7 +136,13 @@ fn populate_workspace(replicates: u32) -> anyhow::Result<()> {
 
     let model = "lj-fluid".to_string();
 
-    for protocol in ["nvt-mc", "nvt-md-bussi", "nvt-md-mttk", "nvt-md-nhc"] {
+    for protocol in [
+        "nvt-mc",
+        "nvt-md-bussi",
+        "nvt-md-mttk",
+        "nvt-md-nhc",
+        "nve-md",
+    ] {
         for replicate in 0..replicates {
             let state_point = StatePoint {
                 model: model.clone(),
@@ -270,8 +282,8 @@ fn mc_pressure(model: &mut LennardJonesModel) -> f64 {
     isotropic_virial_pressure_with_kinetic_energy(microstate, kinetic_energy)
 }
 
-/// Run NVT molecular dynamics simulations in the directory.
-fn nvt_md<T>(directory: &Path, new_thermostat: impl FnOnce() -> T) -> anyhow::Result<()>
+/// Run constant-volume molecular dynamics in the directory.
+fn md<T>(directory: &Path, new_thermostat: impl FnOnce() -> T) -> anyhow::Result<()>
 where
     T: Clone + DeserializeOwned + Serialize + Thermostat<IsothermalIsobaric> + ThermostatEnergy,
 {

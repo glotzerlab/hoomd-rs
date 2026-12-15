@@ -1,4 +1,4 @@
-//! Implement MC NVT simulations in serial
+//! Implement constant-volume molecular dynamics simulations.
 
 use hoomd_interaction::{DeltaEnergyOne, Rigid};
 use hoomd_mc::{LocalTrial, Translate};
@@ -49,7 +49,7 @@ impl ThermostatEnergy for NoThermostat {
     }
 }
 
-/// Monte Carlo simulations in the NVT ensemble (in serial)
+/// Constant-volume molecular dynamics for NVT and NVE.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct NvtMolecularDynamics<T, B, S, X, C, H> {
     /// The simulation model
@@ -65,7 +65,7 @@ where
     T: Clone,
     H: Clone,
 {
-    /// Construct an NVT simulation using the given thermostat.
+    /// Construct a constant-volume simulation using the given thermostat.
     #[inline]
     pub fn with_thermostat(model: Model<B, S, X, C, H>, thermostat: T) -> Self {
         let integrator = ConstantVolume::builder(DELTA_T)
