@@ -41,4 +41,20 @@ pub trait ValidationSimulation<B, S, X, C, H> {
     fn new_simulation(model: Model<B, S, X, C, H>) -> Self;
     /// Get the simulation model
     fn model(&self) -> &Model<B, S, X, C, H>;
+
+    /// Total translational kinetic energy and its degrees of freedom.
+    ///
+    /// `None` when translational kinetic energy is not present in the simulation model.
+    #[inline]
+    fn translational_kinetic_energy(&self) -> Option<(f64, usize)> {
+        None
+    }
+
+    /// Total rotational kinetic energy and its degrees of freedom.
+    ///
+    /// `None` when translational kinetic energy is not present in the simulation model.
+    #[inline]
+    fn rotational_kinetic_energy(&self) -> Option<(f64, usize)> {
+        None
+    }
 }

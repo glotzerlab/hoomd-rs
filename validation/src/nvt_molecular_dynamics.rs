@@ -2,7 +2,10 @@
 
 use hoomd_interaction::{DeltaEnergyOne, Rigid};
 use hoomd_mc::{LocalTrial, Translate};
-use hoomd_md::{Thermostat, TranslationalMotion, UpdateNetForceAndVirial, method::ConstantVolume};
+use hoomd_md::{
+    Thermostat, TranslationalKineticEnergy, TranslationalMotion, UpdateNetForceAndVirial,
+    method::ConstantVolume,
+};
 use hoomd_microstate::{Microstate, SiteKey, Transform, boundary::{GenerateGhosts, Wrap}, property::{Mass, Momentum, NetForce, NetVirial, Position}};
 use hoomd_simulation::{Simulation, macrostate::IsothermalIsobaric};
 use hoomd_spatial::{IndexFromPosition, PointUpdate};
@@ -24,8 +27,9 @@ pub struct NvtMolecularDynamics<T, B, S, X, C, H> {
 
 impl<T, B, S, X, C, H> ValidationSimulation<B, S, X, C, H> for NvtMolecularDynamics<T, B, S, X, C, H>
 where
-T: Clone + Default,
-H: Clone,
+    T: Clone + Default,
+    H: Clone,
+    Microstate<B, S, X, C>: TranslationalKineticEnergy<B, S>,
 {
     #[inline]
     fn new_simulation(model: Model<B, S, X, C, H>) -> Self {
@@ -45,6 +49,11 @@ H: Clone,
     #[inline]
     fn model(&self) -> &Model<B, S, X, C, H> {
         &self.model
+    }
+
+    #[inline]
+    fn translational_kinetic_energy(&self) -> Option<(f64, usize)> {
+        Some(self.model.microstate.translational_kinetic_energy())
     }
 }
 

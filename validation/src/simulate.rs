@@ -69,6 +69,14 @@ struct LogRecord {
     potential_energy: f64,
     /// Current system density in bodies per unit volume
     density: f64,
+    /// Total translational kinetic energy, when applicable
+    translational_kinetic_energy: Option<f64>,
+    /// Translational degrees of freedom, when applicable
+    translational_degrees_of_freedom: Option<usize>,
+    /// Total rotational kinetic energy, when applicable
+    rotational_kinetic_energy: Option<f64>,
+    /// Rotational degrees of freedom, when applicable
+    rotational_degrees_of_freedom: Option<usize>,
 }
 
 /// Execute one validation simulation
@@ -142,12 +150,18 @@ HoomdGsdFile: AppendMicrostate<B, S, X, C>,
             let num_bodies = model.microstate.bodies().len();
             let volume = model.microstate.boundary().volume();
             let density = num_bodies as f64 / volume;
-        
+            let (translational_kinetic_energy, translational_degrees_of_freedom) = simulation.translational_kinetic_energy().unzip();
+            let (rotational_kinetic_energy, rotational_degrees_of_freedom) = simulation.rotational_kinetic_energy().unzip();
+
             let log_record = LogRecord {
                 step: simulation.step(),
                 wall_time,
                 potential_energy,
                 density,
+                translational_kinetic_energy,
+                translational_degrees_of_freedom,
+                rotational_kinetic_energy,
+                rotational_degrees_of_freedom,
             };
 
             parquet_logger
