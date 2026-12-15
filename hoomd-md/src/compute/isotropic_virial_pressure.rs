@@ -15,7 +15,7 @@ use hoomd_vector::Cartesian;
 /// Compute isotropic virial pressure with the supplied total translational kinetic energy.
 ///
 /// Use the net virial as supplied by the microstate, but ignore any momenta.
-/// This method is useful to compute the virial pressure in MC simulations. 
+/// This method is useful to compute the virial pressure in MC simulations.
 #[inline]
 pub fn isotropic_virial_pressure_with_kinetic_energy<const N: usize, B, S, X, C>(
     microstate: &Microstate<B, S, X, C>,

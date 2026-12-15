@@ -220,10 +220,10 @@ where
     }
 
     let out_bytes: Vec<u8> = postcard::to_stdvec(&simulation)?;
-    let mut file =
-        File::create(job_directory.join(SIMULATION_FILE)).context("failed to create `{MODEL_FILE}`")?;
+    let mut file = File::create(job_directory.join(SIMULATION_FILE))
+        .with_context(|| format!("failed to create `{SIMULATION_FILE}`"))?;
     file.write_all(&out_bytes)
-        .context("failed to write `{MODEL_FILE}`")?;
+        .with_context(|| format!("failed to write `{SIMULATION_FILE}`"))?;
 
     drop(gsd_file);
 

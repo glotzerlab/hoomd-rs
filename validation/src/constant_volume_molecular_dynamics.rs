@@ -61,59 +61,93 @@ pub struct ConstantVolumeMolecularDynamics<T, B, S, X, C, H> {
     rotate: bool,
 }
 
-impl<B, S, X, C, H> ConstantVolumeMolecularDynamics<NoThermostat, B, S, X, C, H>
-where
-    H: Clone,
-{
-    /// Construct a translation-only constant-volume simulation without a thermostat.
+impl<B, S, X, C, H> ConstantVolumeMolecularDynamics<NoThermostat, B, S, X, C, H> {
+    /// Start building a constant-volume simulation.
+    ///
+    /// The builder defaults to translation-only integration without a thermostat.
     #[inline]
-    pub fn new(model: Model<B, S, X, C, H>, delta_t: f64) -> Self {
-        Self {
-            rigid: Rigid(model.hamiltonian.clone()),
+    pub const fn builder(
+        model: Model<B, S, X, C, H>,
+        delta_t: f64,
+    ) -> ConstantVolumeMolecularDynamicsBuilder<NoThermostat, B, S, X, C, H> {
+        ConstantVolumeMolecularDynamicsBuilder {
             model,
-            integrator: ConstantVolume::builder(delta_t).build(),
+            delta_t,
+            thermostat: NoThermostat,
             rotate: false,
         }
     }
 }
 
-impl<T, B, S, X, C, H> ConstantVolumeMolecularDynamics<T, B, S, X, C, H> {
+/// Builder that constructs [`ConstantVolumeMolecularDynamics`].
+///
+/// Call [`ConstantVolumeMolecularDynamics::builder`] to start building.
+pub struct ConstantVolumeMolecularDynamicsBuilder<T, B, S, X, C, H> {
+    /// The simulation model
+    model: Model<B, S, X, C, H>,
+    /// The time step size
+    delta_t: f64,
+    /// Thermostat to copy for translation and rotation
+    thermostat: T,
+    /// Whether to integrate rotational degrees of freedom
+    rotate: bool,
+}
+
+impl<T, B, S, X, C, H> ConstantVolumeMolecularDynamicsBuilder<T, B, S, X, C, H> {
     /// Set independent copies of the thermostat for translation and rotation.
     #[inline]
-    pub fn with_thermostat<U: Clone>(
-        self,
-        thermostat: U,
-    ) -> ConstantVolumeMolecularDynamics<U, B, S, X, C, H> {
-        ConstantVolumeMolecularDynamics {
+    pub fn thermostat<U>(self, thermostat: U) -> ConstantVolumeMolecularDynamicsBuilder<U, B, S, X, C, H> {
+        ConstantVolumeMolecularDynamicsBuilder {
             model: self.model,
-            integrator: ConstantVolume::builder(self.integrator.delta_t)
-                .thermostat(thermostat)
-                .build(),
-            rigid: self.rigid,
+            delta_t: self.delta_t,
+            thermostat,
             rotate: self.rotate,
         }
     }
 
-    /// Enable rotational integration and compute the initial forces, virials, and torques.
+    /// Integrate rotational degrees of freedom in addition to translation.
+    #[inline]
+    #[must_use]
+    pub const fn integrate_rotation(mut self) -> Self {
+        self.rotate = true;
+        self
+    }
+
+    /// Complete building and compute the initial forces, virials (and torques when rotating).
     ///
     /// # Errors
     ///
     /// Returns an error if rotation is enabled but the model has no rotational degrees of freedom.
     #[inline]
-    pub fn with_rotation(mut self) -> anyhow::Result<Self>
+    pub fn try_build(self) -> anyhow::Result<ConstantVolumeMolecularDynamics<T, B, S, X, C, H>>
     where
-        Microstate<B, S, X, C>:
-            RotationalKineticEnergy<B, S> + UpdateNetForceVirialAndTorque<Rigid<H>>,
+        T: Clone,
+        H: Clone,
+        Microstate<B, S, X, C>: RotationalKineticEnergy<B, S>
+            + UpdateNetForceAndVirial<Rigid<H>>
+            + UpdateNetForceVirialAndTorque<Rigid<H>>,
     {
-        let microstate = &mut self.model.microstate;
-        anyhow::ensure!(
-            microstate.rotational_kinetic_energy().1 > 0,
-            "rotational integration requires at least one rotational degree of freedom"
-        );
-        microstate.update_net_force_virial_and_torque(&self.rigid);
-        self.rotate = true;
+        let mut model = self.model;
+        let rigid = Rigid(model.hamiltonian.clone());
 
-        Ok(self)
+        if self.rotate {
+            anyhow::ensure!(
+                model.microstate.rotational_kinetic_energy().1 > 0,
+                "rotational integration requires at least one rotational degree of freedom"
+            );
+            model.microstate.update_net_force_virial_and_torque(&rigid);
+        } else {
+            model.microstate.update_net_force_and_virial(&rigid);
+        }
+
+        Ok(ConstantVolumeMolecularDynamics {
+            model,
+            integrator: ConstantVolume::builder(self.delta_t)
+                .thermostat(self.thermostat)
+                .build(),
+            rigid,
+            rotate: self.rotate,
+        })
     }
 }
 

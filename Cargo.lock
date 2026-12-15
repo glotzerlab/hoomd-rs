@@ -7421,7 +7421,6 @@ dependencies = [
  "hoomd-mc",
  "hoomd-md",
  "hoomd-microstate",
- "hoomd-rand",
  "hoomd-simulation",
  "hoomd-spatial",
  "hoomd-utility",

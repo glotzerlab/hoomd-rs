@@ -44,7 +44,7 @@ type BodyProperties = DynamicOrientedPoint<Cartesian<3>, Versor>;
 type SpatialData = VecCell<SiteKey, 3>;
 /// Model Lennard-Jones in a 3D periodic box.
 type Boundary = Periodic<Cuboid>;
-/// The hard sphere interaction type
+/// The Lennard-Jones interaction type
 type Hamiltonian = PairwiseCutoff<Isotropic<Xplor<LennardJones>>>;
 /// Name the Lennard-Jones model type.
 type LennardJonesModel = Model<BodyProperties, SiteProperties, SpatialData, Boundary, Hamiltonian>;
@@ -305,8 +305,9 @@ where
         action,
         prepare,
         |model, _| {
-            Ok(ConstantVolumeMolecularDynamics::new(model, DELTA_T)
-                .with_thermostat(new_thermostat()))
+            ConstantVolumeMolecularDynamics::builder(model, DELTA_T)
+                .thermostat(new_thermostat())
+                .try_build()
         },
         |simulation| Some(simulation.model().microstate.isotropic_virial_pressure()),
         TOTAL_STEPS,

@@ -27,7 +27,7 @@ type BodyProperties = OrientedPoint<Cartesian<2>, Angle>;
 type SpatialData = VecCell<SiteKey, 2>;
 /// Model hard disks in a 2D periodic box.
 type Boundary = Periodic<Rectangle>;
-/// The hard sphere interaction type
+/// The hard disk interaction type
 type Hamiltonian = PairwiseCutoff<HardSphere>;
 
 /// The hard disk interaction.

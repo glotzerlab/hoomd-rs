@@ -12,7 +12,7 @@ pub use isotropic_virial_pressure::isotropic_virial_pressure_with_kinetic_energy
 
 /// Compute the translational kinetic energy of bodies in a microstate.
 ///
-/// `TranslationalKineticEnergy` is implemented for `Microstate`. Call
+/// `TranslationalKineticEnergy` is implemented for [`Microstate`]. Call
 /// `microstate.translational_kinetic_energy` to compute the total translational
 /// kinetic energy (and degrees of freedom) of all bodies in the microstate.
 /// Energy can be calculated for a subset of bodies using the companion method
@@ -31,7 +31,10 @@ pub use isotropic_virial_pressure::isotropic_virial_pressure_with_kinetic_energy
 ///
 /// This does *not* count the degrees of freedom that might be conserved
 /// depending on the MD integration method. Check
-/// `Microstate.conserved_degrees_of_freedom` when needed.
+/// [`Microstate::conserved_degrees_of_freedom`] when needed.
+///
+/// [`Microstate`]: hoomd_microstate::Microstate
+/// [`Microstate::conserved_degrees_of_freedom`]: hoomd_microstate::Microstate::conserved_degrees_of_freedom
 ///
 /// # Example
 ///

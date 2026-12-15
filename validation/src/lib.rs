@@ -8,8 +8,6 @@ pub const INITIALIZE_TUNE_EVERY_STEPS: u64 = 100;
 const EQUILIBRATE_TUNE_EVERY_STEPS: u64 = 2_000;
 /// Status update period during initialization.
 pub const INITIALIZE_STATUS_UPDATE_STEPS: u64 = 200;
-/// Status update period during equilibration.
-pub const EQUILIBRATE_STATUS_UPDATE_STEPS: u64 = 1_000;
 /// Maximum number of steps to attempt initialization.
 pub const MAX_INITIALIZATION_STEPS: u64 = 20_000;
 
@@ -27,7 +25,9 @@ mod state_point;
 pub use state_point::StatePoint;
 
 mod constant_volume_molecular_dynamics;
-pub use constant_volume_molecular_dynamics::{ConstantVolumeMolecularDynamics, ThermostatEnergy};
+pub use constant_volume_molecular_dynamics::{
+    ConstantVolumeMolecularDynamics, ConstantVolumeMolecularDynamicsBuilder, ThermostatEnergy,
+};
 
 mod nvt_monte_carlo;
 pub use nvt_monte_carlo::NvtMonteCarlo;

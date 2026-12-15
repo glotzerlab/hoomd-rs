@@ -1,4 +1,4 @@
-//! Validate Lennard-Jones fluid simulations
+//! Validate Lennard-Jones rigid cube fluid simulations
 
 use anyhow::anyhow;
 use hoomd_md::{
@@ -35,13 +35,13 @@ use validation::{
 
 /// Lennard-Jones sites are points in 3D.
 type SiteProperties = Point<Cartesian<3>>;
-/// Lennard-Jones bodies are dynamic points in 3D.
+/// Lennard-Jones cubes are rigid bodies with sites at the cube vertices.
 type BodyProperties = DynamicOrientedPoint<Cartesian<3>, Versor>;
 ///  Use the cell list data structure.
 type SpatialData = VecCell<SiteKey, 3>;
 /// Model Lennard-Jones in a 3D periodic box.
 type Boundary = Periodic<Cuboid>;
-/// The hard sphere interaction type
+/// The Lennard-Jones interaction type
 type Hamiltonian = PairwiseCutoff<Isotropic<Xplor<LennardJones>>>;
 /// Name the Lennard-Jones model type.
 type LennardJonesModel = Model<BodyProperties, SiteProperties, SpatialData, Boundary, Hamiltonian>;
@@ -300,9 +300,10 @@ where
         action,
         prepare,
         |model, _| {
-            ConstantVolumeMolecularDynamics::new(model, DELTA_T)
-                .with_thermostat(new_thermostat())
-                .with_rotation()
+            ConstantVolumeMolecularDynamics::builder(model, DELTA_T)
+                .thermostat(new_thermostat())
+                .integrate_rotation()
+                .try_build()
         },
         |simulation| Some(simulation.model().microstate.isotropic_virial_pressure()),
         TOTAL_STEPS,

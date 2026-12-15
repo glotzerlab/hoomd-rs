@@ -7,7 +7,7 @@ limit is reached.
 
 ## Strategy
 
-The overall strategy follows HOOMD-blues `hoomd-validation` repository. Use several
+The overall strategy follows HOOMD-blue's `hoomd-validation` repository. Use several
 interaction and system models to demonstrate the correctness of hoomd-rs as a whole.
 For each system, run all combinations of NVT, NPT, and NVE, with MC and MD that make
 sense. Look at the pressure in NVT and density in NPT and cross-check the two against
@@ -41,13 +41,13 @@ Each state point includes:
 Depending on the MC model, pressure will be measured either by SDF or the virial
 pressure. MD NVT can be used with multiple thermostats.
 
-- nvt_mc
-- npt_mc
-- nvt_md_bussi
-- nvt_md_nhc
-- nvt_md_mttk
-- nvt_md_langevin
-- nve_md
+- nvt-mc
+- npt-mc
+- nvt-md-bussi
+- nvt-md-nhc
+- nvt-md-mttk
+- nvt-md-langevin
+- nve-md
 
 Every protocol runs in both serial and parallel, selected by the `parallel` state
 point parameter.
@@ -87,7 +87,7 @@ etc.) and runs accordingly. To further reduce code duplication, the simulation s
 can be broken up into a shared `Model` and separate `Simulation` structs for each
 type of simulation.
 
-Somehow, we need to collect the log quantities  in a generic way so that the
+Somehow, we need to collect the log quantities in a generic way so that the
 simulation driver can write them to the log.
 
 ## The workflow
