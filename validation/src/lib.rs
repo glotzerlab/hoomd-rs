@@ -12,6 +12,8 @@ pub const INITIALIZE_STATUS_UPDATE_STEPS: u64 = 200;
 pub const EQUILIBRATE_STATUS_UPDATE_STEPS: u64 = 1_000;
 /// Maximum number of steps to attempt initialization.
 pub const MAX_INITIALIZATION_STEPS: u64 = 20_000;
+/// Step size (for MD)
+pub const DELTA_T: f64 = 0.001;
 
 /// Initial translation move size
 pub const INITIAL_MAXIMUM_DISTANCE: PositiveReal = positive_real!(0.1);
@@ -23,6 +25,9 @@ pub use model::Model;
 
 mod state_point;
 pub use state_point::StatePoint;
+
+mod nvt_molecular_dynamics;
+pub use nvt_molecular_dynamics::NvtMolecularDynamics;
 
 mod nvt_monte_carlo_serial;
 pub use nvt_monte_carlo_serial::NvtMonteCarloSerial;
