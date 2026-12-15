@@ -1,7 +1,13 @@
 //! Validate Lennard-Jones fluid simulations
 
 use anyhow::anyhow;
-use hoomd_md::{ThermalizeMomentum, ZeroCenterMomentum, thermostat::Bussi};
+use hoomd_md::{
+    ThermalizeMomentum, Thermostat, ZeroCenterMomentum,
+    thermostat::{Bussi, MartynaTuckermanTobiasKlein, NoséHooverChain},
+};
+use hoomd_simulation::macrostate::IsothermalIsobaric;
+use hoomd_utility::{positive_real, valid::PositiveReal};
+use serde::{Serialize, de::DeserializeOwned};
 use std::path::{Path, PathBuf};
 use clap::{Parser, Subcommand};
 use clap_verbosity_flag::{InfoLevel, Verbosity, log::LevelFilter};
@@ -14,6 +20,7 @@ use hoomd_microstate::{Microstate, SiteKey, boundary::Periodic, property::{Dynam
 use hoomd_spatial::VecCell;
 use hoomd_vector::Cartesian;
 use hoomd_workspace::Entry;
+use validation::ThermostatEnergy;
 use validation::{INITIAL_MAXIMUM_DISTANCE, INITIALIZE_STATUS_UPDATE_STEPS, INITIALIZE_TUNE_EVERY_STEPS, MAX_INITIALIZATION_STEPS, Model, NvtMolecularDynamics, NvtMonteCarloSerial, StatePoint, simulate_one};
 
 /// Lennard-Jones sites are points in 3D.
@@ -31,6 +38,8 @@ type Hamiltonian = PairwiseCutoff<Isotropic<Xplor<LennardJones>>>;
 const HAMILTONIAN: Hamiltonian = PairwiseCutoff(Isotropic { r_cut: 4.0, interaction: Xplor { r_cut: 4.0, r_smooth: 3.2, f: LennardJones { epsilon: 1.0, sigma: 1.0} } });
 /// The total number of steps to execute
 const TOTAL_STEPS: u64 = 600_000;
+/// Time constant for the MTTK and NHC thermostats.
+const THERMOSTAT_TAU: PositiveReal = positive_real!(0.5);
 
 /// Command line options
 #[derive(Parser)]
@@ -64,6 +73,16 @@ enum Commands {
         /// Run the simulation in this directory.
         directory: PathBuf,
     },
+    /// Perform NVT MD simulations with the MTTK thermostat.
+    NvtMdMttk {
+        /// Run the simulation in this directory.
+        directory: PathBuf,
+    },
+    /// Perform NVT MD simulations with the NHC thermostat.
+    NvtMdNhc {
+        /// Run the simulation in this directory.
+        directory: PathBuf,
+    },
 }
 
 fn main() -> anyhow::Result<()> {
@@ -86,7 +105,13 @@ fn main() -> anyhow::Result<()> {
     match &options.command {
         Commands::PopulateWorkspace { replicates } => populate_workspace(*replicates)?,
         Commands::NvtMc{ directory } => nvt_mc(directory)?,
-        Commands::NvtMdBussi{ directory } => nvt_md_bussi(directory)?,
+        Commands::NvtMdBussi { directory } => nvt_md(directory, Bussi::default)?,
+        Commands::NvtMdMttk { directory } => {
+            nvt_md(directory, || MartynaTuckermanTobiasKlein::zero(THERMOSTAT_TAU))?;
+        }
+        Commands::NvtMdNhc { directory } => {
+            nvt_md(directory, || NoséHooverChain::<3>::zero(THERMOSTAT_TAU))?;
+        }
     }
 
     Ok(())
@@ -98,7 +123,7 @@ fn populate_workspace(replicates: u32) -> anyhow::Result<()> {
 
     let model = "lj-fluid".to_string();
 
-    for protocol in ["nvt-mc", "nvt-md-bussi"] {
+    for protocol in ["nvt-mc", "nvt-md-bussi", "nvt-md-mttk", "nvt-md-nhc"] {
         for replicate in 0..replicates {
             let state_point = StatePoint {
                 model: model.clone(),
@@ -225,11 +250,14 @@ fn nvt_mc(directory: &Path) -> anyhow::Result<()> {
 }
 
 /// Run NVT molecular dynamics simulations in the directory.
-fn nvt_md_bussi(directory: &Path) -> anyhow::Result<()> {
+fn nvt_md<T>(directory: &Path, new_thermostat: impl FnOnce() -> T) -> anyhow::Result<()>
+where
+    T: Clone + DeserializeOwned + Serialize + Thermostat<IsothermalIsobaric> + ThermostatEnergy,
+{
     simulate_one(
         directory,
         prepare,
-        |model| NvtMolecularDynamics::with_thermostat(model, Bussi::default()),
+        |model| NvtMolecularDynamics::with_thermostat(model, new_thermostat()),
         TOTAL_STEPS,
     )
 }
