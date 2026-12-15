@@ -3977,6 +3977,7 @@ dependencies = [
  "anyhow",
  "approxim",
  "assert2",
+ "hoomd-geometry",
  "hoomd-interaction",
  "hoomd-linear-algebra",
  "hoomd-microstate",
