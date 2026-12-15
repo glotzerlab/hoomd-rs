@@ -35,6 +35,32 @@ pub use nvt_monte_carlo::NvtMonteCarlo;
 mod simulate;
 pub use simulate::simulate_one;
 
+/// Command line options for the `populate-workspace` subcommand.
+#[derive(clap::Args)]
+pub struct PopulateOptions {
+    /// Number of replicates
+    #[arg(long, default_value_t = 8)]
+    pub replicates: u32,
+
+    /// Do not add serial state points.
+    #[arg(long, conflicts_with = "no_parallel")]
+    pub no_serial: bool,
+
+    /// Do not add parallel state points.
+    #[arg(long)]
+    pub no_parallel: bool,
+}
+
+impl PopulateOptions {
+    /// Iterate over the enabled values of the `parallel` state point parameter.
+    #[inline]
+    pub fn parallel_modes(&self) -> impl Iterator<Item = bool> {
+        [(false, !self.no_serial), (true, !self.no_parallel)]
+            .into_iter()
+            .filter_map(|(parallel, enabled)| enabled.then_some(parallel))
+    }
+}
+
 /// Methods needed for validation simulation models
 pub trait ValidationSimulation<B, S, X, C, H> {
     /// Get the simulation model

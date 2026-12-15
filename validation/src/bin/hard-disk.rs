@@ -17,7 +17,7 @@ use hoomd_microstate::{
 use hoomd_spatial::VecCell;
 use hoomd_vector::{Angle, Cartesian};
 use hoomd_workspace::Entry;
-use validation::{INITIAL_MAXIMUM_DISTANCE, INITIALIZE_STATUS_UPDATE_STEPS, INITIALIZE_TUNE_EVERY_STEPS, MAX_INITIALIZATION_STEPS, Model, NvtMonteCarlo, StatePoint, simulate_one};
+use validation::{INITIAL_MAXIMUM_DISTANCE, INITIALIZE_STATUS_UPDATE_STEPS, INITIALIZE_TUNE_EVERY_STEPS, MAX_INITIALIZATION_STEPS, Model, NvtMonteCarlo, PopulateOptions, StatePoint, simulate_one};
 
 /// Hard disk sites are points in 2D.
 type SiteProperties = Point<Cartesian<2>>;
@@ -52,11 +52,7 @@ struct Cli {
 #[derive(Subcommand)]
 enum Commands {
     /// Add the validation state points to the workspace.
-    PopulateWorkspace {
-        /// Number of replicates
-        #[arg(long, default_value_t = 8)]
-        replicates: u32,
-    },
+    PopulateWorkspace(PopulateOptions),
     /// Perform NVT MC simulations.
     NvtMc{
         /// Run the simulation in this directory.
@@ -82,7 +78,7 @@ fn main() -> anyhow::Result<()> {
         .init();
 
     match &options.command {
-        Commands::PopulateWorkspace { replicates } => populate_workspace(*replicates)?,
+        Commands::PopulateWorkspace(populate_options) => populate_workspace(populate_options)?,
         Commands::NvtMc{ directory } => nvt_mc(directory)?,
     }
 
@@ -90,7 +86,7 @@ fn main() -> anyhow::Result<()> {
 }
 
 /// Write the state points that this model validates.
-fn populate_workspace(replicates: u32) -> anyhow::Result<()> {
+fn populate_workspace(options: &PopulateOptions) -> anyhow::Result<()> {
     info!("Populating the workspace...");
 
     let model = "hard-disk".to_string();
@@ -99,18 +95,22 @@ fn populate_workspace(replicates: u32) -> anyhow::Result<()> {
     // http://dx.doi.org/10.1016/j.jcp.2013.07.023
 
     for protocol in ["nvt-mc"] {
-        for replicate in 0..replicates {
-            let state_point = StatePoint {
-                model: model.clone(),
-                protocol: protocol.to_string(),
-                density: 0.888_721_202_225_143_5, // packing fraction 0.698
-                pressure: 9.17079,
-                temperature: 1.0,
-                num_bodies: 128_usize.pow(2),
-                replicate,
-            };
-            info!("Adding {protocol}[{replicate}]: {}", state_point.identifier()?);
-            hoomd_workspace::add(&state_point)?;
+        for parallel in options.parallel_modes() {
+            for replicate in 0..options.replicates {
+                let state_point = StatePoint {
+                    model: model.clone(),
+                    protocol: protocol.to_string(),
+                    density: 0.888_721_202_225_143_5, // packing fraction 0.698
+                    pressure: 9.17079,
+                    temperature: 1.0,
+                    num_bodies: 128_usize.pow(2),
+                    replicate,
+                    parallel,
+                };
+                let mode = if parallel { "parallel" } else { "serial" };
+                info!("Adding {protocol}-{mode}[{replicate}]: {}", state_point.identifier()?);
+                hoomd_workspace::add(&state_point)?;
+            }
         }
     }
     Ok(())
@@ -221,7 +221,10 @@ fn nvt_mc(directory: &Path) -> anyhow::Result<()> {
     simulate_one(
         directory,
         prepare,
-        |model| Ok(NvtMonteCarlo::new(model)),
+        |model, state_point| {
+            let body_interaction_range = HAMILTONIAN.maximum_interaction_range().try_into()?;
+            Ok(NvtMonteCarlo::new(model, state_point.parallel.then_some(body_interaction_range)))
+        },
         |_| None,
         TOTAL_STEPS,
     )

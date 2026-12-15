@@ -34,21 +34,23 @@ Each state point includes:
 - pressure
 - num_bodies
 - replicate
+- parallel
 
 ## Protocols
 
 Depending on the MC model, pressure will be measured either by SDF or the virial
 pressure. MD NVT can be used with multiple thermostats.
 
-- nvt_mc_serial
-- nvt_mc_parallel
-- npt_mc_serial
-- npt_mc_parallel
+- nvt_mc
+- npt_mc
 - nvt_md_bussi
 - nvt_md_nhc
 - nvt_md_mttk
 - nvt_md_langevin
 - nve_md
+
+Every protocol runs in both serial and parallel, selected by the `parallel` state
+point parameter.
 
 ## Output
 
@@ -88,11 +90,12 @@ type of simulation.
 Somehow, we need to collect the log quantities  in a generic way so that the
 simulation driver can write them to the log.
 
-## Initialization
+## The workflow
 
 Each model will be implemented in its own action binary. It will provide a
-`populate_workspace` subcommand that initializes its state points and one action
-subcommand for each valid simulation protocol for this model. `workflow.toml` can drive
-all of these via a single action using JSON pointers. At least, all serial simulations
-can be driven by a single action. TODO: Consider how to implement a parallel action...
-may need parallel in the state point (does it go in protocol, or somewhere else?).
+`populate_workspace` subcommand that initializes its state points (in both serial
+and parallel unless `--no-serial` or `--no-parallel` is given) and one action
+subcommand for each valid simulation protocol for this model. `workflow.toml` drives
+all of these via a single `simulate` action using JSON pointers. The action is
+defined twice: once for state points with `parallel == false` (1 thread) and once
+for `parallel == true` (4 threads).

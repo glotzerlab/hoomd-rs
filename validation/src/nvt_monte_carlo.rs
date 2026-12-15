@@ -1,14 +1,18 @@
-//! Implement MC NVT simulations in serial
+//! Implement MC NVT simulations in serial or parallel
 
 use hoomd_interaction::DeltaEnergyOne;
-use hoomd_mc::{Adjust, Count, LocalTrial, Rotate, Sweep, Translate, Trial, TuneOptions};
+use hoomd_mc::{
+    Adjust, Checkerboard, Count, Cover, LocalTrial, ParallelSweep, Rotate, Sweep, Translate,
+    Trial, TuneOptions,
+};
 use hoomd_microstate::{
-    SiteKey, Transform,
+    Microstate, SiteKey, Transform,
     boundary::{GenerateGhosts, Wrap},
     property::{Orientation, Position},
 };
-use hoomd_simulation::Simulation;
+use hoomd_simulation::{Simulation, macrostate::IsothermalIsobaric};
 use hoomd_spatial::{IndexFromPosition, PointUpdate};
+use hoomd_utility::valid::PositiveReal;
 use serde::{Deserialize, Serialize};
 
 use crate::{
@@ -16,28 +20,106 @@ use crate::{
     ValidationSimulation, model::Model,
 };
 
-/// Monte Carlo simulations in the NVT ensemble (in serial)
+/// Apply local trial moves with either `Sweep` or `ParallelSweep`.
 #[derive(Clone, Debug, Serialize, Deserialize)]
-pub struct NvtMonteCarlo<B, S, X, C, H, V, R> {
+#[serde(bound(
+    serialize = "Sweep<L>: Serialize, ParallelSweep<L, K, B, S>: Serialize",
+    deserialize = "Sweep<L>: Deserialize<'de>, ParallelSweep<L, K, B, S>: Deserialize<'de>"
+))]
+enum McSweep<L, K, B, S> {
+    /// Apply trial moves in serial.
+    Serial(Sweep<L>),
+    /// Apply trial moves in parallel.
+    Parallel(ParallelSweep<L, K, B, S>),
+}
+
+impl<L, K: Default, B, S> McSweep<L, K, B, S> {
+    /// Construct a parallel sweep when `body_interaction_range` is set, otherwise serial.
+    fn new(local_trial: L, body_interaction_range: Option<PositiveReal>) -> Self {
+        match body_interaction_range {
+            Some(range) => Self::Parallel(ParallelSweep::new(range, local_trial)),
+            None => Self::Serial(Sweep(local_trial)),
+        }
+    }
+}
+
+impl<L, K, B, S> McSweep<L, K, B, S> {
+    /// The body interaction range of a parallel sweep, `None` when serial.
+    const fn body_interaction_range(&self) -> Option<PositiveReal> {
+        match self {
+            Self::Serial(_) => None,
+            Self::Parallel(sweep) => Some(*sweep.body_interaction_range()),
+        }
+    }
+
+    /// Get the local trial (mutable).
+    const fn local_trial_mut(&mut self) -> &mut L {
+        match self {
+            Self::Serial(sweep) => &mut sweep.0,
+            Self::Parallel(sweep) => sweep.local_trial_mut(),
+        }
+    }
+
+    /// Apply the trial moves to the microstate.
+    fn apply<X, C, H>(
+        &mut self,
+        microstate: &mut Microstate<B, S, X, C>,
+        hamiltonian: &H,
+        macrostate: &IsothermalIsobaric,
+    ) -> Count
+    where
+        Sweep<L>: Trial<Microstate<B, S, X, C>, H, IsothermalIsobaric, Count = Count>,
+        ParallelSweep<L, K, B, S>:
+            Trial<Microstate<B, S, X, C>, H, IsothermalIsobaric, Count = Count>,
+    {
+        match self {
+            Self::Serial(sweep) => sweep.apply(microstate, hamiltonian, macrostate),
+            Self::Parallel(sweep) => sweep.apply(microstate, hamiltonian, macrostate),
+        }
+    }
+}
+
+/// Monte Carlo simulations in the NVT ensemble (in serial or parallel)
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(bound(
+    serialize = "Model<B, S, X, C, H>: Serialize, \
+                 McSweep<Translate<V>, K, B, S>: Serialize, \
+                 McSweep<Rotate<R>, K, B, S>: Serialize",
+    deserialize = "Model<B, S, X, C, H>: Deserialize<'de>, \
+                   McSweep<Translate<V>, K, B, S>: Deserialize<'de>, \
+                   McSweep<Rotate<R>, K, B, S>: Deserialize<'de>"
+))]
+pub struct NvtMonteCarlo<B, S, X, C, H, V, R, K> {
     /// The simulation model
     pub model: Model<B, S, X, C, H>,
     /// Applies translation moves
-    pub translate_sweep: Sweep<Translate<V>>,
+    translate_sweep: McSweep<Translate<V>, K, B, S>,
     /// Count the translation moves for tuning
-    pub translate_tune_count: Count,
+    translate_tune_count: Count,
     /// Applies rotation moves when enabled
-    rotate_sweep: Option<Sweep<Rotate<R>>>,
+    rotate_sweep: Option<McSweep<Rotate<R>, K, B, S>>,
     /// Count the rotation moves for tuning
     rotate_tune_count: Count,
 }
 
-impl<B: Orientation<Rotation = R>, S, X, C, H, V, R> NvtMonteCarlo<B, S, X, C, H, V, R> {
-    /// Construct a translation-only serial NVT Monte Carlo simulation.
+impl<B, S, X, C, H, V, R, K> NvtMonteCarlo<B, S, X, C, H, V, R, K>
+where
+    B: Orientation<Rotation = R> + Position<Position = V>,
+    C: Cover<V, Checkerboard = K>,
+    K: Default,
+{
+    /// Construct a translation-only NVT Monte Carlo simulation.
+    ///
+    /// Apply trial moves in parallel when `body_interaction_range` is set. It must be the
+    /// largest distance between the positions of any two interacting bodies.
     #[inline]
-    pub fn new(model: Model<B, S, X, C, H>) -> Self {
+    pub fn new(model: Model<B, S, X, C, H>, body_interaction_range: Option<PositiveReal>) -> Self {
         Self {
             model,
-            translate_sweep: Sweep(Translate::with_maximum_distance(INITIAL_MAXIMUM_DISTANCE)),
+            translate_sweep: McSweep::new(
+                Translate::with_maximum_distance(INITIAL_MAXIMUM_DISTANCE),
+                body_interaction_range,
+            ),
             translate_tune_count: Count::default(),
             rotate_sweep: None,
             rotate_tune_count: Count::default(),
@@ -45,10 +127,18 @@ impl<B: Orientation<Rotation = R>, S, X, C, H, V, R> NvtMonteCarlo<B, S, X, C, H
     }
 
     /// Enable rotation trial moves in addition to translation.
+    ///
+    /// Rotation moves execute in parallel when translation moves do.
     #[inline]
+    #[must_use]
     pub fn with_rotation(mut self) -> Self {
-        self.rotate_sweep
-            .get_or_insert_with(|| Sweep(Rotate::with_maximum_rotation(INITIAL_MAXIMUM_ROTATION)));
+        let body_interaction_range = self.translate_sweep.body_interaction_range();
+        self.rotate_sweep.get_or_insert_with(|| {
+            McSweep::new(
+                Rotate::with_maximum_rotation(INITIAL_MAXIMUM_ROTATION),
+                body_interaction_range,
+            )
+        });
         self
     }
 }
@@ -61,8 +151,8 @@ fn tune_move_size(trial: &mut impl Adjust, count: &mut Count, options: &TuneOpti
     }
 }
 
-impl<B, S, X, C, H, V, R> ValidationSimulation<B, S, X, C, H>
-    for NvtMonteCarlo<B, S, X, C, H, V, R>
+impl<B, S, X, C, H, V, R, K> ValidationSimulation<B, S, X, C, H>
+    for NvtMonteCarlo<B, S, X, C, H, V, R, K>
 {
     #[inline]
     fn model(&self) -> &Model<B, S, X, C, H> {
@@ -70,16 +160,17 @@ impl<B, S, X, C, H, V, R> ValidationSimulation<B, S, X, C, H>
     }
 }
 
-impl<B, S, X, C, H, V, R> Simulation for NvtMonteCarlo<B, S, X, C, H, V, R>
+impl<B, S, X, C, H, V, R, K> Simulation for NvtMonteCarlo<B, S, X, C, H, V, R, K>
 where
     V: Copy,
-    B: Copy + Default + Transform<S> + Position<Position = V>,
-    S: Copy + Default + Position<Position = V>,
-    X: IndexFromPosition<V> + PointUpdate<V, SiteKey>,
-    Translate<V>: LocalTrial<B>,
-    Rotate<R>: LocalTrial<B> + Adjust,
-    H: DeltaEnergyOne<B, S, X, C>,
-    C: Wrap<B> + Wrap<S> + GenerateGhosts<S>,
+    B: Copy + Default + Transform<S> + Position<Position = V> + Send + Sync,
+    S: Copy + Default + Position<Position = V> + Send + Sync,
+    X: IndexFromPosition<V> + PointUpdate<V, SiteKey> + Sync,
+    Translate<V>: LocalTrial<B> + Sync,
+    Rotate<R>: LocalTrial<B> + Adjust + Sync,
+    H: DeltaEnergyOne<B, S, X, C> + Sync,
+    C: Wrap<B> + Wrap<S> + GenerateGhosts<S> + Cover<V, Checkerboard = K> + Sync,
+    K: Checkerboard<V> + Sync,
 {
     #[inline]
     fn advance(&mut self) -> anyhow::Result<()> {
@@ -108,12 +199,16 @@ where
         {
             let options = TuneOptions::default();
             tune_move_size(
-                &mut self.translate_sweep.0,
+                self.translate_sweep.local_trial_mut(),
                 &mut self.translate_tune_count,
                 &options,
             );
             if let Some(sweep) = &mut self.rotate_sweep {
-                tune_move_size(&mut sweep.0, &mut self.rotate_tune_count, &options);
+                tune_move_size(
+                    sweep.local_trial_mut(),
+                    &mut self.rotate_tune_count,
+                    &options,
+                );
             }
         }
 

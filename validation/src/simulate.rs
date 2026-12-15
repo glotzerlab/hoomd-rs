@@ -90,7 +90,8 @@ struct LogRecord {
 /// - `directory`: The workspace directory to execute
 /// - `new_model`: Method that constructs a new model when there is no restart file in the
 ///   directory.
-/// - `new_simulation`: Method that constructs the protocol from a newly prepared model.
+/// - `new_simulation`: Method that constructs the protocol from a newly prepared model
+///   and its state point.
 /// - `measure_pressure`: Callback that measures pressure from the completed step at log time.
 /// - `total_steps`: The total number of steps to execute.
 ///
@@ -102,7 +103,7 @@ struct LogRecord {
 pub fn simulate_one<M, B, S, X, C, H>(
     directory: &Path,
     new_model: impl FnOnce(&StatePoint) -> anyhow::Result<Model<B, S, X, C, H>>,
-    new_simulation: impl FnOnce(Model<B, S, X, C, H>) -> anyhow::Result<M>,
+    new_simulation: impl FnOnce(Model<B, S, X, C, H>, &StatePoint) -> anyhow::Result<M>,
     mut measure_pressure: impl FnMut(&mut M) -> Option<f64>,
     total_steps: u64,
 ) -> anyhow::Result<()>
@@ -114,7 +115,7 @@ where
 {
     let start = Instant::now();
     let (mut simulation, is_new) = get_simulation(directory, |state_point| {
-        new_model(state_point).and_then(new_simulation)
+        new_simulation(new_model(state_point)?, state_point)
     })
     .with_context(|| format!("error initializing model in `{}`", directory.display()))?;
 

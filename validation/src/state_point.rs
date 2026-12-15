@@ -21,6 +21,8 @@ pub struct StatePoint {
     pub num_bodies: usize,
     /// Replicate index.
     pub replicate: u32,
+    /// Execute the simulation with parallel algorithms when `true`.
+    pub parallel: bool,
 }
 
 impl StatePoint {
@@ -59,6 +61,7 @@ mod tests {
             temperature: 1.0,
             num_bodies: 128,
             replicate: 1,
+            parallel: false,
         };
         let identifier = state_point.identifier().unwrap();
         let seed = state_point.seed().unwrap();
