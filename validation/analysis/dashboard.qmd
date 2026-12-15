@@ -1,0 +1,188 @@
+---
+title: hoomd-rs validation
+format:
+  dashboard:
+    embed-resources: true
+    theme: darkly
+    output-file: validation-report.html
+    scrolling: true
+    nav-buttons: [github]
+    github: https://github.com/glotzerlab/hoomd-rs
+execute:
+  echo: false
+  warning: false
+---
+
+```{python}
+#| tags: [parameters]
+workspace = "../workspace"
+```
+
+```{python}
+from pathlib import Path
+
+import polars as pl
+from great_tables import GT, loc, style
+
+from validation_analysis import checks, load, plots, statistics
+
+jobs, logs = load.load(Path(workspace))
+if logs.is_empty():
+    stats = moments = drifts = rates = pl.DataFrame()
+    results = checks.run_all(jobs, pl.DataFrame(), pl.DataFrame(), pl.DataFrame())
+else:
+    stats = statistics.ensemble_stats(statistics.replicate_means(logs))
+    moments = statistics.kinetic_energy_moments(logs)
+    drifts = statistics.drift(logs)
+    rates = statistics.steps_per_second(logs)
+    results = checks.run_all(jobs, stats, moments, drifts)
+
+counts = results.group_by("status").len()
+def count(status):
+    match = counts.filter(pl.col("status") == status)
+    return 0 if match.is_empty() else match["len"][0]
+```
+
+# Overview
+
+## Row
+
+```{python}
+#| content: valuebox
+#| title: Failed
+dict(icon="x-circle", color="danger" if count("fail") else "light", value=count("fail"))
+```
+
+```{python}
+#| content: valuebox
+#| title: Passed
+dict(icon="check-circle", color="success", value=count("pass"))
+```
+
+```{python}
+#| content: valuebox
+#| title: Warnings / insufficient data
+dict(
+    icon="exclamation-triangle",
+    color="warning" if count("warn") + count("insufficient") else "light",
+    value=count("warn") + count("insufficient"),
+)
+```
+
+```{python}
+#| content: valuebox
+#| title: Jobs complete
+complete = jobs.filter(pl.col("status") == "complete").height
+dict(icon="hourglass-split", color="primary", value=f"{complete} / {jobs.height}")
+```
+
+## Row
+
+```{python}
+#| title: Checks
+colors = {"fail": "#5c2a2e", "insufficient": "#5c4a1f", "warn": "#5c4a1f", "pass": "#24432f"}
+table = (
+    GT(results.drop("model"))
+    .fmt_number(columns=["value", "sem", "expected", "tolerance"], n_sigfig=4)
+    .sub_missing(missing_text="")
+)
+for status, color in colors.items():
+    table = table.tab_style(
+        style=style.fill(color=color), locations=loc.body(rows=pl.col("status") == status)
+    )
+table.opt_row_striping(False).tab_options(
+    table_font_size="small",
+    table_background_color="transparent",
+    table_font_color="#ffffff",
+    column_labels_border_top_color="#444444",
+    column_labels_border_bottom_color="#444444",
+    table_body_hlines_color="#444444",
+    table_border_top_color="#444444",
+    table_border_bottom_color="#444444",
+)
+```
+
+# Thermodynamics
+
+## Row
+
+```{python}
+#| title: Pressure (dashed line is the state point pressure)
+plots.summary(stats, "pressure", reference="pressure_set") if not stats.is_empty() else plots.no_data()
+```
+
+```{python}
+#| title: Potential energy per body
+plots.summary(stats, "u") if not stats.is_empty() else plots.no_data()
+```
+
+## Row
+
+```{python}
+#| title: Density in constant pressure protocols (dashed line is the state point density)
+plots.summary(stats, "density", reference="density_set") if not stats.is_empty() else plots.no_data()
+```
+
+# Kinetics
+
+## Row
+
+```{python}
+#| title: Translational kinetic temperature
+plots.summary(stats, "t_trans", reference="temperature") if not stats.is_empty() else plots.no_data()
+```
+
+```{python}
+#| title: Rotational kinetic temperature
+plots.summary(stats, "t_rot", reference="temperature") if not stats.is_empty() else plots.no_data()
+```
+
+## Row
+
+```{python}
+#| title: Kinetic energy distributions (line is the canonical distribution)
+plots.ke_histograms(logs) if not logs.is_empty() else plots.no_data()
+```
+
+# Energy conservation
+
+```{python}
+#| title: Conserved energy per body relative to the first equilibrated sample
+plots.energy_conservation(logs) if not logs.is_empty() else plots.no_data()
+```
+
+# Time series
+
+## Row {.tabset}
+
+```{python}
+#| title: Pressure
+plots.time_series(logs, "pressure") if not logs.is_empty() else plots.no_data()
+```
+
+```{python}
+#| title: Potential energy
+plots.time_series(logs, "u") if not logs.is_empty() else plots.no_data()
+```
+
+```{python}
+#| title: Translational temperature
+plots.time_series(logs, "t_trans") if not logs.is_empty() else plots.no_data()
+```
+
+```{python}
+#| title: Rotational temperature
+plots.time_series(logs, "t_rot") if not logs.is_empty() else plots.no_data()
+```
+
+```{python}
+#| title: Density
+plots.time_series(logs, "density") if not logs.is_empty() else plots.no_data()
+```
+
+# Performance
+
+```{python}
+#| title: Simulation rate (mean over replicates)
+plots.performance(rates) if not rates.is_empty() else plots.no_data()
+```

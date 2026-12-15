@@ -60,10 +60,35 @@ protocol.
 
 ## Analysis
 
-The analysis method for each model is essentially identical and can be handled
-by a single script/notebook. It should search for unique groupings of state points
-by model, density, pressure, and num bodies. Within those, it can determine
-which protocols were run and generate only the relevant plots from those.
+`analysis/` includes Python code to analyze the validation simulation results
+and generate a [Quarto](https://quarto.org) dashboard with the results. To view it,
+run:
+
+```bash
+pixi run report
+```
+
+and open `analysis/validation-report.html`.
+
+The pipeline is implemented in the `validation_analysis` package:
+
+- `load`: Find the jobs in `workspace/`, read and their `log.parquet.*` segments and
+  add compute derived quantities.
+- `statistics`: Discard the equilibration period in every job, average each quantity
+  quantity over the rest, then compute the mean and standard error across replicates.
+- `checks`: Compare the means to state point set points or to the pooled mean of the
+  other variants in the group within 3 standard errors. Check energy conservation
+  against fixed per-model thresholds.
+- `thresholds`: The constants above. Models not listed in `BY_MODEL` use `DEFAULT`, and
+  their checks are annotated with "fallback threshold".
+- `plots`: Altair charts faceted by the state point group.
+
+State points are grouped by model, density, pressure, temperature, and number of bodies.
+A *variant* is one protocol executed in serial or parallel within a group. The dashboard
+layout is fixed: each card holds one chart faceted over all groups and variants that the
+workspace contains, and each check emits rows only when the protocols it needs are
+present. New models and state points appear in the report with no changes to
+`dashboard.qmd`.
 
 ## Code reuse
 
