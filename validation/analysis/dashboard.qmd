@@ -136,8 +136,8 @@ plots.ke_histograms(logs)
 # Energy conservation
 
 ```{python}
-#| title: Conserved energy per body relative to the first equilibrated sample
-plots.energy_conservation(logs)
+#| title: Conserved energy per body relative to the first equilibrated sample (replicate 0 and all replicates of failing protocols)
+plots.energy_conservation(logs, results)
 ```
 
 # Time series
@@ -146,27 +146,27 @@ plots.energy_conservation(logs)
 
 ```{python}
 #| title: Pressure
-plots.time_series(logs, "pressure")
+plots.time_series(logs, results, "pressure")
 ```
 
 ```{python}
 #| title: Potential energy
-plots.time_series(logs, "u")
+plots.time_series(logs, results, "u")
 ```
 
 ```{python}
 #| title: Translational temperature
-plots.time_series(logs, "t_trans")
+plots.time_series(logs, results, "t_trans")
 ```
 
 ```{python}
 #| title: Rotational temperature
-plots.time_series(logs, "t_rot")
+plots.time_series(logs, results, "t_rot")
 ```
 
 ```{python}
 #| title: Density
-plots.time_series(logs, "density")
+plots.time_series(logs, results, "density")
 ```
 
 # Performance

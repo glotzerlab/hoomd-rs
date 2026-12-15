@@ -149,9 +149,32 @@ def _series(data: pl.DataFrame, value: str, title: str, show_equilibrated: bool)
     ).resolve_scale(y="independent")
 
 
-def time_series(logs: pl.DataFrame, quantity: str) -> alt.Chart:
-    """Downsampled time series of each replicate, one panel per group and protocol."""
-    data = logs.filter(pl.col(quantity).is_not_null())
+def shown_replicates(logs: pl.DataFrame, results: pl.DataFrame) -> pl.DataFrame:
+    """Keep replicate 0, and every replicate of the variants that fail any check."""
+    failed = (
+        results.filter(pl.col("status") == "fail")
+        .with_columns(
+            mode=pl.when(pl.col("mode") == "parallel vs serial")
+            .then(pl.lit(["serial", "parallel"]))
+            .otherwise(pl.concat_list("mode"))
+        )
+        .explode("mode")
+        .select("group", "protocol", "mode")
+        .unique()
+    )
+    return pl.concat(
+        [
+            logs.filter(pl.col("replicate") == 0),
+            logs.filter(pl.col("replicate") != 0).join(
+                failed, on=["group", "protocol", "mode"], how="semi"
+            ),
+        ]
+    )
+
+
+def time_series(logs: pl.DataFrame, results: pl.DataFrame, quantity: str) -> alt.Chart:
+    """Downsampled time series of the shown replicates, one panel per group and protocol."""
+    data = shown_replicates(logs, results).filter(pl.col(quantity).is_not_null())
     if quantity == "density":
         data = data.filter(~pl.col("protocol").str.contains("^(nvt|nve)-"))
     if data.is_empty():
@@ -209,9 +232,9 @@ def ke_histograms(logs: pl.DataFrame) -> alt.Chart:
     ).resolve_scale(x="independent", y="independent")
 
 
-def energy_conservation(logs: pl.DataFrame) -> alt.Chart:
-    """Total energy per body relative to its first equilibrated value."""
-    data = logs.filter(
+def energy_conservation(logs: pl.DataFrame, results: pl.DataFrame) -> alt.Chart:
+    """Total energy per body of the shown replicates relative to its first equilibrated value."""
+    data = shown_replicates(logs, results).filter(
         pl.col("equilibrated")
         & pl.col("e_total").is_not_null()
         & ((pl.col("protocol") == "nve-md") | pl.col("has_thermostat_energy"))
