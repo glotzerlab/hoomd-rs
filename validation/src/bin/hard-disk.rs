@@ -214,5 +214,11 @@ fn prepare(state_point: &StatePoint)
 
 /// Run NVT Monte Carlo simulations in the directory.
 fn nvt_mc(directory: &Path) -> anyhow::Result<()> {
-    simulate_one(directory, prepare, NvtMonteCarloSerial::new, TOTAL_STEPS)
+    simulate_one(
+        directory,
+        prepare,
+        NvtMonteCarloSerial::new,
+        |_| None,
+        TOTAL_STEPS,
+    )
 }

@@ -2,7 +2,8 @@
 
 use anyhow::anyhow;
 use hoomd_md::{
-    ThermalizeMomentum, Thermostat, ZeroCenterMomentum,
+    IsotropicVirialPressure, ThermalizeMomentum, Thermostat, UpdateNetForceAndVirial,
+    ZeroCenterMomentum, isotropic_virial_pressure_with_kinetic_energy,
     thermostat::{Bussi, MartynaTuckermanTobiasKlein, NoséHooverChain},
 };
 use hoomd_simulation::macrostate::IsothermalIsobaric;
@@ -14,7 +15,11 @@ use clap_verbosity_flag::{InfoLevel, Verbosity, log::LevelFilter};
 use log::info;
 
 use hoomd_geometry::{Volume, shape::Cuboid};
-use hoomd_interaction::{MaximumInteractionRange, PairwiseCutoff, pairwise::Isotropic, univariate::{Expanded, LennardJones, OverlapPenalty, Xplor}};
+use hoomd_interaction::{
+    MaximumInteractionRange, PairwiseCutoff, Rigid,
+    pairwise::Isotropic,
+    univariate::{Expanded, LennardJones, OverlapPenalty, Xplor},
+};
 use hoomd_mc::{Count, QuickCompress, QuickInsert, Sweep, Translate, Trial, TuneOptions, UniformIn};
 use hoomd_microstate::{Microstate, SiteKey, boundary::Periodic, property::{DynamicPoint, Point}};
 use hoomd_spatial::VecCell;
@@ -33,6 +38,8 @@ type SpatialData = VecCell<SiteKey, 3>;
 type Boundary = Periodic<Cuboid>;
 /// The hard sphere interaction type
 type Hamiltonian = PairwiseCutoff<Isotropic<Xplor<LennardJones>>>;
+/// Name the Lennard-Jones model type.
+type LennardJonesModel = Model<BodyProperties, SiteProperties, SpatialData, Boundary, Hamiltonian>;
 
 /// The hard disk interaction.
 const HAMILTONIAN: Hamiltonian = PairwiseCutoff(Isotropic { r_cut: 4.0, interaction: Xplor { r_cut: 4.0, r_smooth: 3.2, f: LennardJones { epsilon: 1.0, sigma: 1.0} } });
@@ -142,8 +149,7 @@ fn populate_workspace(replicates: u32) -> anyhow::Result<()> {
 }
 
 /// Prepare the initial configuration.
-fn prepare(state_point: &StatePoint)
-    -> anyhow::Result<Model<BodyProperties, SiteProperties, SpatialData, Boundary, Hamiltonian>> {
+fn prepare(state_point: &StatePoint) -> anyhow::Result<LennardJonesModel> {
     let macrostate = state_point.macrostate();
     let seed = state_point.seed()?;
     
@@ -246,7 +252,22 @@ fn prepare(state_point: &StatePoint)
 
 /// Run NVT Monte Carlo simulations in the directory.
 fn nvt_mc(directory: &Path) -> anyhow::Result<()> {
-    simulate_one(directory, prepare, NvtMonteCarloSerial::new, TOTAL_STEPS)
+    simulate_one(
+        directory,
+        prepare,
+        NvtMonteCarloSerial::new,
+        |simulation| Some(mc_pressure(&mut simulation.model)),
+        TOTAL_STEPS,
+    )
+}
+
+/// Compute the pressure using the net virial from hoomd-md with the ideal
+/// kinetic energy assumed in Monte Carlo.
+fn mc_pressure(model: &mut LennardJonesModel) -> f64 {
+    let microstate = &mut model.microstate;
+    let kinetic_energy = 1.5 * microstate.bodies().len() as f64 * model.macrostate.temperature;
+    microstate.update_net_force_and_virial(&Rigid(model.hamiltonian.clone()));
+    isotropic_virial_pressure_with_kinetic_energy(microstate, kinetic_energy)
 }
 
 /// Run NVT molecular dynamics simulations in the directory.
@@ -258,6 +279,7 @@ where
         directory,
         prepare,
         |model| NvtMolecularDynamics::with_thermostat(model, new_thermostat()),
+        |simulation| Some(simulation.model.microstate.isotropic_virial_pressure()),
         TOTAL_STEPS,
     )
 }

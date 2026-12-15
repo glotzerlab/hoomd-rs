@@ -8,6 +8,7 @@ use hoomd_microstate::{Body, Tagged};
 mod isotropic_virial_pressure;
 mod rotational_kinetic_energy;
 mod translational_kinetic_energy;
+pub use isotropic_virial_pressure::isotropic_virial_pressure_with_kinetic_energy;
 
 /// Compute the translational kinetic energy of bodies in a microstate.
 ///

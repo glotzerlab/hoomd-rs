@@ -68,6 +68,8 @@ struct LogRecord {
     potential_energy: f64,
     /// Current system density in bodies per unit volume
     density: f64,
+    /// Instantaneous pressure, when available
+    pressure: Option<f64>,
     /// Total translational kinetic energy, when applicable
     translational_kinetic_energy: Option<f64>,
     /// Translational degrees of freedom, when applicable
@@ -88,6 +90,7 @@ struct LogRecord {
 /// - `new_model`: Method that constructs a new model when there is no restart file in the
 ///   directory.
 /// - `new_simulation`: Method that constructs the protocol from a newly prepared model.
+/// - `measure_pressure`: Callback that measures pressure from the completed step at log time.
 /// - `total_steps`: The total number of steps to execute.
 ///
 /// # Errors
@@ -98,6 +101,7 @@ pub fn simulate_one<M, B, S, X, C, H>(
     directory: &Path,
     new_model: impl FnOnce(&StatePoint) -> anyhow::Result<Model<B, S, X, C, H>>,
     new_simulation: impl FnOnce(Model<B, S, X, C, H>) -> M,
+    mut measure_pressure: impl FnMut(&mut M) -> Option<f64>,
     total_steps: u64,
 ) -> anyhow::Result<()>
 where
@@ -154,6 +158,7 @@ where
 
         let wall_time = start.elapsed().as_secs_f64();
         if simulation.step().is_multiple_of(LOG_WRITE_STEPS) {
+            let pressure = measure_pressure(&mut simulation);
             let model = simulation.model();
             let potential_energy = model.hamiltonian.total_energy(&model.microstate);
 
@@ -168,6 +173,7 @@ where
                 wall_time,
                 potential_energy,
                 density,
+                pressure,
                 translational_kinetic_energy,
                 translational_degrees_of_freedom,
                 rotational_kinetic_energy,

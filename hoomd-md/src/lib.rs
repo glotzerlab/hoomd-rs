@@ -134,7 +134,10 @@ pub mod method;
 pub mod thermostat;
 
 mod compute;
-pub use compute::{IsotropicVirialPressure, RotationalKineticEnergy, TranslationalKineticEnergy};
+pub use compute::{
+    IsotropicVirialPressure, RotationalKineticEnergy, TranslationalKineticEnergy,
+    isotropic_virial_pressure_with_kinetic_energy,
+};
 
 mod modify;
 pub use modify::{

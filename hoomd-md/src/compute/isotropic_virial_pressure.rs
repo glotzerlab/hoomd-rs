@@ -12,6 +12,28 @@ use hoomd_microstate::{
 };
 use hoomd_vector::Cartesian;
 
+/// Compute isotropic virial pressure with the supplied total translational kinetic energy.
+///
+/// Use the net virial as supplied by the microstate, but ignore any momenta.
+/// This method is useful to compute the virial pressure in MC simulations. 
+#[inline]
+pub fn isotropic_virial_pressure_with_kinetic_energy<const N: usize, B, S, X, C>(
+    microstate: &Microstate<B, S, X, C>,
+    kinetic_energy: f64,
+) -> f64
+where
+    B: NetVirial<NetVirial = Matrix<N, N>>,
+    C: Volume,
+{
+    let virial_trace: f64 = microstate
+        .bodies()
+        .iter()
+        .map(|body| body.item.properties.net_virial().trace())
+        .sum();
+
+    (2.0 * kinetic_energy + virial_trace) / (N as f64 * microstate.boundary().volume())
+}
+
 impl<const N: usize, B, S, X, C> IsotropicVirialPressure for Microstate<B, S, X, C>
 where
     B: Mass + Momentum<Momentum = Cartesian<N>> + NetVirial<NetVirial = Matrix<N, N>>,
@@ -20,13 +42,7 @@ where
     #[inline]
     fn isotropic_virial_pressure(&self) -> f64 {
         let (kinetic_energy, _) = self.translational_kinetic_energy();
-        let virial_trace: f64 = self
-            .bodies()
-            .iter()
-            .map(|body| body.item.properties.net_virial().trace())
-            .sum();
-
-        (2.0 * kinetic_energy + virial_trace) / (N as f64 * self.boundary().volume())
+        isotropic_virial_pressure_with_kinetic_energy(self, kinetic_energy)
     }
 }
 
@@ -105,6 +121,10 @@ mod tests {
         );
 
         assert_relative_eq!(microstate.isotropic_virial_pressure(), 6.0 / (3.0 * 64.0));
+        assert_relative_eq!(
+            isotropic_virial_pressure_with_kinetic_energy(&microstate, 3.0),
+            8.0 / (3.0 * 64.0)
+        );
         Ok(())
     }
 }
