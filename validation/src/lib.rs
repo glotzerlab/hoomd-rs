@@ -12,8 +12,6 @@ pub const INITIALIZE_STATUS_UPDATE_STEPS: u64 = 200;
 pub const EQUILIBRATE_STATUS_UPDATE_STEPS: u64 = 1_000;
 /// Maximum number of steps to attempt initialization.
 pub const MAX_INITIALIZATION_STEPS: u64 = 20_000;
-/// Step size (for MD)
-pub const DELTA_T: f64 = 0.001;
 
 /// Initial translation move size
 pub const INITIAL_MAXIMUM_DISTANCE: PositiveReal = positive_real!(0.1);

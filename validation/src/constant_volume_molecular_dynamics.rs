@@ -13,7 +13,7 @@ use hoomd_spatial::{IndexFromPosition, PointUpdate};
 use hoomd_vector::{InnerProduct, Outer};
 use serde::{Deserialize, Serialize};
 
-use crate::{DELTA_T, ValidationSimulation, model::Model};
+use crate::{ValidationSimulation, model::Model};
 
 /// Helper trait to allow logging the thermostat energy.
 pub trait ThermostatEnergy {
@@ -65,10 +65,10 @@ where
     T: Clone,
     H: Clone,
 {
-    /// Construct a constant-volume simulation using the given thermostat.
+    /// Construct a constant-volume simulation using the given thermostat and delta t.
     #[inline]
-    pub fn with_thermostat(model: Model<B, S, X, C, H>, thermostat: T) -> Self {
-        let integrator = ConstantVolume::builder(DELTA_T)
+    pub fn with_thermostat_and_delta_t(model: Model<B, S, X, C, H>, thermostat: T, delta_t: f64) -> Self {
+        let integrator = ConstantVolume::builder(delta_t)
             .thermostat(thermostat)
             .build();
     

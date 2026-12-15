@@ -37,19 +37,21 @@ type SiteProperties = Point<Cartesian<3>>;
 type BodyProperties = DynamicPoint<Cartesian<3>>;
 ///  Use the cell list data structure.
 type SpatialData = VecCell<SiteKey, 3>;
-/// Model hard disks in a 3D periodic box.
+/// Model Lennard-Jones in a 3D periodic box.
 type Boundary = Periodic<Cuboid>;
 /// The hard sphere interaction type
 type Hamiltonian = PairwiseCutoff<Isotropic<Xplor<LennardJones>>>;
 /// Name the Lennard-Jones model type.
 type LennardJonesModel = Model<BodyProperties, SiteProperties, SpatialData, Boundary, Hamiltonian>;
 
-/// The hard disk interaction.
+/// The Lennard-Jones interaction.
 const HAMILTONIAN: Hamiltonian = PairwiseCutoff(Isotropic { r_cut: 4.0, interaction: Xplor { r_cut: 4.0, r_smooth: 3.2, f: LennardJones { epsilon: 1.0, sigma: 1.0} } });
 /// The total number of steps to execute
 const TOTAL_STEPS: u64 = 600_000;
 /// Time constant for the MTTK and NHC thermostats.
 const THERMOSTAT_TAU: PositiveReal = positive_real!(0.5);
+/// Step size (for MD)
+const DELTA_T: f64 = 0.001;
 
 /// Command line options
 #[derive(Parser)]
@@ -276,8 +278,7 @@ fn nvt_mc(directory: &Path) -> anyhow::Result<()> {
     )
 }
 
-/// Compute the pressure using the net virial from hoomd-md with the ideal
-/// kinetic energy assumed in Monte Carlo.
+/// Compute the virial pressure in MC simulations.
 fn mc_pressure(model: &mut LennardJonesModel) -> f64 {
     let microstate = &mut model.microstate;
     let kinetic_energy = 1.5 * microstate.bodies().len() as f64 * model.macrostate.temperature;
@@ -293,7 +294,7 @@ where
     simulate_one(
         directory,
         prepare,
-        |model| ConstantVolumeMolecularDynamics::with_thermostat(model, new_thermostat()),
+        |model| ConstantVolumeMolecularDynamics::with_thermostat_and_delta_t(model, new_thermostat(), DELTA_T),
         |simulation| Some(simulation.model.microstate.isotropic_virial_pressure()),
         TOTAL_STEPS,
     )
