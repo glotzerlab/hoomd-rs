@@ -29,6 +29,10 @@ pub use isotropic_virial_pressure::isotropic_virial_pressure_with_kinetic_energy
 /// ```
 /// where `D` is the dimensionality of momentum vector space.
 ///
+/// This does *not* count the degrees of freedom that might be conserved
+/// depending on the MD integration method. Check
+/// `Microstate.conserved_degrees_of_freedom` when needed.
+///
 /// # Example
 ///
 /// ```
