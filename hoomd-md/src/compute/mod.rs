@@ -120,7 +120,8 @@ pub trait TranslationalKineticEnergy<B, S> {
 /// use hoomd_geometry::shape::Rectangle;
 /// use hoomd_md::IsotropicVirialPressure;
 /// use hoomd_microstate::{
-///     Body, Microstate, boundary::Closed,
+///     Body, Microstate,
+///     boundary::Closed,
 ///     property::{DynamicPoint, Point},
 /// };
 /// use hoomd_vector::Cartesian;

@@ -13,14 +13,14 @@ members = ["benchmarks",
            "hoomd-mc",
            "hoomd-md",
            "hoomd-microstate",
+           "hoomd-order",
+           "hoomd-rand",
            "hoomd-simulation",
            "hoomd-spatial",
            "hoomd-utility",
            "hoomd-vector",
            "hoomd-workspace",
            "tools/build-wasm-doc-examples",
-           "hoomd-rand",
-           "hoomd-order",
            "validation"
           ]
 
@@ -38,13 +38,13 @@ default-members = ["examples",
                    "hoomd-mc",
                    "hoomd-md",
                    "hoomd-microstate",
+                   "hoomd-order",
+                   "hoomd-rand",
                    "hoomd-simulation",
                    "hoomd-spatial",
                    "hoomd-utility",
                    "hoomd-vector",
-                   "hoomd-workspace",
-                   "hoomd-rand",
-                   "hoomd-order"
+                   "hoomd-workspace"
                   ]
 
 [workspace.package]
