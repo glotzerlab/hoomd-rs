@@ -74,6 +74,35 @@ fn get_simulation<M: DeserializeOwned>(
     }
 }
 
+/// Atomically write the simulation checkpoint.
+///
+/// # Errors
+///
+/// Returns an error when serialization or file I/O fails.
+fn save_simulation<M: Serialize>(simulation: &M, job_directory: &Path) -> anyhow::Result<()> {
+    let out_bytes: Vec<u8> = postcard::to_stdvec(simulation)?;
+    let temporary_path = job_directory.join(format!("{SIMULATION_FILE}.in-progress"));
+    let final_path = job_directory.join(SIMULATION_FILE);
+
+    let mut file = File::create(&temporary_path)
+        .with_context(|| format!("failed to create `{}`", temporary_path.display()))?;
+    file.write_all(&out_bytes)
+        .with_context(|| format!("failed to write `{}`", temporary_path.display()))?;
+    file.sync_all()
+        .with_context(|| format!("failed to sync `{}`", temporary_path.display()))?;
+    drop(file);
+
+    fs::rename(&temporary_path, &final_path).with_context(|| {
+        format!(
+            "failed to rename `{}` to `{}`",
+            temporary_path.display(),
+            final_path.display()
+        )
+    })?;
+
+    Ok(())
+}
+
 /// Store one row in the log file
 #[derive(ParquetRecordWriter)]
 struct LogRecord {
@@ -219,11 +248,7 @@ where
         }
     }
 
-    let out_bytes: Vec<u8> = postcard::to_stdvec(&simulation)?;
-    let mut file = File::create(job_directory.join(SIMULATION_FILE))
-        .with_context(|| format!("failed to create `{SIMULATION_FILE}`"))?;
-    file.write_all(&out_bytes)
-        .with_context(|| format!("failed to write `{SIMULATION_FILE}`"))?;
+    save_simulation(&simulation, &job_directory)?;
 
     drop(gsd_file);
 
