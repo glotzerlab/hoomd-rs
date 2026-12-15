@@ -27,6 +27,7 @@
 *Fixed:*
 
 * `[hoomd-manifold]`: Sample `SphericalDisk<4>` uniformly in volume, independent of the disk center (#487).
+* `[hoomd-md]`: `NoséHooverChain::energy` no longer counts the first element of the chain twice.
 * `[hoomd-spatial]`: Correct conversion from geodesic distances to Euclidean chord distances in `SphericalVecCell` (#487).
 
 ## 1.5.1 (2026-12-02)
