@@ -16,8 +16,6 @@ pub struct NvtMonteCarloSerial<B, S, X, C, H, V> {
     pub model: Model<B, S, X, C, H>,
     /// Applies translation moves
     pub translate_sweep: Sweep<Translate<V>>,
-    /// Count the translation moves for logging
-    pub translate_log_count: Count,
     /// Count the translation moves for tuning
     pub translate_tune_count: Count,
 }
@@ -30,7 +28,6 @@ impl<B, S, X, C, H, V> NvtMonteCarloSerial<B, S, X, C, H, V> {
         Self {
             model,
             translate_sweep: Sweep(Translate::with_maximum_distance(INITIAL_MAXIMUM_DISTANCE)),
-            translate_log_count: Count::default(),
             translate_tune_count: Count::default(),
         }
     }
@@ -75,7 +72,6 @@ impl<B, S, X, C, H, V> Simulation for NvtMonteCarloSerial<B, S, X, C, H, V> wher
         let count =
             self.translate_sweep
                 .apply(&mut self.model.microstate, &self.model.hamiltonian, &self.model.macrostate);
-        self.translate_log_count += count;
         self.translate_tune_count += count;
 
         if self
