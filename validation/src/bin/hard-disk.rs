@@ -221,7 +221,7 @@ fn nvt_mc(directory: &Path) -> anyhow::Result<()> {
     simulate_one(
         directory,
         prepare,
-        |model| Ok(NvtMonteCarloSerial::new(model, false)),
+        |model| Ok(NvtMonteCarloSerial::new(model)),
         |_| None,
         TOTAL_STEPS,
     )

@@ -268,7 +268,7 @@ fn nvt_mc(directory: &Path) -> anyhow::Result<()> {
     simulate_one(
         directory,
         prepare,
-        |model| Ok(NvtMonteCarloSerial::new(model, true)),
+        |model| Ok(NvtMonteCarloSerial::new(model).with_rotation()),
         |simulation| Some(mc_pressure(&mut simulation.model)),
         TOTAL_STEPS,
     )
@@ -291,9 +291,9 @@ where
         directory,
         prepare,
         |model| {
-            ConstantVolumeMolecularDynamics::with_thermostat_and_delta_t(
-                model, new_thermostat(), DELTA_T, true,
-            )
+            ConstantVolumeMolecularDynamics::new(model, DELTA_T)
+                .with_thermostat(new_thermostat())
+                .with_rotation()
         },
         |simulation| Some(simulation.model.microstate.isotropic_virial_pressure()),
         TOTAL_STEPS,

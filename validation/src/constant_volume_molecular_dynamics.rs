@@ -61,43 +61,59 @@ pub struct ConstantVolumeMolecularDynamics<T, B, S, X, C, H> {
     rotate: bool,
 }
 
-impl<T, B, S, X, C, H> ConstantVolumeMolecularDynamics<T, B, S, X, C, H>
+impl<B, S, X, C, H> ConstantVolumeMolecularDynamics<NoThermostat, B, S, X, C, H>
 where
-    T: Clone,
     H: Clone,
-    Microstate<B, S, X, C>: RotationalKineticEnergy<B, S> + UpdateNetForceVirialAndTorque<Rigid<H>>,
 {
-    /// Construct a constant-volume simulation using the given thermostat and delta t.
+    /// Construct a translation-only constant-volume simulation without a thermostat.
+    #[inline]
+    pub fn new(model: Model<B, S, X, C, H>, delta_t: f64) -> Self {
+        Self {
+            rigid: Rigid(model.hamiltonian.clone()),
+            model,
+            integrator: ConstantVolume::builder(delta_t).build(),
+            rotate: false,
+        }
+    }
+}
+
+impl<T, B, S, X, C, H> ConstantVolumeMolecularDynamics<T, B, S, X, C, H> {
+    /// Set independent copies of the thermostat for translation and rotation.
+    #[inline]
+    pub fn with_thermostat<U: Clone>(
+        self,
+        thermostat: U,
+    ) -> ConstantVolumeMolecularDynamics<U, B, S, X, C, H> {
+        ConstantVolumeMolecularDynamics {
+            model: self.model,
+            integrator: ConstantVolume::builder(self.integrator.delta_t)
+                .thermostat(thermostat)
+                .build(),
+            rigid: self.rigid,
+            rotate: self.rotate,
+        }
+    }
+
+    /// Enable rotational integration and compute the initial forces, virials, and torques.
     ///
     /// # Errors
     ///
     /// Returns an error if rotation is enabled but the model has no rotational degrees of freedom.
     #[inline]
-    pub fn with_thermostat_and_delta_t(
-        mut model: Model<B, S, X, C, H>,
-        thermostat: T,
-        delta_t: f64,
-        rotate: bool,
-    ) -> anyhow::Result<Self> {
-        let integrator = ConstantVolume::builder(delta_t)
-            .thermostat(thermostat)
-            .build();
+    pub fn with_rotation(mut self) -> anyhow::Result<Self>
+    where
+        Microstate<B, S, X, C>:
+            RotationalKineticEnergy<B, S> + UpdateNetForceVirialAndTorque<Rigid<H>>,
+    {
+        let microstate = &mut self.model.microstate;
+        anyhow::ensure!(
+            microstate.rotational_kinetic_energy().1 > 0,
+            "rotational integration requires at least one rotational degree of freedom"
+        );
+        microstate.update_net_force_virial_and_torque(&self.rigid);
+        self.rotate = true;
 
-        let rigid = Rigid(model.hamiltonian.clone());
-        if rotate {
-            anyhow::ensure!(
-                model.microstate.rotational_kinetic_energy().1 > 0,
-                "rotational integration requires at least one rotational degree of freedom"
-            );
-            model.microstate.update_net_force_virial_and_torque(&rigid);
-        }
-
-        Ok(Self {
-            model,
-            integrator,
-            rigid,
-            rotate,
-        })
+        Ok(self)
     }
 }
 

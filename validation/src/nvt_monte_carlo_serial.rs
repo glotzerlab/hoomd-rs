@@ -32,17 +32,24 @@ pub struct NvtMonteCarloSerial<B, S, X, C, H, V, R> {
 }
 
 impl<B: Orientation<Rotation = R>, S, X, C, H, V, R> NvtMonteCarloSerial<B, S, X, C, H, V, R> {
-    /// Construct a serial NVT Monte Carlo simulation with optional rotation moves.
+    /// Construct a translation-only serial NVT Monte Carlo simulation.
     #[inline]
-    pub fn new(model: Model<B, S, X, C, H>, rotate: bool) -> Self {
+    pub fn new(model: Model<B, S, X, C, H>) -> Self {
         Self {
             model,
             translate_sweep: Sweep(Translate::with_maximum_distance(INITIAL_MAXIMUM_DISTANCE)),
             translate_tune_count: Count::default(),
-            rotate_sweep: rotate
-                .then(|| Sweep(Rotate::with_maximum_rotation(INITIAL_MAXIMUM_ROTATION))),
+            rotate_sweep: None,
             rotate_tune_count: Count::default(),
         }
+    }
+
+    /// Enable rotation trial moves in addition to translation.
+    #[inline]
+    pub fn with_rotation(mut self) -> Self {
+        self.rotate_sweep
+            .get_or_insert_with(|| Sweep(Rotate::with_maximum_rotation(INITIAL_MAXIMUM_ROTATION)));
+        self
     }
 }
 
