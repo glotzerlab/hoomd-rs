@@ -35,6 +35,29 @@ pub use nvt_monte_carlo::NvtMonteCarlo;
 mod simulate;
 pub use simulate::simulate_one;
 
+/// Name of the `populate-workspace` subcommand.
+const POPULATE_WORKSPACE: &str = "populate-workspace";
+
+/// The model and protocol that an action subcommand executes.
+pub struct Action<'a> {
+    /// The simulation model (the binary name).
+    pub model: &'a str,
+    /// The simulation protocol (the subcommand name).
+    pub protocol: &'a str,
+}
+
+/// List the protocols that a model's command line interface implements.
+///
+/// Every subcommand other than `populate-workspace` (and `help`) is a protocol.
+#[inline]
+pub fn protocols(command: &clap::Command) -> Vec<String> {
+    command
+        .get_subcommands()
+        .map(|subcommand| subcommand.get_name().to_string())
+        .filter(|name| name != POPULATE_WORKSPACE && name != "help")
+        .collect()
+}
+
 /// Command line options for the `populate-workspace` subcommand.
 #[derive(clap::Args)]
 pub struct PopulateOptions {

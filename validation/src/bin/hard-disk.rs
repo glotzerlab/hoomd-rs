@@ -2,7 +2,7 @@
 
 use anyhow::anyhow;
 use std::path::{Path, PathBuf};
-use clap::{Parser, Subcommand};
+use clap::{CommandFactory, FromArgMatches, Parser, Subcommand};
 use clap_verbosity_flag::{InfoLevel, Verbosity, log::LevelFilter};
 use log::info;
 
@@ -17,7 +17,7 @@ use hoomd_microstate::{
 use hoomd_spatial::VecCell;
 use hoomd_vector::{Angle, Cartesian};
 use hoomd_workspace::Entry;
-use validation::{INITIAL_MAXIMUM_DISTANCE, INITIALIZE_STATUS_UPDATE_STEPS, INITIALIZE_TUNE_EVERY_STEPS, MAX_INITIALIZATION_STEPS, Model, NvtMonteCarlo, PopulateOptions, StatePoint, simulate_one};
+use validation::{Action, INITIAL_MAXIMUM_DISTANCE, INITIALIZE_STATUS_UPDATE_STEPS, INITIALIZE_TUNE_EVERY_STEPS, MAX_INITIALIZATION_STEPS, Model, NvtMonteCarlo, PopulateOptions, StatePoint, protocols, simulate_one};
 
 /// Hard disk sites are points in 2D.
 type SiteProperties = Point<Cartesian<2>>;
@@ -61,7 +61,13 @@ enum Commands {
 }
 
 fn main() -> anyhow::Result<()> {
-    let options = Cli::parse();
+    let command = Cli::command();
+    let matches = command.clone().get_matches();
+    let options = Cli::from_arg_matches(&matches).unwrap_or_else(|error| error.exit());
+    let action = Action {
+        model: env!("CARGO_BIN_NAME"),
+        protocol: matches.subcommand_name().unwrap_or_default(),
+    };
 
     let log_level = match options.verbose.log_level_filter() {
         LevelFilter::Off => "off",
@@ -78,28 +84,28 @@ fn main() -> anyhow::Result<()> {
         .init();
 
     match &options.command {
-        Commands::PopulateWorkspace(populate_options) => populate_workspace(populate_options)?,
-        Commands::NvtMc{ directory } => nvt_mc(directory)?,
+        Commands::PopulateWorkspace(populate_options) => {
+            populate_workspace(populate_options, &protocols(&command))?;
+        }
+        Commands::NvtMc{ directory } => nvt_mc(directory, &action)?,
     }
 
     Ok(())
 }
 
 /// Write the state points that this model validates.
-fn populate_workspace(options: &PopulateOptions) -> anyhow::Result<()> {
+fn populate_workspace(options: &PopulateOptions, protocols: &[String]) -> anyhow::Result<()> {
     info!("Populating the workspace...");
-
-    let model = "hard-disk".to_string();
 
     // The reference state point is from:
     // http://dx.doi.org/10.1016/j.jcp.2013.07.023
 
-    for protocol in ["nvt-mc"] {
+    for protocol in protocols {
         for parallel in options.parallel_modes() {
             for replicate in 0..options.replicates {
                 let state_point = StatePoint {
-                    model: model.clone(),
-                    protocol: protocol.to_string(),
+                    model: env!("CARGO_BIN_NAME").to_string(),
+                    protocol: protocol.clone(),
                     density: 0.888_721_202_225_143_5, // packing fraction 0.698
                     pressure: 9.17079,
                     temperature: 1.0,
@@ -217,9 +223,10 @@ fn prepare(state_point: &StatePoint)
 }
 
 /// Run NVT Monte Carlo simulations in the directory.
-fn nvt_mc(directory: &Path) -> anyhow::Result<()> {
+fn nvt_mc(directory: &Path, action: &Action) -> anyhow::Result<()> {
     simulate_one(
         directory,
+        action,
         prepare,
         |model, state_point| {
             let body_interaction_range = HAMILTONIAN.maximum_interaction_range().try_into()?;

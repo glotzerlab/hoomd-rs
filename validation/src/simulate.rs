@@ -13,7 +13,7 @@ use log::{debug, info};
 use parquet_derive::ParquetRecordWriter;
 use serde::{Serialize, de::DeserializeOwned};
 
-use crate::{Model, ValidationSimulation, StatePoint};
+use crate::{Action, Model, ValidationSimulation, StatePoint};
 
 /// File name for save/restart
 const SIMULATION_FILE: &str = "simulation.postcard";
@@ -30,10 +30,29 @@ const WALL_TIME_BUFFER: f64 = 300.0;
 /// Load the simulation saved in `directory`, or construct a new one from its state point.
 ///
 /// The returned flag is `true` when the simulation was newly constructed.
+///
+/// # Errors
+///
+/// Returns an error when the state point's model and protocol do not match `action`.
 fn get_simulation<M: DeserializeOwned>(
     directory: &Path,
+    action: &Action,
     new_simulation: impl FnOnce(&StatePoint) -> anyhow::Result<M>,
 ) -> anyhow::Result<(M, bool)> {
+    let state_point: StatePoint = hoomd_workspace::state_point(directory)
+        .context("could not read state point")?
+        .ok_or(anyhow!("state point not found"))?;
+    if state_point.model != action.model || state_point.protocol != action.protocol {
+        return Err(anyhow!(
+            "`{}` is a {}/{} state point, not {}/{}",
+            directory.display(),
+            state_point.model,
+            state_point.protocol,
+            action.model,
+            action.protocol,
+        ));
+    }
+
     let model_file: PathBuf = [Path::new("workspace"), directory, Path::new(SIMULATION_FILE)]
         .iter()
         .collect();
@@ -48,9 +67,6 @@ fn get_simulation<M: DeserializeOwned>(
         Err(error) => match error.kind() {
             io::ErrorKind::NotFound => {
                 debug!("Constructing a new simulation model.");
-                let state_point: StatePoint = hoomd_workspace::state_point(directory)
-                    .context("could not read state point")?
-                    .ok_or(anyhow!("state point not found"))?;
                 Ok((new_simulation(&state_point)?, true))
             }
             _ => Err(error).with_context(|| format!("Could not read `{SIMULATION_FILE}`")),
@@ -88,6 +104,7 @@ struct LogRecord {
 /// Execute one validation simulation
 ///
 /// - `directory`: The workspace directory to execute
+/// - `action`: The model and protocol to execute. The directory's state point must match.
 /// - `new_model`: Method that constructs a new model when there is no restart file in the
 ///   directory.
 /// - `new_simulation`: Method that constructs the protocol from a newly prepared model
@@ -97,11 +114,12 @@ struct LogRecord {
 ///
 /// # Errors
 ///
-/// Returns an error when model preparation, protocol construction, file I/O, or
-/// `Simulation::advance` fails.
+/// Returns an error when the state point does not match `action`, or when model
+/// preparation, protocol construction, file I/O, or `Simulation::advance` fails.
 #[inline]
 pub fn simulate_one<M, B, S, X, C, H>(
     directory: &Path,
+    action: &Action,
     new_model: impl FnOnce(&StatePoint) -> anyhow::Result<Model<B, S, X, C, H>>,
     new_simulation: impl FnOnce(Model<B, S, X, C, H>, &StatePoint) -> anyhow::Result<M>,
     mut measure_pressure: impl FnMut(&mut M) -> Option<f64>,
@@ -114,7 +132,7 @@ where
     HoomdGsdFile: AppendMicrostate<B, S, X, C>,
 {
     let start = Instant::now();
-    let (mut simulation, is_new) = get_simulation(directory, |state_point| {
+    let (mut simulation, is_new) = get_simulation(directory, action, |state_point| {
         new_simulation(new_model(state_point)?, state_point)
     })
     .with_context(|| format!("error initializing model in `{}`", directory.display()))?;

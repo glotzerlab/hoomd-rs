@@ -11,7 +11,7 @@ use hoomd_simulation::macrostate::IsothermalIsobaric;
 use hoomd_utility::{positive_real, valid::PositiveReal};
 use serde::{Serialize, de::DeserializeOwned};
 use std::path::{Path, PathBuf};
-use clap::{Parser, Subcommand};
+use clap::{CommandFactory, FromArgMatches, Parser, Subcommand};
 use clap_verbosity_flag::{InfoLevel, Verbosity, log::LevelFilter};
 use log::info;
 
@@ -27,10 +27,10 @@ use hoomd_spatial::VecCell;
 use hoomd_vector::{Cartesian, Versor};
 use hoomd_workspace::Entry;
 use validation::{
-    ConstantVolumeMolecularDynamics, INITIAL_MAXIMUM_DISTANCE, INITIALIZE_STATUS_UPDATE_STEPS,
+    Action, ConstantVolumeMolecularDynamics, INITIAL_MAXIMUM_DISTANCE, INITIALIZE_STATUS_UPDATE_STEPS,
     INITIALIZE_TUNE_EVERY_STEPS, MAX_INITIALIZATION_STEPS, Model, NvtMonteCarlo, PopulateOptions,
     StatePoint,
-    ThermostatEnergy, simulate_one,
+    ThermostatEnergy, protocols, simulate_one,
 };
 
 /// Lennard-Jones sites are points in 3D.
@@ -101,7 +101,13 @@ enum Commands {
 }
 
 fn main() -> anyhow::Result<()> {
-    let options = Cli::parse();
+    let command = Cli::command();
+    let matches = command.clone().get_matches();
+    let options = Cli::from_arg_matches(&matches).unwrap_or_else(|error| error.exit());
+    let action = Action {
+        model: env!("CARGO_BIN_NAME"),
+        protocol: matches.subcommand_name().unwrap_or_default(),
+    };
 
     let log_level = match options.verbose.log_level_filter() {
         LevelFilter::Off => "off",
@@ -118,39 +124,33 @@ fn main() -> anyhow::Result<()> {
         .init();
 
     match &options.command {
-        Commands::PopulateWorkspace(populate_options) => populate_workspace(populate_options)?,
-        Commands::NvtMc{ directory } => nvt_mc(directory)?,
-        Commands::NvtMdBussi { directory } => md(directory, Bussi::default)?,
+        Commands::PopulateWorkspace(populate_options) => {
+            populate_workspace(populate_options, &protocols(&command))?;
+        }
+        Commands::NvtMc{ directory } => nvt_mc(directory, &action)?,
+        Commands::NvtMdBussi { directory } => md(directory, &action, Bussi::default)?,
         Commands::NvtMdMttk { directory } => {
-            md(directory, || MartynaTuckermanTobiasKlein::zero(THERMOSTAT_TAU))?;
+            md(directory, &action, || MartynaTuckermanTobiasKlein::zero(THERMOSTAT_TAU))?;
         }
         Commands::NvtMdNhc { directory } => {
-            md(directory, || NoséHooverChain::<3>::zero(THERMOSTAT_TAU))?;
+            md(directory, &action, || NoséHooverChain::<3>::zero(THERMOSTAT_TAU))?;
         }
-        Commands::NveMd { directory } => md(directory, || NoThermostat)?,
+        Commands::NveMd { directory } => md(directory, &action, || NoThermostat)?,
     }
 
     Ok(())
 }
 
 /// Write the state points that this model validates.
-fn populate_workspace(options: &PopulateOptions) -> anyhow::Result<()> {
+fn populate_workspace(options: &PopulateOptions, protocols: &[String]) -> anyhow::Result<()> {
     info!("Populating the workspace...");
 
-    let model = "lj-cube-fluid".to_string();
-
-    for protocol in [
-        "nvt-mc",
-        "nvt-md-bussi",
-        "nvt-md-mttk",
-        "nvt-md-nhc",
-        "nve-md",
-    ] {
+    for protocol in protocols {
         for parallel in options.parallel_modes() {
             for replicate in 0..options.replicates {
                 let state_point = StatePoint {
-                    model: model.clone(),
-                    protocol: protocol.to_string(),
+                    model: env!("CARGO_BIN_NAME").to_string(),
+                    protocol: protocol.clone(),
                     density: 0.04,
                     pressure: 0.106_760_246_368_239_18,
                     temperature: 1.5,
@@ -265,9 +265,10 @@ fn prepare(state_point: &StatePoint) -> anyhow::Result<LennardJonesModel> {
 }
 
 /// Run NVT Monte Carlo simulations in the directory.
-fn nvt_mc(directory: &Path) -> anyhow::Result<()> {
+fn nvt_mc(directory: &Path, action: &Action) -> anyhow::Result<()> {
     simulate_one(
         directory,
+        action,
         prepare,
         |model, state_point| {
             // Sites are at the cube vertices, up to sqrt(3)/2 from the body position.
@@ -290,12 +291,13 @@ fn mc_pressure(model: &mut LennardJonesModel) -> f64 {
 }
 
 /// Run constant-volume molecular dynamics in the directory.
-fn md<T>(directory: &Path, new_thermostat: impl FnOnce() -> T) -> anyhow::Result<()>
+fn md<T>(directory: &Path, action: &Action, new_thermostat: impl FnOnce() -> T) -> anyhow::Result<()>
 where
     T: Clone + DeserializeOwned + Serialize + Thermostat<IsothermalIsobaric> + ThermostatEnergy,
 {
     simulate_one(
         directory,
+        action,
         prepare,
         |model, _| {
             ConstantVolumeMolecularDynamics::new(model, DELTA_T)
