@@ -5,6 +5,7 @@ use hoomd_mc::{LocalTrial, Translate};
 use hoomd_md::{
     Thermostat, TranslationalKineticEnergy, TranslationalMotion, UpdateNetForceAndVirial,
     method::ConstantVolume,
+    thermostat::{Bussi, MartynaTuckermanTobiasKlein, NoThermostat, NoséHooverChain},
 };
 use hoomd_microstate::{Microstate, SiteKey, Transform, boundary::{GenerateGhosts, Wrap}, property::{Mass, Momentum, NetForce, NetVirial, Position}};
 use hoomd_simulation::{Simulation, macrostate::IsothermalIsobaric};
@@ -13,6 +14,40 @@ use hoomd_vector::{InnerProduct, Outer};
 use serde::{Deserialize, Serialize};
 
 use crate::{DELTA_T, ValidationSimulation, model::Model};
+
+/// Helper trait to allow logging the thermostat energy.
+pub trait ThermostatEnergy {
+    /// Return the thermostat energy when it is defined.
+    fn thermostat_energy(&self) -> Option<f64>;
+}
+
+impl ThermostatEnergy for Bussi {
+    #[inline]
+    fn thermostat_energy(&self) -> Option<f64> {
+        Some(self.energy())
+    }
+}
+
+impl ThermostatEnergy for MartynaTuckermanTobiasKlein {
+    #[inline]
+    fn thermostat_energy(&self) -> Option<f64> {
+        Some(self.energy())
+    }
+}
+
+impl<const N: usize> ThermostatEnergy for NoséHooverChain<N> {
+    #[inline]
+    fn thermostat_energy(&self) -> Option<f64> {
+        Some(self.energy())
+    }
+}
+
+impl ThermostatEnergy for NoThermostat {
+    #[inline]
+    fn thermostat_energy(&self) -> Option<f64> {
+        None
+    }
+}
 
 /// Monte Carlo simulations in the NVT ensemble (in serial)
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -27,7 +62,7 @@ pub struct NvtMolecularDynamics<T, B, S, X, C, H> {
 
 impl<T, B, S, X, C, H> ValidationSimulation<B, S, X, C, H> for NvtMolecularDynamics<T, B, S, X, C, H>
 where
-    T: Clone + Default,
+    T: Clone + Default + ThermostatEnergy,
     H: Clone,
     Microstate<B, S, X, C>: TranslationalKineticEnergy<B, S>,
 {
@@ -54,6 +89,16 @@ where
     #[inline]
     fn translational_kinetic_energy(&self) -> Option<(f64, usize)> {
         Some(self.model.microstate.translational_kinetic_energy())
+    }
+
+    #[inline]
+    fn translational_thermostat_energy(&self) -> Option<f64> {
+        self.integrator.translational_thermostat().thermostat_energy()
+    }
+
+    #[inline]
+    fn rotational_thermostat_energy(&self) -> Option<f64> {
+        self.integrator.rotational_thermostat().thermostat_energy()
     }
 }
 

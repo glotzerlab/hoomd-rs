@@ -27,7 +27,7 @@ mod state_point;
 pub use state_point::StatePoint;
 
 mod nvt_molecular_dynamics;
-pub use nvt_molecular_dynamics::NvtMolecularDynamics;
+pub use nvt_molecular_dynamics::{NvtMolecularDynamics, ThermostatEnergy};
 
 mod nvt_monte_carlo_serial;
 pub use nvt_monte_carlo_serial::NvtMonteCarloSerial;
@@ -55,6 +55,22 @@ pub trait ValidationSimulation<B, S, X, C, H> {
     /// `None` when translational kinetic energy is not present in the simulation model.
     #[inline]
     fn rotational_kinetic_energy(&self) -> Option<(f64, usize)> {
+        None
+    }
+
+    /// Energy of the translational thermostat used by the simulation.
+    ///
+    /// `None` when the simulation protocol doesn't have a translational thermostat energy.
+    #[inline]
+    fn translational_thermostat_energy(&self) -> Option<f64> {
+        None
+    }
+
+    /// Energy of the rotational thermostat used by the simulation.
+    ///
+    /// `None` when the simulation protocol doesn't have a rotational thermostat energy.
+    #[inline]
+    fn rotational_thermostat_energy(&self) -> Option<f64> {
         None
     }
 }

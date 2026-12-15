@@ -77,6 +77,10 @@ struct LogRecord {
     rotational_kinetic_energy: Option<f64>,
     /// Rotational degrees of freedom, when applicable
     rotational_degrees_of_freedom: Option<usize>,
+    /// Energy of the translational thermostats used by the simulation, when available
+    translational_thermostat_energy: Option<f64>,
+    /// Energy of the rotational thermostats used by the simulation, when available
+    rotational_thermostat_energy: Option<f64>,
 }
 
 /// Execute one validation simulation
@@ -162,6 +166,8 @@ HoomdGsdFile: AppendMicrostate<B, S, X, C>,
                 translational_degrees_of_freedom,
                 rotational_kinetic_energy,
                 rotational_degrees_of_freedom,
+                translational_thermostat_energy: simulation.translational_thermostat_energy(),
+                rotational_thermostat_energy: simulation.rotational_thermostat_energy(),
             };
 
             parquet_logger
