@@ -123,6 +123,8 @@
 //!
 //! Use [`IsotropicVirialPressure`] to compute the instantaneous pressure using
 //! the most recent net virials stored in the microstate.
+//! [`IsotropicVirialPressureWithKineticEnergy`] does the same with a given
+//! kinetic energy (e.g. in Monte Carlo simulations).
 //!
 //! As with the modifies, the compute traits are implemented for [`Microstate`].
 
@@ -135,8 +137,8 @@ pub mod thermostat;
 
 mod compute;
 pub use compute::{
-    IsotropicVirialPressure, RotationalKineticEnergy, TranslationalKineticEnergy,
-    isotropic_virial_pressure_with_kinetic_energy,
+    IsotropicVirialPressure, IsotropicVirialPressureWithKineticEnergy, RotationalKineticEnergy,
+    TranslationalKineticEnergy,
 };
 
 mod modify;

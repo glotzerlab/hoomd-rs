@@ -8,7 +8,6 @@ use hoomd_microstate::{Body, Tagged};
 mod isotropic_virial_pressure;
 mod rotational_kinetic_energy;
 mod translational_kinetic_energy;
-pub use isotropic_virial_pressure::isotropic_virial_pressure_with_kinetic_energy;
 
 /// Compute the translational kinetic energy of bodies in a microstate.
 ///
@@ -146,6 +145,65 @@ pub trait TranslationalKineticEnergy<B, S> {
 pub trait IsotropicVirialPressure {
     /// Compute the isotropic virial pressure over all bodies in the microstate.
     fn isotropic_virial_pressure(&self) -> f64;
+}
+
+/// Compute the isotropic pressure of a microstate from the net virial and a given kinetic energy.
+///
+/// ```math
+/// P = \frac{2K + \sum_i \operatorname{tr}(\mathbf{W}_i)}{D V}
+/// ```
+/// where $`K`$ is the supplied `kinetic_energy`, $`\mathbf{W}_i`$ is the net virial of
+/// body $`i`$, $`D`$ is the spatial dimension, and $`V`$ is the volume of the simulation
+/// boundary.
+///
+/// Unlike [`IsotropicVirialPressure`], `IsotropicVirialPressureWithKineticEnergy` ignores
+/// any body momenta and does not require the body type to implement `Momentum`.
+/// Use it to compute the virial pressure in Monte Carlo simulations, where the
+/// kinetic energy is given by the equipartition theorem: $`K = \frac{D}{2} N kT`$.
+///
+/// The net virial used is the most recent one computed by
+/// [`UpdateNetForceAndVirial`] or [`UpdateNetForceVirialAndTorque`].
+///
+/// [`UpdateNetForceAndVirial`]: crate::UpdateNetForceAndVirial
+/// [`UpdateNetForceVirialAndTorque`]: crate::UpdateNetForceVirialAndTorque
+///
+/// # Example
+///
+/// ```
+/// use hoomd_geometry::shape::Rectangle;
+/// use hoomd_linear_algebra::matrix::Matrix;
+/// use hoomd_md::IsotropicVirialPressureWithKineticEnergy;
+/// use hoomd_microstate::{
+///     Body, Microstate,
+///     boundary::Closed,
+///     property::{DynamicPoint, Point},
+/// };
+///
+/// # fn main() -> Result<(), Box<dyn std::error::Error>> {
+/// let mut microstate = Microstate::builder()
+///     .boundary(Closed(Rectangle::with_equal_edges(4.0.try_into()?)))
+///     .bodies([Body::single_site(DynamicPoint::default(), Point::default())])
+///     .try_build()?;
+/// microstate.set_body_net_virial(
+///     0,
+///     Matrix {
+///         rows: [[1.0, 0.0], [0.0, 1.0]],
+///     },
+/// );
+///
+/// let kinetic_energy = 1.0;
+/// assert_eq!(
+///     microstate
+///         .isotropic_virial_pressure_with_kinetic_energy(kinetic_energy),
+///     4.0 / 32.0
+/// );
+/// # Ok(())
+/// # }
+/// ```
+pub trait IsotropicVirialPressureWithKineticEnergy {
+    /// Compute the isotropic virial pressure over all bodies with the given total
+    /// translational kinetic energy.
+    fn isotropic_virial_pressure_with_kinetic_energy(&self, kinetic_energy: f64) -> f64;
 }
 
 /// Compute the rotational kinetic energy of bodies in a microstate.

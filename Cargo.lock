@@ -7418,7 +7418,6 @@ dependencies = [
  "hoomd-geometry",
  "hoomd-gsd",
  "hoomd-interaction",
- "hoomd-linear-algebra",
  "hoomd-mc",
  "hoomd-md",
  "hoomd-microstate",

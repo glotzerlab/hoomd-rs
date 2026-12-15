@@ -6,17 +6,17 @@
 use hoomd_geometry::Volume;
 use hoomd_gsd::hoomd::HoomdGsdFile;
 use hoomd_interaction::{Rigid, TotalEnergy};
-use hoomd_linear_algebra::matrix::Matrix;
 use hoomd_mc::Cover;
 use hoomd_md::{
-    IsotropicVirialPressure, RotationalKineticEnergy, UpdateNetForceAndVirial,
-    UpdateNetForceVirialAndTorque, isotropic_virial_pressure_with_kinetic_energy,
+    IsotropicVirialPressure, IsotropicVirialPressureWithKineticEnergy, RotationalKineticEnergy,
+    UpdateNetForceAndVirial, UpdateNetForceVirialAndTorque,
 };
 use hoomd_microstate::{
     AppendMicrostate, Microstate,
-    property::{NetVirial, Orientation, Position},
+    property::{Orientation, Position},
 };
 use hoomd_simulation::Simulation;
+use hoomd_vector::Vector;
 use serde::{Serialize, de::DeserializeOwned};
 
 use crate::{
@@ -139,21 +139,18 @@ where
 ///
 /// Use the ideal gas translational kinetic energy at the macrostate temperature.
 #[inline]
-pub fn mc_virial_pressure<const N: usize, B, S, X, C, H>(
-    model: &mut Model<B, S, X, C, H>,
-) -> Option<f64>
+pub fn mc_virial_pressure<V, B, S, X, C, H>(model: &mut Model<B, S, X, C, H>) -> Option<f64>
 where
-    B: NetVirial<NetVirial = Matrix<N, N>>,
-    C: Volume,
+    B: Position<Position = V>,
+    V: Vector,
     H: Clone,
-    Microstate<B, S, X, C>: UpdateNetForceAndVirial<Rigid<H>>,
+    Microstate<B, S, X, C>:
+        IsotropicVirialPressureWithKineticEnergy + UpdateNetForceAndVirial<Rigid<H>>,
 {
     let microstate = &mut model.microstate;
-    let kinetic_energy =
-        N as f64 / 2.0 * microstate.bodies().len() as f64 * model.macrostate.temperature;
+    let kinetic_energy = V::n_dimensions() as f64 / 2.0
+        * microstate.bodies().len() as f64
+        * model.macrostate.temperature;
     microstate.update_net_force_and_virial(&Rigid(model.hamiltonian.clone()));
-    Some(isotropic_virial_pressure_with_kinetic_energy(
-        microstate,
-        kinetic_energy,
-    ))
+    Some(microstate.isotropic_virial_pressure_with_kinetic_energy(kinetic_energy))
 }
