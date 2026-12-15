@@ -31,7 +31,7 @@ use hoomd_vector::{Cartesian, Versor};
 use hoomd_workspace::Entry;
 use validation::{
     ConstantVolumeMolecularDynamics, INITIAL_MAXIMUM_DISTANCE, INITIALIZE_STATUS_UPDATE_STEPS,
-    INITIALIZE_TUNE_EVERY_STEPS, MAX_INITIALIZATION_STEPS, Model, NvtMonteCarloSerial, StatePoint,
+    INITIALIZE_TUNE_EVERY_STEPS, MAX_INITIALIZATION_STEPS, Model, NvtMonteCarlo, StatePoint,
     ThermostatEnergy, simulate_one,
 };
 
@@ -276,7 +276,7 @@ fn nvt_mc(directory: &Path) -> anyhow::Result<()> {
     simulate_one(
         directory,
         prepare,
-        |model| Ok(NvtMonteCarloSerial::new(model)),
+        |model| Ok(NvtMonteCarlo::new(model)),
         |simulation| Some(mc_pressure(&mut simulation.model)),
         TOTAL_STEPS,
     )

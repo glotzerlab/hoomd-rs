@@ -18,7 +18,7 @@ use crate::{
 
 /// Monte Carlo simulations in the NVT ensemble (in serial)
 #[derive(Clone, Debug, Serialize, Deserialize)]
-pub struct NvtMonteCarloSerial<B, S, X, C, H, V, R> {
+pub struct NvtMonteCarlo<B, S, X, C, H, V, R> {
     /// The simulation model
     pub model: Model<B, S, X, C, H>,
     /// Applies translation moves
@@ -31,7 +31,7 @@ pub struct NvtMonteCarloSerial<B, S, X, C, H, V, R> {
     rotate_tune_count: Count,
 }
 
-impl<B: Orientation<Rotation = R>, S, X, C, H, V, R> NvtMonteCarloSerial<B, S, X, C, H, V, R> {
+impl<B: Orientation<Rotation = R>, S, X, C, H, V, R> NvtMonteCarlo<B, S, X, C, H, V, R> {
     /// Construct a translation-only serial NVT Monte Carlo simulation.
     #[inline]
     pub fn new(model: Model<B, S, X, C, H>) -> Self {
@@ -62,7 +62,7 @@ fn tune_move_size(trial: &mut impl Adjust, count: &mut Count, options: &TuneOpti
 }
 
 impl<B, S, X, C, H, V, R> ValidationSimulation<B, S, X, C, H>
-    for NvtMonteCarloSerial<B, S, X, C, H, V, R>
+    for NvtMonteCarlo<B, S, X, C, H, V, R>
 {
     #[inline]
     fn model(&self) -> &Model<B, S, X, C, H> {
@@ -70,7 +70,7 @@ impl<B, S, X, C, H, V, R> ValidationSimulation<B, S, X, C, H>
     }
 }
 
-impl<B, S, X, C, H, V, R> Simulation for NvtMonteCarloSerial<B, S, X, C, H, V, R>
+impl<B, S, X, C, H, V, R> Simulation for NvtMonteCarlo<B, S, X, C, H, V, R>
 where
     V: Copy,
     B: Copy + Default + Transform<S> + Position<Position = V>,

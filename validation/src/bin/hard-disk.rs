@@ -17,7 +17,7 @@ use hoomd_microstate::{
 use hoomd_spatial::VecCell;
 use hoomd_vector::{Angle, Cartesian};
 use hoomd_workspace::Entry;
-use validation::{INITIAL_MAXIMUM_DISTANCE, INITIALIZE_STATUS_UPDATE_STEPS, INITIALIZE_TUNE_EVERY_STEPS, MAX_INITIALIZATION_STEPS, Model, NvtMonteCarloSerial, StatePoint, simulate_one};
+use validation::{INITIAL_MAXIMUM_DISTANCE, INITIALIZE_STATUS_UPDATE_STEPS, INITIALIZE_TUNE_EVERY_STEPS, MAX_INITIALIZATION_STEPS, Model, NvtMonteCarlo, StatePoint, simulate_one};
 
 /// Hard disk sites are points in 2D.
 type SiteProperties = Point<Cartesian<2>>;
@@ -221,7 +221,7 @@ fn nvt_mc(directory: &Path) -> anyhow::Result<()> {
     simulate_one(
         directory,
         prepare,
-        |model| Ok(NvtMonteCarloSerial::new(model)),
+        |model| Ok(NvtMonteCarlo::new(model)),
         |_| None,
         TOTAL_STEPS,
     )
