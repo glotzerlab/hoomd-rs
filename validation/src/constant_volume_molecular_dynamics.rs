@@ -52,11 +52,11 @@ impl ThermostatEnergy for NoThermostat {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct ConstantVolumeMolecularDynamics<T, B, S, X, C, H> {
     /// The simulation model
-    pub model: Model<B, S, X, C, H>,
+    model: Model<B, S, X, C, H>,
     /// Integrates the enabled degrees of freedom
-    pub integrator: ConstantVolume<T>,
+    integrator: ConstantVolume<T>,
     /// Rigid interaction model
-    pub rigid: Rigid<H>,
+    rigid: Rigid<H>,
     /// Whether to integrate rotational degrees of freedom
     rotate: bool,
 }
@@ -126,6 +126,11 @@ where
     #[inline]
     fn model(&self) -> &Model<B, S, X, C, H> {
         &self.model
+    }
+
+    #[inline]
+    fn model_mut(&mut self) -> &mut Model<B, S, X, C, H> {
+        &mut self.model
     }
 
     #[inline]

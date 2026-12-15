@@ -91,7 +91,7 @@ impl<L, K, B, S> McSweep<L, K, B, S> {
 ))]
 pub struct NvtMonteCarlo<B, S, X, C, H, V, R, K> {
     /// The simulation model
-    pub model: Model<B, S, X, C, H>,
+    model: Model<B, S, X, C, H>,
     /// Applies translation moves
     translate_sweep: McSweep<Translate<V>, K, B, S>,
     /// Count the translation moves for tuning
@@ -157,6 +157,11 @@ impl<B, S, X, C, H, V, R, K> ValidationSimulation<B, S, X, C, H>
     #[inline]
     fn model(&self) -> &Model<B, S, X, C, H> {
         &self.model
+    }
+
+    #[inline]
+    fn model_mut(&mut self) -> &mut Model<B, S, X, C, H> {
+        &mut self.model
     }
 }
 

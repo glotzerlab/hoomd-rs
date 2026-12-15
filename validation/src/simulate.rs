@@ -117,15 +117,18 @@ struct LogRecord {
 /// Returns an error when the state point does not match `action`, or when model
 /// preparation, protocol construction, file I/O, or `Simulation::advance` fails.
 #[inline]
-pub fn simulate_one<M, B, S, X, C, H>(
+pub fn simulate_one<M, B, S, X, C, H, NM, NS, MP>(
     directory: &Path,
     action: &Action,
-    new_model: impl FnOnce(&StatePoint) -> anyhow::Result<Model<B, S, X, C, H>>,
-    new_simulation: impl FnOnce(Model<B, S, X, C, H>, &StatePoint) -> anyhow::Result<M>,
-    mut measure_pressure: impl FnMut(&mut M) -> Option<f64>,
+    new_model: NM,
+    new_simulation: NS,
+    mut measure_pressure: MP,
     total_steps: u64,
 ) -> anyhow::Result<()>
 where
+    NM: FnOnce(&StatePoint) -> anyhow::Result<Model<B, S, X, C, H>>,
+    NS: FnOnce(Model<B, S, X, C, H>, &StatePoint) -> anyhow::Result<M>,
+    MP: FnMut(&mut M) -> Option<f64>,
     M: DeserializeOwned + Serialize + ValidationSimulation<B, S, X, C, H> + Simulation,
     C: Volume,
     H: TotalEnergy<Microstate<B, S, X, C>>,

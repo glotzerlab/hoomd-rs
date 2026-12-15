@@ -33,7 +33,7 @@ use validation::{
     Action, ConstantVolumeMolecularDynamics, INITIAL_MAXIMUM_DISTANCE, INITIALIZE_STATUS_UPDATE_STEPS,
     INITIALIZE_TUNE_EVERY_STEPS, MAX_INITIALIZATION_STEPS, Model, NvtMonteCarlo, PopulateOptions,
     StatePoint,
-    ThermostatEnergy, protocols, simulate_one,
+    ThermostatEnergy, ValidationSimulation, protocols, simulate_one,
 };
 
 /// Lennard-Jones sites are points in 3D.
@@ -282,7 +282,7 @@ fn nvt_mc(directory: &Path, action: &Action) -> anyhow::Result<()> {
             let body_interaction_range = HAMILTONIAN.maximum_interaction_range().try_into()?;
             Ok(NvtMonteCarlo::new(model, state_point.parallel.then_some(body_interaction_range)))
         },
-        |simulation| Some(mc_pressure(&mut simulation.model)),
+        |simulation| Some(mc_pressure(simulation.model_mut())),
         TOTAL_STEPS,
     )
 }
@@ -308,7 +308,7 @@ where
             Ok(ConstantVolumeMolecularDynamics::new(model, DELTA_T)
                 .with_thermostat(new_thermostat()))
         },
-        |simulation| Some(simulation.model.microstate.isotropic_virial_pressure()),
+        |simulation| Some(simulation.model().microstate.isotropic_virial_pressure()),
         TOTAL_STEPS,
     )
 }
