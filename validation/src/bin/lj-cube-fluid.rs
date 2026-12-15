@@ -168,7 +168,7 @@ fn populate_workspace(replicates: u32) -> anyhow::Result<()> {
 
 /// Prepare the initial configuration.
 fn prepare(state_point: &StatePoint) -> anyhow::Result<LennardJonesModel> {
-    let cube_verts = [
+    let cube_vertices = [
         Cartesian::from((-0.5, -0.5, -0.5)),
         Cartesian::from((-0.5, -0.5, 0.5)),
         Cartesian::from((-0.5, 0.5, -0.5)),
@@ -200,7 +200,7 @@ fn prepare(state_point: &StatePoint) -> anyhow::Result<LennardJonesModel> {
     let mut translate_sweep = Sweep(translate);
     let distribution = UniformIn {
         boundary: microstate.boundary().clone(),
-        template_sites: cube_verts.iter().map(|&v| Point::new(v)).collect(),
+        template_sites: cube_vertices.iter().map(|&v| Point::new(v)).collect(),
     };
     let mut quick_insert = QuickInsert::new(distribution, state_point.num_bodies);
     let mut count = Count::default();
