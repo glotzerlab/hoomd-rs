@@ -32,7 +32,7 @@ type Hamiltonian = PairwiseCutoff<HardSphere>;
 
 /// The hard disk interaction.
 const HAMILTONIAN: Hamiltonian = PairwiseCutoff(HardSphere { diameter: 1.0 });
-/// The total number of steps to execute
+/// The total number of steps to execute (including preparation)
 const TOTAL_STEPS: u64 = 600_000;
 
 /// Command line options

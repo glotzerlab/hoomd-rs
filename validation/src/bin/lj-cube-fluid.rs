@@ -48,7 +48,7 @@ type LennardJonesModel = Model<BodyProperties, SiteProperties, SpatialData, Boun
 
 /// The Lennard-Jones interaction.
 const HAMILTONIAN: Hamiltonian = PairwiseCutoff(Isotropic { r_cut: 2.5, interaction: Xplor { r_cut: 2.5, r_smooth: 2.0, f: LennardJones { epsilon: 0.25, sigma: 1.0} } });
-/// The total number of steps to execute
+/// The total number of steps to execute (including preparation)
 const TOTAL_STEPS: u64 = 600_000;
 /// Time constant for the MTTK and NHC thermostats.
 const THERMOSTAT_TAU: PositiveReal = positive_real!(0.5);
