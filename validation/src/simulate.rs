@@ -11,7 +11,7 @@ use hoomd_simulation::Simulation;
 use hoomd_utility::data::ParquetLogger;
 use log::{debug, info};
 use parquet_derive::ParquetRecordWriter;
-use serde::{Deserialize, Serialize};
+use serde::{Serialize, de::DeserializeOwned};
 
 use crate::{Model, ValidationSimulation, StatePoint};
 
@@ -26,14 +26,13 @@ const GSD_WRITE_STEPS: u64 = 50_000;
 /// Extra wall time to allow for shutdown
 const WALL_TIME_BUFFER: f64 = 300.0;
 
-/// Load the model saved in `directory`, or construct a new one from its state point.
+/// Load the simulation saved in `directory`, or construct a new one from its state point.
 ///
-/// The returned flag is `true` when the model was newly constructed.
-fn get_simulation<M, F, B, S, X, C, H>(directory: &Path, new_model: F) -> anyhow::Result<(M, bool)>
-where
-F: Fn(&StatePoint) -> anyhow::Result<Model<B, S, X, C, H>>,
-M: for<'a> Deserialize<'a> + ValidationSimulation<B, S, X, C, H>
-{
+/// The returned flag is `true` when the simulation was newly constructed.
+fn get_simulation<M: DeserializeOwned>(
+    directory: &Path,
+    new_simulation: impl FnOnce(&StatePoint) -> anyhow::Result<M>,
+) -> anyhow::Result<(M, bool)> {
     let model_file: PathBuf = [Path::new("workspace"), directory, Path::new(SIMULATION_FILE)]
         .iter()
         .collect();
@@ -51,7 +50,7 @@ M: for<'a> Deserialize<'a> + ValidationSimulation<B, S, X, C, H>
                 let state_point: StatePoint = hoomd_workspace::state_point(directory)
                     .context("could not read state point")?
                     .ok_or(anyhow!("state point not found"))?;
-                Ok((M::new_simulation(new_model(&state_point)?), true))
+                Ok((new_simulation(&state_point)?, true))
             }
             _ => Err(error).with_context(|| format!("Could not read `{SIMULATION_FILE}`")),
         },
@@ -88,23 +87,30 @@ struct LogRecord {
 /// - `directory`: The workspace directory to execute
 /// - `new_model`: Method that constructs a new model when there is no restart file in the
 ///   directory.
-/// - `total_step`: The total number of steps to execute.
+/// - `new_simulation`: Method that constructs the protocol from a newly prepared model.
+/// - `total_steps`: The total number of steps to execute.
 ///
 /// # Errors
 ///
-/// Returns an error when any files cannot be written for `Simulation::advance` fails.
+/// Returns an error when initialization, file I/O, or `Simulation::advance` fails.
 #[inline]
-pub fn simulate_one<M, F, B, S, X, C, H>(directory: &Path, new_model: F, total_steps: u64) -> anyhow::Result<()>
+pub fn simulate_one<M, B, S, X, C, H>(
+    directory: &Path,
+    new_model: impl FnOnce(&StatePoint) -> anyhow::Result<Model<B, S, X, C, H>>,
+    new_simulation: impl FnOnce(Model<B, S, X, C, H>) -> M,
+    total_steps: u64,
+) -> anyhow::Result<()>
 where
-F: Fn(&StatePoint) -> anyhow::Result<Model<B, S, X, C, H>>,
-M: for<'a> Deserialize<'a> + Serialize + ValidationSimulation<B, S, X, C, H> + Simulation,
-C: Volume,
-H: TotalEnergy<Microstate<B, S, X, C>>,
-HoomdGsdFile: AppendMicrostate<B, S, X, C>,
+    M: DeserializeOwned + Serialize + ValidationSimulation<B, S, X, C, H> + Simulation,
+    C: Volume,
+    H: TotalEnergy<Microstate<B, S, X, C>>,
+    HoomdGsdFile: AppendMicrostate<B, S, X, C>,
 {
     let start = Instant::now();
-    let (mut simulation, is_new): (M, bool) = get_simulation(directory, new_model)
-        .with_context(|| format!("error initializing model in `{}`", directory.display()))?;
+    let (mut simulation, is_new) = get_simulation(directory, |state_point| {
+        new_model(state_point).map(new_simulation)
+    })
+    .with_context(|| format!("error initializing model in `{}`", directory.display()))?;
 
     let job_directory: PathBuf = [Path::new("workspace"), directory].iter().collect();
 

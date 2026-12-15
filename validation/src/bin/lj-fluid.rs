@@ -221,10 +221,15 @@ fn prepare(state_point: &StatePoint)
 
 /// Run NVT Monte Carlo simulations in the directory.
 fn nvt_mc(directory: &Path) -> anyhow::Result<()> {
-    simulate_one::<NvtMonteCarloSerial<_, _, _, _, _, _>, _, _, _, _, _, _>(directory, prepare, TOTAL_STEPS)
+    simulate_one(directory, prepare, NvtMonteCarloSerial::new, TOTAL_STEPS)
 }
 
 /// Run NVT molecular dynamics simulations in the directory.
 fn nvt_md_bussi(directory: &Path) -> anyhow::Result<()> {
-    simulate_one::<NvtMolecularDynamics<Bussi, _, _, _, _, _>, _, _, _, _, _, _>(directory, prepare, TOTAL_STEPS)
+    simulate_one(
+        directory,
+        prepare,
+        |model| NvtMolecularDynamics::with_thermostat(model, Bussi::default()),
+        TOTAL_STEPS,
+    )
 }

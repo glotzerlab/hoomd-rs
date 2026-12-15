@@ -37,8 +37,6 @@ pub use simulate::simulate_one;
 
 /// Methods needed for validation simulation models
 pub trait ValidationSimulation<B, S, X, C, H> {
-    /// Construct a new simulation given a model
-    fn new_simulation(model: Model<B, S, X, C, H>) -> Self;
     /// Get the simulation model
     fn model(&self) -> &Model<B, S, X, C, H>;
 

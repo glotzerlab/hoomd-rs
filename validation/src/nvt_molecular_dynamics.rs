@@ -60,27 +60,32 @@ pub struct NvtMolecularDynamics<T, B, S, X, C, H> {
     pub rigid: Rigid<H>,
 }
 
-impl<T, B, S, X, C, H> ValidationSimulation<B, S, X, C, H> for NvtMolecularDynamics<T, B, S, X, C, H>
+impl<T, B, S, X, C, H> NvtMolecularDynamics<T, B, S, X, C, H>
 where
-    T: Clone + Default + ThermostatEnergy,
+    T: Clone,
     H: Clone,
-    Microstate<B, S, X, C>: TranslationalKineticEnergy<B, S>,
 {
+    /// Construct an NVT simulation using the given thermostat.
     #[inline]
-    fn new_simulation(model: Model<B, S, X, C, H>) -> Self {
-        let thermostat = T::default();
+    pub fn with_thermostat(model: Model<B, S, X, C, H>, thermostat: T) -> Self {
         let integrator = ConstantVolume::builder(DELTA_T)
             .thermostat(thermostat)
             .build();
     
         let rigid = Rigid(model.hamiltonian.clone());
-        NvtMolecularDynamics {
+        Self {
             model,
             integrator,
             rigid,
         }
     }
+}
 
+impl<T, B, S, X, C, H> ValidationSimulation<B, S, X, C, H> for NvtMolecularDynamics<T, B, S, X, C, H>
+where
+    T: ThermostatEnergy,
+    Microstate<B, S, X, C>: TranslationalKineticEnergy<B, S>,
+{
     #[inline]
     fn model(&self) -> &Model<B, S, X, C, H> {
         &self.model

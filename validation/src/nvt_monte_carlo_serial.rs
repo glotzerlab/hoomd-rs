@@ -24,6 +24,17 @@ pub struct NvtMonteCarloSerial<B, S, X, C, H, V> {
 
 
 impl<B, S, X, C, H, V> NvtMonteCarloSerial<B, S, X, C, H, V> {
+    /// Construct a serial NVT Monte Carlo simulation
+    #[inline]
+    pub fn new(model: Model<B, S, X, C, H>) -> Self {
+        Self {
+            model,
+            translate_sweep: Sweep(Translate::with_maximum_distance(INITIAL_MAXIMUM_DISTANCE)),
+            translate_log_count: Count::default(),
+            translate_tune_count: Count::default(),
+        }
+    }
+
     /// Adjust the MC move sizes to achieve the target acceptance ratio.
     fn tune_move_sizes(&mut self) {
         let tune_options = TuneOptions::default();
@@ -40,16 +51,6 @@ impl<B, S, X, C, H, V> NvtMonteCarloSerial<B, S, X, C, H, V> {
 }
 
 impl<B, S, X, C, H, V> ValidationSimulation<B, S, X, C, H> for NvtMonteCarloSerial<B, S, X, C, H, V> {
-    #[inline]
-    fn new_simulation(model: Model<B, S, X, C, H>) -> Self {
-        NvtMonteCarloSerial {
-            model,
-            translate_sweep: Sweep(Translate::with_maximum_distance(INITIAL_MAXIMUM_DISTANCE)),
-            translate_log_count: Count::default(),
-            translate_tune_count: Count::default(),
-        }
-    }
-
     #[inline]
     fn model(&self) -> &Model<B, S, X, C, H> {
         &self.model
