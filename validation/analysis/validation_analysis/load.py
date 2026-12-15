@@ -64,20 +64,10 @@ def discover(workspace: Path) -> pl.DataFrame:
             }
         )
 
-    schema = {
-        "job_id": pl.String,
-        "model": pl.String,
-        "protocol": pl.String,
-        "density_set": pl.Float64,
-        "pressure_set": pl.Float64,
-        "temperature": pl.Float64,
-        "num_bodies": pl.Int64,
-        "replicate": pl.Int64,
-        "parallel": pl.Boolean,
-        "status": pl.String,
-        "log_files": pl.List(pl.String),
-    }
-    return pl.DataFrame(rows, schema=schema).with_columns(
+    if not rows:
+        msg = f"No jobs in `{workspace}`."
+        raise RuntimeError(msg)
+    return pl.DataFrame(rows).with_columns(
         mode=pl.when(pl.col("parallel")).then(pl.lit("parallel")).otherwise(pl.lit("serial")),
         group=_group_label(),
     )
@@ -115,14 +105,14 @@ def _read_job_logs(job_id: str, log_files: list[str]) -> pl.DataFrame | None:
 
 def read_logs(jobs: pl.DataFrame) -> pl.DataFrame:
     """Read the logs of all jobs and add the state point and derived columns."""
-    frames = []
-    for job_id, log_files in jobs.select("job_id", "log_files").iter_rows():
-        frame = _read_job_logs(job_id, log_files)
-        if frame is not None:
-            frames.append(frame)
-
+    frames = [
+        frame
+        for job_id, log_files in jobs.select("job_id", "log_files").iter_rows()
+        if (frame := _read_job_logs(job_id, log_files)) is not None
+    ]
     if not frames:
-        return pl.DataFrame()
+        msg = "No readable logs in the workspace."
+        raise RuntimeError(msg)
 
     logs = pl.concat(frames, how="vertical_relaxed")
     state_points = jobs.select("job_id", *STATE_POINT_COLUMNS, "mode", "group")
@@ -157,22 +147,12 @@ def read_logs(jobs: pl.DataFrame) -> pl.DataFrame:
     return logs
 
 
-def _add_log_counts(jobs: pl.DataFrame, logs: pl.DataFrame) -> pl.DataFrame:
-    """Add the number of logged rows and of unreadable segments to each job."""
-    if logs.is_empty():
-        counts = pl.DataFrame(schema={"job_id": pl.String, "log_rows": pl.UInt32})
-    else:
-        counts = logs.group_by("job_id").agg(log_rows=pl.len())
-
+def _add_unreadable_logs(jobs: pl.DataFrame) -> pl.DataFrame:
+    """Add the number of log segments that are still being written to each job."""
     unreadable = [
         sum(not _is_readable(path) for path in log_files) for log_files in jobs["log_files"]
     ]
-
-    return (
-        jobs.with_columns(unreadable_logs=pl.Series(unreadable, dtype=pl.Int64))
-        .join(counts, on="job_id", how="left")
-        .with_columns(pl.col("log_rows").fill_null(0))
-    )
+    return jobs.with_columns(unreadable_logs=pl.Series(unreadable, dtype=pl.Int64))
 
 
 def load(workspace: Path) -> tuple[pl.DataFrame, pl.DataFrame]:
@@ -187,5 +167,4 @@ def load(workspace: Path) -> tuple[pl.DataFrame, pl.DataFrame]:
     - ``equilibrated``: whether the step is in the equilibrated part of the job.
     """
     jobs = discover(Path(workspace))
-    logs = read_logs(jobs)
-    return _add_log_counts(jobs, logs), logs
+    return _add_unreadable_logs(jobs), read_logs(jobs)

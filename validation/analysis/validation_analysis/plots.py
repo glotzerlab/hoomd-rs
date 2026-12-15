@@ -55,7 +55,6 @@ LABELS = {
 }
 HISTOGRAM_BINS = 50
 DOWNSAMPLE_POINTS = 150
-SIGNIFICANT_FIGURES = 6
 
 
 def no_data(message: str = "No data") -> alt.Chart:
@@ -117,28 +116,20 @@ def summary(stats: pl.DataFrame, quantity: str, reference: str | None = None) ->
     return _row_facet(chart, data)
 
 
-def _compact_series(data: pl.DataFrame, value: str) -> tuple[pl.DataFrame, pl.DataFrame]:
-    """Split per-step data into compact rows and a lookup table of job labels.
-
-    Repeating the job labels in every row would dominate the size of the report.
-    """
-    labels = (
-        data.select("job_id", "group", "protocol", "mode", "replicate")
-        .unique("job_id")
-        .sort("job_id")
-        .with_row_index("j")
+def _series(data: pl.DataFrame, value: str, title: str, show_equilibrated: bool) -> alt.Chart:
+    """Lines of ``value`` vs. step for each replicate, one panel per group and protocol."""
+    data = downsample(data).select("group", "protocol", "mode", "replicate", "step", value)
+    lines = (
+        alt.Chart()
+        .mark_line(strokeWidth=0.8)
+        .encode(
+            x=alt.X("step:Q"),
+            y=alt.Y(f"{value}:Q", title=title).scale(zero=False),
+            color=MODE_COLOR,
+            detail="replicate:N",
+            tooltip=["mode:N", "replicate:N", "step:Q", alt.Tooltip(f"{value}:Q", format=".6g")],
+        )
     )
-    rows = (
-        downsample(data)
-        .join(labels.select("job_id", "j"), on="job_id")
-        .select("j", "step", pl.col(value).round_sig_figs(SIGNIFICANT_FIGURES))
-    )
-    return rows, labels.drop("job_id")
-
-
-def _series_facet(
-    lines: alt.Chart, data: pl.DataFrame, labels: pl.DataFrame, show_equilibrated: bool
-) -> alt.FacetChart:
     layers = [lines]
     if show_equilibrated:
         layers.insert(
@@ -152,34 +143,11 @@ def _series_facet(
             .encode(x=alt.X("equilibrated_step:Q", title=None)),
         )
     chart = alt.layer(*layers).properties(width=220, height=140)
-    return (
-        chart.facet(
-            row=alt.Row("group:N", title=None, header=alt.Header(labelAngle=0, labelAlign="left")),
-            column=alt.Column("protocol:N", title=None),
-            data=data,
-        )
-        .transform_lookup(
-            lookup="j",
-            from_=alt.LookupData(
-                data=labels, key="j", fields=["group", "protocol", "mode", "replicate"]
-            ),
-        )
-        .resolve_scale(y="independent")
-    )
-
-
-def _series_lines(value: str, title: str) -> alt.Chart:
-    return (
-        alt.Chart()
-        .mark_line(strokeWidth=0.8)
-        .encode(
-            x=alt.X("step:Q"),
-            y=alt.Y(f"{value}:Q", title=title).scale(zero=False),
-            color=MODE_COLOR,
-            detail="j:N",
-            tooltip=["mode:N", "replicate:N", "step:Q", alt.Tooltip(f"{value}:Q", format=".6g")],
-        )
-    )
+    return chart.facet(
+        row=alt.Row("group:N", title=None, header=alt.Header(labelAngle=0, labelAlign="left")),
+        column=alt.Column("protocol:N", title=None),
+        data=data,
+    ).resolve_scale(y="independent")
 
 
 def time_series(logs: pl.DataFrame, quantity: str) -> alt.Chart:
@@ -189,9 +157,7 @@ def time_series(logs: pl.DataFrame, quantity: str) -> alt.Chart:
         data = data.filter(~pl.col("protocol").str.contains("^(nvt|nve)-"))
     if data.is_empty():
         return no_data(f"No {LABELS.get(quantity, quantity)} data")
-    rows, labels = _compact_series(data, quantity)
-    lines = _series_lines(quantity, LABELS.get(quantity, quantity))
-    return _series_facet(lines, rows, labels, show_equilibrated=True)
+    return _series(data, quantity, LABELS.get(quantity, quantity), show_equilibrated=True)
 
 
 def ke_histograms(logs: pl.DataFrame) -> alt.Chart:
@@ -270,9 +236,7 @@ def energy_conservation(logs: pl.DataFrame) -> alt.Chart:
     data = data.sort("job_id", "step").with_columns(
         delta_e=pl.col("e_total") - pl.col("e_total").first().over("job_id")
     )
-    rows, labels = _compact_series(data, "delta_e")
-    lines = _series_lines("delta_e", "(E - E0) / N")
-    return _series_facet(lines, rows, labels, show_equilibrated=False)
+    return _series(data, "delta_e", "(E - E0) / N", show_equilibrated=False)
 
 
 def performance(rates: pl.DataFrame) -> alt.Chart:

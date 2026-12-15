@@ -49,23 +49,6 @@ def ensemble_stats(means: pl.DataFrame) -> pl.DataFrame:
     )
 
 
-def pooled(stats: pl.DataFrame, by: list[str]) -> pl.DataFrame:
-    """Inverse-variance weighted mean of each quantity over the variants in ``by``.
-
-    Variants without a standard error are excluded.
-    """
-    weight = 1.0 / pl.col("sem") ** 2
-    return (
-        stats.filter(pl.col("sem").is_not_null() & (pl.col("sem") > 0))
-        .group_by(*by, "quantity")
-        .agg(
-            pooled_mean=(weight * pl.col("mean")).sum() / weight.sum(),
-            pooled_sem=1.0 / weight.sum().sqrt(),
-            n_variants=pl.len(),
-        )
-    )
-
-
 def kinetic_energy_moments(logs: pl.DataFrame) -> pl.DataFrame:
     """Mean and variance of the kinetic energy of each job, for each degree of freedom type.
 
