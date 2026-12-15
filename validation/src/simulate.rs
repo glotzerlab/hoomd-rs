@@ -22,8 +22,7 @@ const LOG_WRITE_STEPS: u64 = 1_000;
 /// Steps between info! status updates
 const STATUS_WRITE_STEPS: u64 = 1_000;
 /// Steps between GSD frames
-// const GSD_WRITE_STEPS: u64 = 50_000; // TODO: Restore
-const GSD_WRITE_STEPS: u64 = 100;
+const GSD_WRITE_STEPS: u64 = 50_000;
 
 /// Extra wall time to allow for shutdown
 const WALL_TIME_BUFFER: f64 = 300.0;
