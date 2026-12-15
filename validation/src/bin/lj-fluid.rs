@@ -25,8 +25,11 @@ use hoomd_microstate::{Microstate, SiteKey, boundary::Periodic, property::{Dynam
 use hoomd_spatial::VecCell;
 use hoomd_vector::Cartesian;
 use hoomd_workspace::Entry;
-use validation::ThermostatEnergy;
-use validation::{INITIAL_MAXIMUM_DISTANCE, INITIALIZE_STATUS_UPDATE_STEPS, INITIALIZE_TUNE_EVERY_STEPS, MAX_INITIALIZATION_STEPS, Model, NvtMolecularDynamics, NvtMonteCarloSerial, StatePoint, simulate_one};
+use validation::{
+    ConstantVolumeMolecularDynamics, INITIAL_MAXIMUM_DISTANCE, INITIALIZE_STATUS_UPDATE_STEPS,
+    INITIALIZE_TUNE_EVERY_STEPS, MAX_INITIALIZATION_STEPS, Model, NvtMonteCarloSerial, StatePoint,
+    ThermostatEnergy, simulate_one,
+};
 
 /// Lennard-Jones sites are points in 3D.
 type SiteProperties = Point<Cartesian<3>>;
@@ -290,7 +293,7 @@ where
     simulate_one(
         directory,
         prepare,
-        |model| NvtMolecularDynamics::with_thermostat(model, new_thermostat()),
+        |model| ConstantVolumeMolecularDynamics::with_thermostat(model, new_thermostat()),
         |simulation| Some(simulation.model.microstate.isotropic_virial_pressure()),
         TOTAL_STEPS,
     )

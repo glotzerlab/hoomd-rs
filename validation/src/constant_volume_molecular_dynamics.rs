@@ -51,7 +51,7 @@ impl ThermostatEnergy for NoThermostat {
 
 /// Constant-volume molecular dynamics for NVT and NVE.
 #[derive(Clone, Debug, Serialize, Deserialize)]
-pub struct NvtMolecularDynamics<T, B, S, X, C, H> {
+pub struct ConstantVolumeMolecularDynamics<T, B, S, X, C, H> {
     /// The simulation model
     pub model: Model<B, S, X, C, H>,
     /// Applies translation moves
@@ -60,7 +60,7 @@ pub struct NvtMolecularDynamics<T, B, S, X, C, H> {
     pub rigid: Rigid<H>,
 }
 
-impl<T, B, S, X, C, H> NvtMolecularDynamics<T, B, S, X, C, H>
+impl<T, B, S, X, C, H> ConstantVolumeMolecularDynamics<T, B, S, X, C, H>
 where
     T: Clone,
     H: Clone,
@@ -81,7 +81,8 @@ where
     }
 }
 
-impl<T, B, S, X, C, H> ValidationSimulation<B, S, X, C, H> for NvtMolecularDynamics<T, B, S, X, C, H>
+impl<T, B, S, X, C, H> ValidationSimulation<B, S, X, C, H>
+    for ConstantVolumeMolecularDynamics<T, B, S, X, C, H>
 where
     T: ThermostatEnergy,
     Microstate<B, S, X, C>: TranslationalKineticEnergy<B, S>,
@@ -107,7 +108,8 @@ where
     }
 }
 
-impl<T, B, S, X, C, H, V> Simulation for NvtMolecularDynamics<T, B, S, X, C, H> where
+impl<T, B, S, X, C, H, V> Simulation for ConstantVolumeMolecularDynamics<T, B, S, X, C, H>
+where
     T: Thermostat<IsothermalIsobaric>,
     V: Copy + Default + InnerProduct + Outer + Send,
     V::Tensor: Copy + Send,

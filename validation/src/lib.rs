@@ -26,8 +26,8 @@ pub use model::Model;
 mod state_point;
 pub use state_point::StatePoint;
 
-mod nvt_molecular_dynamics;
-pub use nvt_molecular_dynamics::{NvtMolecularDynamics, ThermostatEnergy};
+mod constant_volume_molecular_dynamics;
+pub use constant_volume_molecular_dynamics::{ConstantVolumeMolecularDynamics, ThermostatEnergy};
 
 mod nvt_monte_carlo_serial;
 pub use nvt_monte_carlo_serial::NvtMonteCarloSerial;
