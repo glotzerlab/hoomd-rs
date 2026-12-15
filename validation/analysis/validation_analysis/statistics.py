@@ -3,7 +3,6 @@
 
 """Compute averages and their uncertainties from the logs."""
 
-import numpy as np
 import polars as pl
 
 from .load import GROUP_COLUMNS, VARIANT_COLUMNS
@@ -12,18 +11,19 @@ from .thresholds import K_SIGMA
 QUANTITIES = ["pressure", "density", "u", "t_trans", "t_rot"]
 """Quantities averaged over the equilibrated portion of each job."""
 
+JOB_COLUMNS = ["job_id", "replicate", *VARIANT_COLUMNS, *GROUP_COLUMNS]
+
 
 def replicate_means(logs: pl.DataFrame) -> pl.DataFrame:
     """Average each quantity over the equilibrated steps of each job.
 
     Returns a long frame with one row per (job, quantity).
     """
-    equilibrated = logs.filter(pl.col("equilibrated"))
-    id_columns = ["job_id", "replicate", *VARIANT_COLUMNS, *GROUP_COLUMNS]
     return (
-        equilibrated.group_by(id_columns)
+        logs.filter(pl.col("equilibrated"))
+        .group_by(JOB_COLUMNS)
         .agg(pl.col(QUANTITIES).mean())
-        .unpivot(index=id_columns, on=QUANTITIES, variable_name="quantity", value_name="value")
+        .unpivot(index=JOB_COLUMNS, on=QUANTITIES, variable_name="quantity", value_name="value")
         .drop_nulls("value")
     )
 
@@ -49,30 +49,33 @@ def ensemble_stats(means: pl.DataFrame) -> pl.DataFrame:
     )
 
 
-def kinetic_energy_moments(logs: pl.DataFrame) -> pl.DataFrame:
-    """Mean and variance of the kinetic energy of each job, for each degree of freedom type.
+def kinetic_energy(logs: pl.DataFrame) -> pl.DataFrame:
+    """Equilibrated kinetic energies with one row per (step, kind).
 
-    Returns one row per (job, kind) with the canonical expectations ``dof * T / 2`` and
-    ``dof * T**2 / 2`` for the mean and variance.
+    ``kind`` is ``translational`` or ``rotational``.
     """
     equilibrated = logs.filter(pl.col("equilibrated"))
-    id_columns = ["job_id", "replicate", *VARIANT_COLUMNS, *GROUP_COLUMNS]
-    frames = []
-    for kind in ["translational", "rotational"]:
-        energy = f"{kind}_kinetic_energy"
-        dof = f"{kind}_degrees_of_freedom"
-        frames.append(
-            equilibrated.filter(pl.col(energy).is_not_null() & (pl.col(dof) > 0))
-            .group_by(id_columns)
-            .agg(
-                ke_mean=pl.col(energy).mean(),
-                ke_variance=pl.col(energy).var(ddof=1),
-                dof=pl.col(dof).first().cast(pl.Float64),
-            )
-            .with_columns(kind=pl.lit(kind))
+    return pl.concat(
+        equilibrated.select(
+            *JOB_COLUMNS,
+            kind=pl.lit(kind),
+            energy=pl.col(f"{kind}_kinetic_energy"),
+            dof=pl.col(f"{kind}_degrees_of_freedom").cast(pl.Float64),
         )
-    return pl.concat(frames).with_columns(
-        expected_variance=pl.col("dof") * pl.col("temperature") ** 2 / 2.0,
+        for kind in ["translational", "rotational"]
+    ).filter(pl.col("energy").is_not_null(), pl.col("dof") > 0)
+
+
+def kinetic_energy_moments(logs: pl.DataFrame) -> pl.DataFrame:
+    """Variance of the kinetic energy of each job, for each kind of degree of freedom.
+
+    Returns one row per (job, kind) with the canonical expectation ``dof * T**2 / 2``.
+    """
+    return (
+        kinetic_energy(logs)
+        .group_by(*JOB_COLUMNS, "kind")
+        .agg(ke_variance=pl.col("energy").var(ddof=1), dof=pl.col("dof").first())
+        .with_columns(expected_variance=pl.col("dof") * pl.col("temperature") ** 2 / 2.0)
     )
 
 
@@ -82,30 +85,18 @@ def drift(logs: pl.DataFrame) -> pl.DataFrame:
     Returns one row per job with the slope (energy per body per step) and the standard
     deviation of the residuals.
     """
-    equilibrated = logs.filter(pl.col("equilibrated") & pl.col("e_total").is_not_null())
-    id_columns = [
-        "job_id",
-        "replicate",
-        *VARIANT_COLUMNS,
-        *GROUP_COLUMNS,
-        "has_thermostat_energy",
-    ]
-    rows = []
-    for key, frame in equilibrated.group_by(id_columns):
-        if frame.height < 3:  # noqa: PLR2004
-            continue
-        step = frame["step"].to_numpy().astype(np.float64)
-        energy = frame["e_total"].to_numpy()
-        slope, intercept = np.polyfit(step, energy, 1)
-        residual = energy - (slope * step + intercept)
-        rows.append(
-            {
-                **dict(zip(id_columns, key, strict=True)),
-                "slope": slope,
-                "fluctuation": float(np.std(residual, ddof=1)),
-            }
+    step = pl.col("step").cast(pl.Float64)
+    energy = pl.col("e_total")
+    covariance = pl.cov(step, energy)
+    return (
+        logs.filter(pl.col("equilibrated"), energy.is_not_null())
+        .group_by(*JOB_COLUMNS, "has_thermostat_energy")
+        .agg(
+            slope=covariance / step.var(),
+            fluctuation=(energy.var() - covariance**2 / step.var()).sqrt(),
         )
-    return pl.DataFrame(rows)
+        .drop_nulls("slope")
+    )
 
 
 def steps_per_second(logs: pl.DataFrame) -> pl.DataFrame:
@@ -120,6 +111,6 @@ def steps_per_second(logs: pl.DataFrame) -> pl.DataFrame:
             d_time=pl.col("wall_time").diff().over("job_id"),
         )
         .filter(pl.col("d_time") > 0)
-        .group_by("job_id", "replicate", *VARIANT_COLUMNS, *GROUP_COLUMNS)
+        .group_by(JOB_COLUMNS)
         .agg(steps_per_second=pl.col("d_step").sum() / pl.col("d_time").sum())
     )

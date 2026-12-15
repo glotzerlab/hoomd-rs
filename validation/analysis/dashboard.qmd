@@ -33,10 +33,7 @@ drifts = statistics.drift(logs)
 rates = statistics.steps_per_second(logs)
 results = checks.run_all(jobs, stats, moments, drifts)
 
-counts = results.group_by("status").len()
-def count(status):
-    match = counts.filter(pl.col("status") == status)
-    return 0 if match.is_empty() else match["len"][0]
+counts = dict(results["status"].value_counts().iter_rows())
 ```
 
 # Overview
@@ -46,23 +43,19 @@ def count(status):
 ```{python}
 #| content: valuebox
 #| title: Failed
-dict(icon="x-circle", color="danger" if count("fail") else "light", value=count("fail"))
+dict(icon="x-circle", color="danger" if counts.get("fail") else "light", value=counts.get("fail", 0))
 ```
 
 ```{python}
 #| content: valuebox
 #| title: Passed
-dict(icon="check-circle", color="success", value=count("pass"))
+dict(icon="check-circle", color="success", value=counts.get("pass", 0))
 ```
 
 ```{python}
 #| content: valuebox
-#| title: Warnings / insufficient data
-dict(
-    icon="exclamation-triangle",
-    color="warning" if count("warn") + count("insufficient") else "light",
-    value=count("warn") + count("insufficient"),
-)
+#| title: Warnings
+dict(icon="exclamation-triangle", color="warning" if counts.get("warn") else "light", value=counts.get("warn", 0))
 ```
 
 ```{python}
@@ -76,7 +69,7 @@ dict(icon="hourglass-split", color="primary", value=f"{complete} / {jobs.height}
 
 ```{python}
 #| title: Checks
-colors = {"fail": "#5c2a2e", "insufficient": "#5c4a1f", "warn": "#5c4a1f", "pass": "#24432f"}
+colors = {"fail": "#5c2a2e", "warn": "#5c4a1f", "pass": "#24432f"}
 table = (
     GT(results.drop("model"))
     .fmt_number(columns=["value", "sem", "expected", "tolerance"], n_sigfig=4)

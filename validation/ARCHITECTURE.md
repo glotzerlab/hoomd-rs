@@ -79,8 +79,8 @@ The pipeline is implemented in the `validation_analysis` package:
 - `checks`: Compare the means to state point set points or to the pooled mean of the
   other variants in the group within 3 standard errors. Check energy conservation
   against fixed per-model thresholds.
-- `thresholds`: The constants above. Models not listed in `BY_MODEL` use `DEFAULT`, and
-  their checks are annotated with "fallback threshold".
+- `thresholds`: The constants above. Models not listed in `BY_MODEL` use the `DEFAULT`
+  energy conservation limits.
 - `plots`: Altair charts faceted by the state point group.
 
 State points are grouped by model, density, pressure, temperature, and number of bodies.

@@ -4,10 +4,10 @@
 """Build Altair charts from the analysis frames."""
 
 import altair as alt
-import numpy as np
 import polars as pl
 import scipy.stats
 
+from . import statistics
 from .load import VARIANT_COLUMNS
 from .thresholds import EQUILIBRATED_AFTER_FRACTION
 
@@ -51,7 +51,6 @@ LABELS = {
     "u": "potential energy per body",
     "t_trans": "translational kinetic temperature",
     "t_rot": "rotational kinetic temperature",
-    "e_total": "total energy per body",
 }
 HISTOGRAM_BINS = 50
 DOWNSAMPLE_POINTS = 150
@@ -67,9 +66,9 @@ def no_data(message: str = "No data") -> alt.Chart:
     )
 
 
-def _row_facet(chart: alt.Chart, data: pl.DataFrame, field: str = "group") -> alt.FacetChart:
+def _row_facet(chart: alt.Chart, data: pl.DataFrame) -> alt.FacetChart:
     return chart.facet(
-        row=alt.Row(f"{field}:N", title=None, header=alt.Header(labelAngle=0, labelAlign="left")),
+        row=alt.Row("group:N", title=None, header=alt.Header(labelAngle=0, labelAlign="left")),
         data=data,
     ).resolve_scale(y="independent")
 
@@ -162,47 +161,38 @@ def time_series(logs: pl.DataFrame, quantity: str) -> alt.Chart:
 
 def ke_histograms(logs: pl.DataFrame) -> alt.Chart:
     """Kinetic energy histograms of NVT MD protocols compared to the canonical distribution."""
-    rows = []
-    curves = []
-    equilibrated = logs.filter(
-        pl.col("equilibrated") & pl.col("protocol").str.starts_with("nvt-md-")
-    )
-    for kind in ["translational", "rotational"]:
-        energy = f"{kind}_kinetic_energy"
-        dof = f"{kind}_degrees_of_freedom"
-        selected = equilibrated.filter(pl.col(energy).is_not_null() & (pl.col(dof) > 0))
-        for (group, protocol), frame in selected.group_by("group", "protocol"):
-            values = frame[energy].to_numpy()
-            n_dof = float(frame[dof][0])
-            temperature = frame["temperature"][0]
-            counts, edges = np.histogram(values, bins=HISTOGRAM_BINS, density=True)
-            centers = 0.5 * (edges[1:] + edges[:-1])
-            key = {"group": group, "protocol": protocol, "kind": kind}
-            rows.extend(
-                {**key, "x": x, "x2": x2, "density": c}
-                for x, x2, c in zip(edges[:-1], edges[1:], counts, strict=True)
-            )
-            expected = scipy.stats.gamma.pdf(centers, a=n_dof / 2.0, scale=temperature)
-            curves.extend(
-                {**key, "x": x, "density": y} for x, y in zip(centers, expected, strict=True)
-            )
-
-    if not rows:
+    energies = statistics.kinetic_energy(logs).filter(pl.col("protocol").str.starts_with("nvt-md-"))
+    if energies.is_empty():
         return no_data("No NVT MD kinetic energy data")
 
-    histogram = pl.DataFrame(rows)
-    curve = pl.DataFrame(curves)
-    data = pl.concat(
-        [
-            histogram.with_columns(layer=pl.lit("measured")),
-            curve.with_columns(layer=pl.lit("expected")),
-        ],
-        how="diagonal",
-    ).with_columns(panel=pl.format("{} | {}", pl.col("group"), pl.col("kind")))
+    panel = ["group", "protocol", "kind"]
+    low = pl.col("energy").min().over(panel)
+    width = (pl.col("energy").max().over(panel) - low) / HISTOGRAM_BINS
+    data = (
+        energies.with_columns(
+            bin=((pl.col("energy") - low) / width).floor().clip(0, HISTOGRAM_BINS - 1),
+            low=low,
+            width=width,
+        )
+        .group_by(*panel, "bin")
+        .agg(pl.len(), pl.col("low", "width", "dof", "temperature").first())
+        .with_columns(
+            x=pl.col("low") + pl.col("bin") * pl.col("width"),
+            density=pl.col("len") / (pl.col("len").sum().over(panel) * pl.col("width")),
+            panel=pl.format("{} | {}", "group", "kind"),
+        )
+        .with_columns(x2=pl.col("x") + pl.col("width"), center=pl.col("x") + pl.col("width") / 2)
+    )
+    data = data.with_columns(
+        expected=scipy.stats.gamma.pdf(
+            data["center"].to_numpy(),
+            a=data["dof"].to_numpy() / 2.0,
+            scale=data["temperature"].to_numpy(),
+        )
+    )
 
     bars = (
         alt.Chart()
-        .transform_filter(alt.datum.layer == "measured")
         .mark_rect()
         .encode(
             x=alt.X("x:Q", title="kinetic energy").scale(zero=False),
@@ -210,12 +200,7 @@ def ke_histograms(logs: pl.DataFrame) -> alt.Chart:
             y=alt.Y("density:Q", title="probability density"),
         )
     )
-    line = (
-        alt.Chart()
-        .transform_filter(alt.datum.layer == "expected")
-        .mark_line(color=REFERENCE)
-        .encode(x="x:Q", y="density:Q")
-    )
+    line = alt.Chart().mark_line(color=REFERENCE).encode(x="center:Q", y="expected:Q")
     chart = alt.layer(bars, line).properties(width=200, height=120)
     return chart.facet(
         row=alt.Row("panel:N", title=None, header=alt.Header(labelAngle=0, labelAlign="left")),

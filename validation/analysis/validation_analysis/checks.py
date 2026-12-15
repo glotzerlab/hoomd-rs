@@ -22,7 +22,7 @@ COLUMNS = [
     "tolerance",
     "note",
 ]
-STATUS_ORDER = ["fail", "insufficient", "warn", "pass"]
+STATUS_ORDER = ["fail", "warn", "pass"]
 
 protocol = pl.col("protocol")
 is_nvt = protocol.str.starts_with("nvt-")
@@ -34,7 +34,7 @@ def _within_k_sigma(expected_sem: pl.Expr | float = 0.0) -> dict[str, pl.Expr]:
     tolerance = K_SIGMA * (pl.col("sem") ** 2 + expected_sem**2).sqrt()
     status = (
         pl.when(tolerance.is_nan() | tolerance.is_null())
-        .then(pl.lit("insufficient"))
+        .then(pl.lit("warn"))
         .when((pl.col("value") - pl.col("expected")).abs() <= tolerance)
         .then(pl.lit("pass"))
         .otherwise(pl.lit("fail"))
@@ -171,22 +171,19 @@ def energy_conservation(drifts: pl.DataFrame) -> pl.DataFrame:
             n_replicates=pl.len(),
         )
     )
-    limits = pl.DataFrame(
-        [
-            {
-                "model": model,
-                "max_drift_per_step": limit.max_drift_per_step,
-                "max_fluctuation_limit": limit.max_fluctuation,
-                "fallback": fallback,
-            }
-            for model in variants["model"].unique()
-            for limit, fallback in [thresholds.get(model)]
-        ]
-    )
-    variants = variants.join(limits, on="model").with_columns(
+
+    def limit(name: str) -> pl.Expr:
+        return pl.col("model").replace_strict(
+            {model: limits[name] for model, limits in thresholds.BY_MODEL.items()},
+            default=thresholds.DEFAULT[name],
+            return_dtype=pl.Float64,
+        )
+
+    variants = variants.with_columns(
+        max_drift_per_step=limit("max_drift_per_step"),
+        max_fluctuation_limit=limit("max_fluctuation"),
         expected=pl.lit(0.0),
-        note=pl.format("worst of {} replicates", "n_replicates")
-        + pl.when("fallback").then(pl.lit("; fallback threshold")).otherwise(pl.lit("")),
+        note=pl.format("worst of {} replicates", "n_replicates"),
     )
 
     def threshold(check: str, quantity: str, value: str, tolerance: str) -> pl.DataFrame:
