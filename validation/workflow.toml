@@ -1,0 +1,18 @@
+[workspace]
+value_file = "signac_statepoint.json"
+
+# Uncomment and replace my_cluster and my_account with your cluster and account names.
+# [default.action.submit_options.my_cluster]
+# account = "my_account"
+
+[[action]]
+name = "simulate"
+command = "../target/release/{/model} {/protocol} {directory}"
+products = ["trajectory.gsd"]
+
+[action.resources]
+threads_per_process = 1
+walltime.per_submission = "06:00:00"
+
+[action.group]
+maximum_size = 1
