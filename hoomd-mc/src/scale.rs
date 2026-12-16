@@ -48,7 +48,7 @@ impl<P> fmt::Display for Scale<B> {
     }
 }
 
-impl<const N: usize, B> LocalTrial<B> for Scale<B>
+impl<const N: usize, B> BoundaryTrial<B> for Scale<B>
 where
     B: Scale, //TODO: Figure out trait bounds to enforce boundary's shape is scalable
 {

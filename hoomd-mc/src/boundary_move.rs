@@ -48,10 +48,10 @@ impl<T> BoundaryMove<T> {
         B: Copy + Default + Transform<S> + Position<Position = P1>,
         S: Copy + Default + Position<Position = P2>,
         X: PointUpdate<P2, SiteKey>,
-        L: LocalTrial<B>,
-        H: DeltaEnergyOne<B, S, X, C>,
+        L: BoundaryTrial<B>,
+        H: TotalEnergy<B, S, X, C>, // TODO
         C: Wrap<B> + Wrap<S> + GenerateGhosts<S>,
-        MA: Temperature,
+        MA: Temperature + Pressure,
         F: Fn(&Tagged<Body<B, S>>) -> bool,
         {
         match self.0.propose(&mut rng, trial.properties) //TODO :Figure out signature -- what do we need here? Answer a boundary...
@@ -59,12 +59,13 @@ impl<T> BoundaryMove<T> {
                     Ok(new_properties) => {
                         trial.properties = new_properties;
 
-                        let delta_h = "5";//volume change;
-                        let delta_u = //hamiltonian.delta_(microstate, body_index, &trial);
+                        let delta_h = macrostate.pressure() * (new_microstate.boundary.shape().volume - microstate.boundary.shape().volume) ;//volume change;
+                        let log_V_term = (microstate.bodies().len() + 1) * (new_microstate.boundary.shape().volume/microstate.boundary.shape().volume).ln();
+                        let delta_u = hamiltonian.total_energy(new_microstate) - hamiltonian.total_energy(microstate); //TODO: Need to actually construct new microstate
                         // In general, box move acceptance requires different pieces of information depending on which type of move is being proposed.
                         //let delta_v -- Will have to figure how to best incorporate for general moves...
                         if delta_h != f64::INFINITY
-                            && (delta_h <= 0.0 || rng.random::<f64>() < (-delta_h / kt).exp())// will have a delta v
+                            && (delta_h <= 0.0 || rng.random::<f64>() < (-(delta_h + delta_u + log_V_term)/ kt).exp())// will have a delta v
                             && microstate
                                 .update_boundary()
                                 .is_ok()
