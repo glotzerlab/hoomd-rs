@@ -9,6 +9,7 @@ import scipy.stats
 
 from . import statistics
 from .load import VARIANT_COLUMNS
+from .references import KEY_COLUMNS
 from .thresholds import EQUILIBRATED_AFTER_FRACTION
 
 alt.data_transformers.disable_max_rows()
@@ -16,6 +17,7 @@ alt.data_transformers.disable_max_rows()
 FOREGROUND = "#adb5bd"
 GRID = "#444444"
 REFERENCE = "#ffffff"
+REFERENCE_BAND = "#3b444d"
 BLUE = "#4b78a8"
 ORANGE = "#f48618"
 
@@ -73,10 +75,17 @@ def _row_facet(chart: alt.Chart, data: pl.DataFrame) -> alt.FacetChart:
     ).resolve_scale(y="independent")
 
 
-def summary(stats: pl.DataFrame, quantity: str, reference: str | None = None) -> alt.Chart:
+def summary(
+    stats: pl.DataFrame,
+    quantity: str,
+    reference: str | None = None,
+    *,
+    calibration: pl.DataFrame | None = None,
+) -> alt.Chart:
     """Mean and ``K_SIGMA`` error bars for each protocol and mode, one row per group.
 
-    ``reference`` names a state point column drawn as a horizontal rule.
+    ``reference`` names the nominal value drawn as a horizontal rule. Where
+    available, the calibration replaces it with the reference mean and a ±1 SEM band.
     """
     # NVE does not sample the state point temperature.
     data = stats.filter(pl.col("quantity") == quantity, pl.col("protocol") != "nve-md")
@@ -103,15 +112,30 @@ def summary(stats: pl.DataFrame, quantity: str, reference: str | None = None) ->
         tooltip=tooltip,
     )
     bars = base.mark_errorbar(ticks=True).encode(y=alt.Y("lo:Q", title=None), y2="hi:Q")
-    layers = [bars, points]
+    layers = []
+    if calibration is not None:
+        data = data.join(calibration, on=KEY_COLUMNS, how="left").with_columns(
+            reference_lo=pl.col("reference_mean") - pl.col("reference_sem"),
+            reference_hi=pl.col("reference_mean") + pl.col("reference_sem"),
+            reference_line=pl.coalesce("reference_mean", reference),
+        )
+        reference = "reference_line"
+        layers.append(
+            alt.Chart()
+            .transform_filter("isValid(datum.reference_sem)")
+            .mark_rect(color=REFERENCE_BAND)
+            .encode(
+                y=alt.Y("mean(reference_lo):Q", title=None),
+                y2=alt.Y2(field="reference_hi", aggregate="mean"),
+            )
+        )
     if reference is not None:
-        layers.insert(
-            0,
+        layers.append(
             alt.Chart()
             .mark_rule(strokeDash=[4, 4], color=REFERENCE)
-            .encode(y=alt.Y(f"mean({reference}):Q", title=None)),
+            .encode(y=alt.Y(f"mean({reference}):Q", title=None))
         )
-    chart = alt.layer(*layers).properties(width=320, height=180)
+    chart = alt.layer(*layers, bars, points).properties(width=320, height=180)
     return _row_facet(chart, data)
 
 

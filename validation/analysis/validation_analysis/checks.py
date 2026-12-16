@@ -6,6 +6,7 @@
 import polars as pl
 
 from . import thresholds
+from .references import KEY_COLUMNS
 from .thresholds import K_SIGMA
 
 COLUMNS = [
@@ -19,6 +20,7 @@ COLUMNS = [
     "value",
     "sem",
     "expected",
+    "reference_sem",
     "tolerance",
     "note",
 ]
@@ -84,14 +86,38 @@ def _ensemble(stats: pl.DataFrame, quantity: str, protocols: pl.Expr) -> pl.Data
     return stats.filter(pl.col("quantity") == quantity, protocols).rename({"mean": "value"})
 
 
-def versus_reference(
-    stats: pl.DataFrame, check: str, quantity: str, reference: str, protocols: pl.Expr
+def versus_calibration(
+    stats: pl.DataFrame, calibration: pl.DataFrame, quantity: str, protocols: pl.Expr
 ) -> pl.DataFrame:
-    """Compare each variant's mean of ``quantity`` to the state point column ``reference``."""
-    selected = _ensemble(stats, quantity, protocols).with_columns(expected=pl.col(reference))
+    """Compare pressure or density to an independent calibration of the state point."""
+    selected = (
+        _ensemble(stats, quantity, protocols)
+        .join(calibration, on=KEY_COLUMNS, how="left")
+        .with_columns(expected=pl.coalesce("reference_mean", f"{quantity}_set"))
+    )
+    source = (
+        pl.when(pl.col("reference_sem").is_null())
+        .then(pl.lit("reference uncertainty unavailable"))
+        .otherwise(pl.format("reference: {}", "source"))
+    )
     return _result(
         selected,
-        check,
+        f"{quantity}-vs-reference",
+        **_within_k_sigma(pl.col("reference_sem")),
+        note=pl.format("{} replicates; {}", "n_replicates", source),
+    )
+
+
+def kinetic_temperature(stats: pl.DataFrame) -> pl.DataFrame:
+    """Compare each kinetic temperature to its thermostat set point."""
+    selected = (
+        stats.filter(pl.col("quantity").is_in(["t_trans", "t_rot"]), is_nvt_md)
+        .rename({"mean": "value"})
+        .with_columns(expected=pl.col("temperature"))
+    )
+    return _result(
+        selected,
+        "kinetic-temperature",
         **_within_k_sigma(),
         note=pl.format("{} replicates", "n_replicates"),
     )
@@ -213,6 +239,7 @@ def run_all(
     stats: pl.DataFrame,
     moments: pl.DataFrame,
     drifts: pl.DataFrame,
+    calibration: pl.DataFrame,
 ) -> pl.DataFrame:
     """Run every applicable check.
 
@@ -220,18 +247,11 @@ def run_all(
     """
     results = [
         completeness(jobs),
-        versus_reference(stats, "pressure-vs-reference", "pressure", "pressure_set", is_nvt),
-        versus_reference(
-            stats,
-            "density-vs-reference",
-            "density",
-            "density_set",
-            protocol.str.starts_with("npt-"),
-        ),
+        versus_calibration(stats, calibration, "pressure", is_nvt),
+        versus_calibration(stats, calibration, "density", protocol.str.starts_with("npt-")),
         consistency(stats, "pressure-consistency", "pressure", is_nvt),
         consistency(stats, "potential-energy-consistency", "u", is_nvt),
-        versus_reference(stats, "kinetic-temperature", "t_trans", "temperature", is_nvt_md),
-        versus_reference(stats, "kinetic-temperature", "t_rot", "temperature", is_nvt_md),
+        kinetic_temperature(stats),
         kinetic_energy_variance(moments),
         serial_vs_parallel(stats),
         energy_conservation(drifts),

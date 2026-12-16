@@ -1,0 +1,49 @@
+# Copyright (c) 2024-2026 The Regents of the University of Michigan.
+# Part of hoomd-rs, released under the BSD 3-Clause License.
+
+# Use one [[reference]] entry per state point group and measured quantity.
+# The sem is the standard error of the mean across independent replicates.
+
+[[reference]]
+model = "lj-fluid"
+density_set = 0.6269137133228043
+pressure_set = 1.0
+temperature = 1.5
+num_bodies = 4096
+quantity = "pressure"
+mean = 0.999652733054226
+sem = 0.0001361813828207334
+source = "HOOMD-blue trunk as of 2026-11-05; MC, 32 replicates on Frontier"
+
+[[reference]]
+model = "lj-fluid"
+density_set = 0.6269137133228043
+pressure_set = 1.0
+temperature = 1.5
+num_bodies = 4096
+quantity = "density"
+mean = 0.6268764840057194
+sem = 4.2076930486061074e-05
+source = "HOOMD-blue trunk as of 2026-11-05; MC, 32 replicates on Frontier"
+
+[[reference]]
+model = "lj-cube-fluid"
+density_set = 0.04
+pressure_set = 0.10676024636823918
+temperature = 1.5
+num_bodies = 512
+quantity = "density"
+mean = 0.03998424858512459
+sem = 4.451901127310355e-06
+source = "HOOMD-blue trunk as of 2026-11-05; MC, 32 replicates on Frontier"
+
+[[reference]]
+model = "lj-cube-fluid"
+density_set = 0.04
+pressure_set = 0.10676024636823918
+temperature = 1.5
+num_bodies = 512
+quantity = "pressure"
+mean = 0.10675252338748757
+sem = 7.609971735633204e-06
+source = "HOOMD-blue trunk as of 2026-11-05; MD with the Bussi thermostat, 32 replicates on Frontier"

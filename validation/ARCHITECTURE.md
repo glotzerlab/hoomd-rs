@@ -76,9 +76,11 @@ The pipeline is implemented in the `validation_analysis` package:
   add compute derived quantities.
 - `statistics`: Discard the equilibration period in every job, average each quantity
   quantity over the rest, then compute the mean and standard error across replicates.
-- `checks`: Compare the means to state point set points or to the pooled mean of the
-  other variants in the group within 3 standard errors. Check energy conservation
-  against fixed per-model thresholds.
+- `checks`: Compare the means to calibrated references, the temperature set point, or
+  the pooled mean of the other variants in the group within 3 standard errors. Check
+  energy conservation against fixed per-model thresholds.
+- `references`: Read independent pressure and density calibrations from
+  `analysis/references.toml`.
 - `thresholds`: The constants above. Models not listed in `BY_MODEL` use the `DEFAULT`
   energy conservation limits.
 - `plots`: Altair charts faceted by the state point group.
@@ -89,6 +91,14 @@ layout is fixed: each card holds one chart faceted over all groups and variants 
 workspace contains, and each check emits rows only when the protocols it needs are
 present. New models and state points appear in the report with no changes to
 `dashboard.qmd`.
+
+Record one `[[reference]]` entry per state point group and measured quantity. For
+pressure, use the mean and standard error across independent NVT replicates at the
+nominal density; for density, use independent NPT replicates at the nominal pressure.
+Record the calibration source, including the run or revision identifier and replicate
+count. The report checks agreement within 3 combined standard errors of the measured
+and calibrated means. Without a calibration it displays the nominal value and issues
+a warning. Editing the calibration does not change the simulation inputs or job IDs.
 
 ## Code reuse
 

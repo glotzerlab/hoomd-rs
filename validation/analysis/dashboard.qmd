@@ -24,14 +24,15 @@ from pathlib import Path
 import polars as pl
 from great_tables import GT, loc, style
 
-from validation_analysis import checks, load, plots, statistics
+from validation_analysis import checks, load, plots, references, statistics
 
 jobs, logs = load.load(Path(workspace))
 stats = statistics.ensemble_stats(statistics.replicate_means(logs))
 moments = statistics.kinetic_energy_moments(logs)
 drifts = statistics.drift(logs)
 rates = statistics.steps_per_second(logs)
-results = checks.run_all(jobs, stats, moments, drifts)
+calibration = references.read(Path("references.toml"))
+results = checks.run_all(jobs, stats, moments, drifts, calibration)
 
 counts = dict(results["status"].value_counts().iter_rows())
 ```
@@ -72,7 +73,7 @@ dict(icon="hourglass-split", color="primary", value=f"{complete} / {jobs.height}
 colors = {"fail": "#5c2a2e", "warn": "#5c4a1f", "pass": "#24432f"}
 table = (
     GT(results.drop("model"))
-    .fmt_number(columns=["value", "sem", "expected", "tolerance"], n_sigfig=4)
+    .fmt_number(columns=["value", "sem", "expected", "reference_sem", "tolerance"], n_sigfig=4)
     .sub_missing(missing_text="")
 )
 for status, color in colors.items():
@@ -96,8 +97,8 @@ table.opt_row_striping(False).tab_options(
 ## Row
 
 ```{python}
-#| title: Pressure (dashed line is the state point pressure)
-plots.summary(stats, "pressure", reference="pressure_set")
+#| title: Pressure at constant pressure
+plots.summary(stats, "pressure", reference="pressure_set", calibration=calibration)
 ```
 
 ```{python}
@@ -108,8 +109,8 @@ plots.summary(stats, "u")
 ## Row
 
 ```{python}
-#| title: Density in constant pressure protocols (dashed line is the state point density)
-plots.summary(stats, "density", reference="density_set")
+#| title: Density at constant pressure
+plots.summary(stats, "density", reference="density_set", calibration=calibration)
 ```
 
 # Kinetics
@@ -129,14 +130,14 @@ plots.summary(stats, "t_rot", reference="temperature")
 ## Row
 
 ```{python}
-#| title: Kinetic energy distributions (line is the canonical distribution)
+#| title: Kinetic energy distributions
 plots.ke_histograms(logs)
 ```
 
 # Energy conservation
 
 ```{python}
-#| title: Conserved energy per body relative to the first equilibrated sample (replicate 0 and all replicates of failing protocols)
+#| title: Conserved energy per body relative to the first equilibrated sample
 plots.energy_conservation(logs, results)
 ```
 
@@ -172,6 +173,6 @@ plots.time_series(logs, results, "density")
 # Performance
 
 ```{python}
-#| title: Simulation rate (mean over replicates)
+#| title: Time steps per second
 plots.performance(rates)
 ```
