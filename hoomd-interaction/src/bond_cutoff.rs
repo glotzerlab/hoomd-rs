@@ -55,6 +55,10 @@ use crate::{
 /// your own custom type that implements [`SitePairEnergy`], [`SitePairForceAndVirial`] and/or
 /// [`SitePairForceVirialAndTorque`].
 ///
+/// [`BondCutoff`] does not implement `DeltaEnergyInsert`. Bonds are
+/// between pairs of site tags and a body that is not yet inserted
+/// does not yet have tags assigned to its sites.
+///
 /// # Choosing `r_cut`
 ///
 /// Typically, one does not think about applying a cutoff to bond potentials.
@@ -142,6 +146,8 @@ use crate::{
 /// You are responsible for keeping the microstate in sync. [`BondCutoff`]
 /// has no way to know when sites are removed from a microstate. It will panic
 /// when asked to compute energies/forces that involve tags that are missing.
+/// Be aware that removing one body and adding another will reuse existing
+/// site tags which could lead to unexpected bonds.
 ///
 /// [`Anisotropic`]: crate::pairwise::Anisotropic
 /// [`Isotropic`]: crate::pairwise::Isotropic
