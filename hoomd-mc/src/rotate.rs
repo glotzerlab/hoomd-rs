@@ -96,7 +96,12 @@ impl<P> Rotate<P> {
         &mut self.maximum_rotation
     }
 
-    /// Reduce the maximum rotation to `limit` if it currently exceeds it.
+    /// Reduce `maximum_rotation` to `limit` if it currently exceeds it.
+    ///
+    /// Note that for some implementations, such as `Rotate<Versor>`
+    /// and `Rotate<DoubleVersor>`, `maximum_rotation` is the width
+    /// of a Gaussian and does not impose a hard cap on the resulting
+    /// rotation angles.
     #[inline]
     pub fn limit_to(&mut self, limit: PositiveReal) {
         self.maximum_rotation = self.maximum_rotation.min(limit);

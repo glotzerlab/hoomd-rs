@@ -31,19 +31,8 @@ use crate::{
 ///
 /// In other words, [`BondCutoff`] sums the energy for a given set of site pairs
 /// that are separated by a distance less than the maximum interaction range `r_cut`
-/// and belong to different bodies.
-///
-/// Typically, one does not think about applying a cutoff to bond potentials.
-/// However, *hoomd-rs* requires a maximum interaction range to formally
-/// validate the periodic boundary conditions and to size the checkerboard
-/// spaces in parallel Monte Carlo. Set `r_cut` as small as possible to boost
-/// performance, but not so small that your bonds break. As long as your pairwise
-/// `r_cut` is large enough to avoid breaking bonds, there is no penalty to
-/// setting the bond `r_cut` equal to the pair.
-///
-/// [`BondCutoff`] does not reference site ghosts directly. Therefore, you *may*
-/// set the bond's `r_cut` to the boundary's maximum allowable interaction range
-/// and exclude it from `Periodic`'s and `VecCell`'s `maximum_interaction_range`.
+/// and belong to different bodies. The cutoff radius `r_cut` is given by
+/// the evaluator's [`MaximumInteractionRange`].
 ///
 /// A [`BondCutoff`] with an evaluator that implements
 /// [`SitePairForceAndVirial`] and/or [`SitePairForceVirialAndTorque`] represents:
@@ -64,6 +53,84 @@ use crate::{
 /// Use [`BondCutoff`] with [`Anisotropic`], [`Isotropic`], [`HardShape`], or
 /// your own custom type that implements [`SitePairEnergy`], [`SitePairForceAndVirial`] and/or
 /// [`SitePairForceVirialAndTorque`].
+///
+/// # Choosing `r_cut`
+///
+/// Typically, one does not think about applying a cutoff to bond potentials.
+/// However, *hoomd-rs* requires a maximum interaction range to formally
+/// validate the periodic boundary conditions and to size the checkerboard
+/// spaces in parallel Monte Carlo.
+///
+/// [`BondCutoff`] does not reference site ghosts directly. Therefore,
+/// you can set the bond's `r_cut` to the boundary's maximum allowable
+/// interaction range. This will prevent bonds from breaking (except possibly
+/// in the most pathological cases such as highly stressed bonds in a high
+/// aspect ratio box). Use the maximum allowable interaction range with
+/// serial Monte Carlo (`Sweep`) and molecular dynamics simulations. Take
+/// care to set `r_cut` appropriately when working with constant pressure
+/// simulations, `QuickCompress`, or any other method that changes the box
+/// size. [`BondCutoff`] will panic when `r_cut` is set too large for the
+/// current box.
+///
+/// Parallel Monte Carlo (`ParallelSweep`) simulations *require* that all
+/// interactions go to zero past a cutoff. Larger cutoffs lead to reduced
+/// parallelism, so you want to set the bond `r_cut` as small as possible.
+/// To prevent bonds from breaking, add an infinite potential shoulder
+/// to the potential.
+///
+/// ```
+/// use hoomd_interaction::{
+///     MaximumInteractionRange, SitePairEnergy,
+///     pairwise::Isotropic,
+///     univariate::{Boxcar, Harmonic},
+/// };
+/// use hoomd_vector::Cartesian;
+///
+/// #[derive(MaximumInteractionRange, SitePairEnergy)]
+/// struct HarmonicWithShoulder {
+///     harmonic: Isotropic<Harmonic>,
+///     shoulder: Isotropic<Boxcar>,
+/// }
+///
+/// const SHOULDER_START: f64 = 3.0;
+/// const SHOULDER_WIDTH: f64 = 0.5;
+///
+/// let bond_evaluator = HarmonicWithShoulder {
+///     harmonic: Isotropic {
+///         r_cut: SHOULDER_START,
+///         interaction: Harmonic { k: 300.0, r_0: 1.0 },
+///     },
+///     shoulder: Isotropic {
+///         r_cut: SHOULDER_START + SHOULDER_WIDTH,
+///         interaction: Boxcar {
+///             epsilon: f64::INFINITY,
+///             left: SHOULDER_START,
+///             right: SHOULDER_START + SHOULDER_WIDTH,
+///         },
+///     },
+/// };
+/// ```
+///
+/// Then, limit the largest possible displacement of a bonded site to
+/// `SHOULDER_WIDTH` to prevent it from breaking the bond in one trial move.
+/// Tune translation moves with `limit_to` set to `SHOULDER_WIDTH` (or slightly
+/// smaller). In 2D, (using `Angle` orientations) you can limit rotation moves
+/// to a maximum angle. Choose the angle based on the largest distance from a
+/// body center to a bonded site. In 3D (using `Versor` orientations), there
+/// unfortunately isn't a fully robust solution. `Versor` trial moves are
+/// sampled from a normal distribution and may be arbitrarily large even when
+/// the rotation move sizes are limited. Consider serial execution for such
+/// simulations as large radii bodies will limit the attainable parallelism
+/// anyways. You may have success with very small (e.g. 0.02) rotation move
+/// sizes, but do check in post processing to confirm that no bonds broke
+/// during the simulation.
+///
+/// In any case, make sure you include the *evaluator's* maximum interaction
+/// range when setting the body interaction range for `ParallelSweep`:
+/// The most conservative body interaction range is twice the
+/// maximum distance from any body's origin to one of its sites plus
+/// the larger of the Hamiltonian's maximum interaction range and the
+/// bond evaluator's maximum interaction range.
 ///
 /// # The bond topology
 ///
@@ -109,7 +176,7 @@ impl<E> BondCutoff<E> {
     ///
     /// let spring = Isotropic {
     ///     interaction: Harmonic { k: 300.0, r_0: 1.0 },
-    ///     r_cut: 2.0,
+    ///     r_cut: 4.0,
     /// };
     /// let mut bonds = BondCutoff::new(spring);
     /// assert!(bonds.add_bond(0, 1));
@@ -131,7 +198,7 @@ impl<E> BondCutoff<E> {
     /// # use hoomd_interaction::{BondCutoff, pairwise::Isotropic, univariate::Harmonic};
     /// # let spring = Isotropic {
     /// #     interaction: Harmonic { k: 300.0, r_0: 1.0 },
-    /// #     r_cut: 2.0,
+    /// #     r_cut: 4.0,
     /// # };
     /// # let bonds = BondCutoff::new(spring);
     /// assert_eq!(bonds.evaluator().interaction.k, 300.0);
@@ -149,7 +216,7 @@ impl<E> BondCutoff<E> {
     /// # use hoomd_interaction::{BondCutoff, pairwise::Isotropic, univariate::Harmonic};
     /// # let spring = Isotropic {
     /// #     interaction: Harmonic { k: 300.0, r_0: 1.0 },
-    /// #     r_cut: 2.0,
+    /// #     r_cut: 4.0,
     /// # };
     /// # let mut bonds = BondCutoff::new(spring);
     /// bonds.evaluator_mut().interaction.k = 600.0;
@@ -171,7 +238,7 @@ impl<E> BondCutoff<E> {
     /// # use hoomd_interaction::{BondCutoff, pairwise::Isotropic, univariate::Harmonic};
     /// # let spring = Isotropic {
     /// #     interaction: Harmonic { k: 300.0, r_0: 1.0 },
-    /// #     r_cut: 2.0,
+    /// #     r_cut: 4.0,
     /// # };
     /// # let mut bonds = BondCutoff::new(spring);
     /// assert!(bonds.add_bond(0, 1));
@@ -213,7 +280,7 @@ impl<E> BondCutoff<E> {
     /// # use hoomd_interaction::{BondCutoff, pairwise::Isotropic, univariate::Harmonic};
     /// # let spring = Isotropic {
     /// #     interaction: Harmonic { k: 300.0, r_0: 1.0 },
-    /// #     r_cut: 2.0,
+    /// #     r_cut: 4.0,
     /// # };
     /// # let mut bonds = BondCutoff::new(spring);
     /// bonds.add_bond(0, 1);
@@ -244,7 +311,7 @@ impl<E> BondCutoff<E> {
     /// # use hoomd_interaction::{BondCutoff, pairwise::Isotropic, univariate::Harmonic};
     /// # let spring = Isotropic {
     /// #     interaction: Harmonic { k: 300.0, r_0: 1.0 },
-    /// #     r_cut: 2.0,
+    /// #     r_cut: 4.0,
     /// # };
     /// # let mut bonds = BondCutoff::new(spring);
     /// bonds.add_bond(0, 1);
@@ -275,7 +342,7 @@ impl<E> BondCutoff<E> {
     /// # use hoomd_interaction::{BondCutoff, pairwise::Isotropic, univariate::Harmonic};
     /// # let spring = Isotropic {
     /// #     interaction: Harmonic { k: 300.0, r_0: 1.0 },
-    /// #     r_cut: 2.0,
+    /// #     r_cut: 4.0,
     /// # };
     /// # let mut bonds = BondCutoff::new(spring);
     /// bonds.add_bond(1, 0);
@@ -316,7 +383,7 @@ impl<E> BondCutoff<E> {
     /// # use hoomd_interaction::{BondCutoff, pairwise::Isotropic, univariate::Harmonic};
     /// # let spring = Isotropic {
     /// #     interaction: Harmonic { k: 300.0, r_0: 1.0 },
-    /// #     r_cut: 2.0,
+    /// #     r_cut: 4.0,
     /// # };
     /// # let bonds = BondCutoff::new(spring);
     /// use hoomd_microstate::{Body, Microstate, boundary::Open};
@@ -515,7 +582,7 @@ impl<E> BondCutoff<E> {
         P: Metric,
         C: GenerateMinimumImageCandidates<S> + MaximumAllowableInteractionRange,
     {
-        let cutoff = self.maximum_interaction_range();
+        let cutoff = self.evaluator.maximum_interaction_range();
         let limit = boundary.maximum_allowable_interaction_range();
         assert!(
             cutoff <= limit,
@@ -557,6 +624,12 @@ impl<E> BondCutoff<E> {
 }
 
 impl<E: MaximumInteractionRange> MaximumInteractionRange for BondCutoff<E> {
+    /// The maximum interaction range for `BondCutoff` is always 0 because it
+    /// does not use ghost sites directly.
+    ///
+    /// The maximum interaction range of the underlying evaluator must be less
+    /// than or equal to the boundary's maximum allowable interaction range.
+    ///
     /// # Examples
     ///
     /// ```
@@ -564,14 +637,14 @@ impl<E: MaximumInteractionRange> MaximumInteractionRange for BondCutoff<E> {
     /// # use hoomd_interaction::{BondCutoff, pairwise::Isotropic, univariate::Harmonic};
     /// # let spring = Isotropic {
     /// #     interaction: Harmonic { k: 300.0, r_0: 1.0 },
-    /// #     r_cut: 2.0,
+    /// #     r_cut: 4.0,
     /// # };
     /// # let bonds = BondCutoff::new(spring);
-    /// assert_eq!(bonds.maximum_interaction_range(), 2.0);
+    /// assert_eq!(bonds.maximum_interaction_range(), 0.0);
     /// ```
     #[inline]
     fn maximum_interaction_range(&self) -> f64 {
-        self.evaluator.maximum_interaction_range()
+        0.0
     }
 }
 
@@ -591,7 +664,7 @@ where
     /// # use hoomd_interaction::{BondCutoff, pairwise::Isotropic, univariate::Harmonic};
     /// # let spring = Isotropic {
     /// #     interaction: Harmonic { k: 300.0, r_0: 1.0 },
-    /// #     r_cut: 2.0,
+    /// #     r_cut: 4.0,
     /// # };
     /// # let mut bonds = BondCutoff::new(spring);
     /// use hoomd_microstate::{Body, Microstate, boundary::Open};
@@ -624,7 +697,7 @@ where
     /// # use hoomd_interaction::{BondCutoff, pairwise::Isotropic, univariate::Harmonic};
     /// # let spring = Isotropic {
     /// #     interaction: Harmonic { k: 300.0, r_0: 1.0 },
-    /// #     r_cut: 2.0,
+    /// #     r_cut: 4.0,
     /// # };
     /// # let mut bonds = BondCutoff::new(spring);
     /// use hoomd_microstate::{Body, Microstate, boundary::Open};
@@ -674,7 +747,7 @@ where
     /// # use hoomd_interaction::{BondCutoff, pairwise::Isotropic, univariate::Harmonic};
     /// # let spring = Isotropic {
     /// #     interaction: Harmonic { k: 300.0, r_0: 1.0 },
-    /// #     r_cut: 2.0,
+    /// #     r_cut: 4.0,
     /// # };
     /// # let mut bonds = BondCutoff::new(spring);
     /// use hoomd_microstate::{Body, Microstate, boundary::Open};
@@ -751,7 +824,7 @@ where
     /// # use hoomd_interaction::{BondCutoff, pairwise::Isotropic, univariate::Harmonic};
     /// # let spring = Isotropic {
     /// #     interaction: Harmonic { k: 300.0, r_0: 1.0 },
-    /// #     r_cut: 2.0,
+    /// #     r_cut: 4.0,
     /// # };
     /// # let mut bonds = BondCutoff::new(spring);
     /// use hoomd_microstate::{Body, Microstate, boundary::Open};
@@ -798,7 +871,7 @@ where
     /// # use hoomd_interaction::{BondCutoff, pairwise::Isotropic, univariate::Harmonic};
     /// # let spring = Isotropic {
     /// #     interaction: Harmonic { k: 300.0, r_0: 1.0 },
-    /// #     r_cut: 2.0,
+    /// #     r_cut: 4.0,
     /// # };
     /// # let mut bonds = BondCutoff::new(spring);
     /// use hoomd_microstate::{Body, Microstate, boundary::Open};
@@ -863,7 +936,7 @@ where
     /// # use hoomd_interaction::{BondCutoff, pairwise::Isotropic, univariate::Harmonic};
     /// # let spring = Isotropic {
     /// #     interaction: Harmonic { k: 300.0, r_0: 1.0 },
-    /// #     r_cut: 2.0,
+    /// #     r_cut: 4.0,
     /// # };
     /// # let mut bonds = BondCutoff::new(spring);
     /// use hoomd_microstate::{Body, Microstate, boundary::Open};
@@ -1023,7 +1096,7 @@ mod tests {
                 ])
                 .try_build()?;
             assert_eq!(microstate.ghosts(), []);
-            if separation >= bonds.maximum_interaction_range() {
+            if separation >= bonds.evaluator.maximum_interaction_range() {
                 assert_eq!(bonds.bond_energy(&microstate, 0, 1), 0.0);
                 assert_eq!(bonds.total_energy(&microstate), 0.0);
                 for site_index in [0, 1] {
@@ -1283,8 +1356,8 @@ mod tests {
             r_cut: 2.5,
         });
         assert_eq!(bonds.evaluator().r_cut, 2.5);
-        assert_eq!(bonds.maximum_interaction_range(), 2.5);
+        assert_eq!(bonds.maximum_interaction_range(), 0.0);
         bonds.evaluator_mut().r_cut = 3.0;
-        assert_eq!(bonds.maximum_interaction_range(), 3.0);
+        assert_eq!(bonds.maximum_interaction_range(), 0.0);
     }
 }
