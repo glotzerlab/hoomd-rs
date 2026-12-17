@@ -32,8 +32,9 @@ use crate::{
 ///
 /// In other words, [`BondCutoff`] sums the energy for a given set of site pairs
 /// that are separated by a distance less than the maximum interaction range `r_cut`
-/// and belong to different bodies. The cutoff radius `r_cut` is given by
-/// the evaluator's [`MaximumInteractionRange`].
+/// and belong to different bodies. The cutoff radius `r_cut` is the smaller of
+/// the evaluator's [`MaximumInteractionRange`] and the boundary's maximum
+/// allowable interaction range.
 ///
 /// A [`BondCutoff`] with an evaluator that implements
 /// [`SitePairForceAndVirial`] and/or [`SitePairForceVirialAndTorque`] represents:
@@ -62,22 +63,25 @@ use crate::{
 /// # Choosing `r_cut`
 ///
 /// Typically, one does not think about applying a cutoff to bond potentials.
-/// However, *hoomd-rs* requires a maximum interaction range to formally
-/// validate the periodic boundary conditions and to size the checkerboard
-/// spaces in parallel Monte Carlo.
+/// However, *hoomd-rs* requires a maximum interaction range to size the
+/// checkerboard spaces in parallel Monte Carlo.
 ///
 /// [`BondCutoff`] does not reference the spatial data structure or site ghosts
-/// directly. Therefore, you can set the bond's `r_cut` to the boundary's
-/// maximum allowable interaction range. This will prevent bonds from breaking
-/// (except possibly in the most pathological cases such as highly stressed
-/// bonds in a high aspect ratio box). Use the maximum allowable interaction
-/// range with serial Monte Carlo (`Sweep`) and molecular dynamics simulations.
-/// Take care to set `r_cut` appropriately when working with constant pressure
-/// simulations, `QuickCompress`, or any other method that changes the box size.
-/// [`BondCutoff`] will panic when `r_cut` is set too large for the current box.
+/// directly. It evaluates each bond between the minimum images of the two
+/// sites, out to the boundary's maximum allowable interaction range.
+/// [`BondCutoff`] clamps the evaluator's `r_cut` to the *current* boundary's
+/// maximum allowable interaction range. Therefore, you can set `r_cut` to
+/// [`f64::INFINITY`] with serial Monte Carlo (`Sweep`) and molecular dynamics
+/// simulations. Each bond will then interact out to the largest distance
+/// possible in the current boundary, even as constant pressure simulations,
+/// `QuickCompress`, or any other method changes the box size. This prevents
+/// bonds from breaking except in the most pathological cases, such as highly
+/// stressed bonds in a high aspect ratio box. A bond that is stretched past
+/// the boundary's maximum allowable interaction range contributes no energy
+/// or force (it breaks).
 ///
 /// Parallel Monte Carlo (`ParallelSweep`) simulations *require* that all
-/// interactions go to zero past a cutoff. Larger cutoffs lead to reduced
+/// interactions go to zero past a finite cutoff. Larger cutoffs lead to reduced
 /// parallelism, so you want to set the bond `r_cut` as small as possible.
 /// To prevent bonds from breaking, add an infinite potential shoulder
 /// to the potential.
@@ -236,10 +240,12 @@ impl<E> BondCutoff<E> {
 
     /// The largest distance between two bonded sites where the bond interaction may be non-zero.
     ///
-    /// [`BondCutoff`] reports a 0 [`MaximumInteractionRange`] because it does
-    /// not use ghost sites. Use `bond_interaction_range` to get the
-    /// evaluator's maximum interaction range, e.g. when choosing the body
-    /// interaction range for `ParallelSweep`.
+    /// [`BondCutoff`] reports a 0 [`MaximumInteractionRange`] because
+    /// it does not perform spatial lookups or use ghost sites. Use
+    /// `bond_interaction_range` to get the evaluator's maximum interaction
+    /// range, e.g. when choosing the body interaction range for
+    /// `ParallelSweep`. In periodic boundaries, the effective range is at most
+    /// the boundary's maximum allowable interaction range.
     ///
     /// # Examples
     ///
@@ -602,8 +608,9 @@ impl<E> BondCutoff<E> {
     /// Helper that evaluates the energy or force on a pair.
     ///
     /// Handles periodic boundary conditions by choosing the minimum image.
-    /// Returns `None` when the separation is at or beyond the cutoff.
-    /// Panics when the cutoff exceeds the boundary's minimum-image range limit.
+    /// Returns `None` when the separation is at or beyond the cutoff. The
+    /// cutoff is the evaluator's maximum interaction range clamped to the
+    /// boundary's maximum allowable interaction range.
     /// `first` must be a site inside the microstate's boundary.
     fn evaluate_pair<P, S, C, T>(
         &self,
@@ -618,12 +625,12 @@ impl<E> BondCutoff<E> {
         P: Metric,
         C: GenerateMinimumImageCandidates<S> + MaximumAllowableInteractionRange,
     {
-        let cutoff = self.evaluator.maximum_interaction_range();
-        let limit = boundary.maximum_allowable_interaction_range();
-        assert!(
-            cutoff <= limit,
-            "bond cutoff {cutoff} exceeds the boundary's minimum-image range limit {limit}"
-        );
+        // The minimum image candidates are only valid within the boundary's
+        // maximum allowable interaction range.
+        let cutoff = self
+            .evaluator
+            .maximum_interaction_range()
+            .min(boundary.maximum_allowable_interaction_range());
 
         let mut closest_distance_squared = first.position().distance_squared(second.position());
         let cutoff_squared = cutoff.powi(2);
@@ -663,9 +670,9 @@ impl<E: MaximumInteractionRange> MaximumInteractionRange for BondCutoff<E> {
     /// The maximum interaction range for `BondCutoff` is always 0 because it
     /// does not use ghost sites directly.
     ///
-    /// The maximum interaction range of the underlying evaluator (see
-    /// [`bond_interaction_range`]) must be less than or equal to the
-    /// boundary's maximum allowable interaction range.
+    /// `BondCutoff` clamps the maximum interaction range of the underlying
+    /// evaluator (see [`bond_interaction_range`]) to the boundary's maximum
+    /// allowable interaction range.
     ///
     /// [`bond_interaction_range`]: Self::bond_interaction_range
     ///
@@ -1032,7 +1039,10 @@ where
 #[cfg(test)]
 mod tests {
     use approxim::assert_relative_eq;
-    use hoomd_geometry::shape::{Rectangle, Rhomboid};
+    use hoomd_geometry::{
+        Scale,
+        shape::{Rectangle, Rhomboid},
+    };
     use hoomd_linear_algebra::matrix::Matrix;
     use hoomd_microstate::{
         boundary::{Closed, GenerateGhosts, Periodic},
@@ -1440,9 +1450,65 @@ mod tests {
     }
 
     #[test]
-    #[should_panic(expected = "bond cutoff 7 exceeds the boundary's minimum-image range limit 5")]
     fn periodic_bond_above_range_limit() {
-        periodic_bond_energy_with_cutoff(7.0).unwrap();
+        assert_eq!(periodic_bond_energy_with_cutoff(7.0).unwrap(), 4.0);
+        assert_eq!(
+            periodic_bond_energy_with_cutoff(f64::INFINITY).unwrap(),
+            4.0
+        );
+    }
+
+    #[test]
+    fn infinite_cutoff_follows_boundary() -> anyhow::Result<()> {
+        let microstate = Microstate::builder()
+            .boundary(Periodic::new(
+                0.0,
+                Rectangle::with_equal_edges(10.0.try_into()?),
+            )?)
+            .bodies([
+                Body::point(Cartesian::from([0.0, 0.0])),
+                Body::point(Cartesian::from([4.0, 0.0])),
+            ])
+            .try_build()?;
+        let mut bonds = BondCutoff::new(Isotropic {
+            interaction: |distance: f64| distance,
+            r_cut: f64::INFINITY,
+        });
+        assert!(bonds.add_bond(0, 1));
+        assert_eq!(bonds.total_energy(&microstate), 4.0);
+
+        // Shrinking the box to 9 x 9 leaves the bond within the new 4.5 limit.
+        let compressed = microstate
+            .clone_with_boundary(microstate.boundary().scale_length(0.9.try_into()?), |_| {
+                true
+            })?;
+        assert_relative_eq!(bonds.total_energy(&compressed), 3.6, epsilon = 1e-12);
+        assert_relative_eq!(
+            bonds.delta_energy_total(&microstate, &compressed),
+            -0.4,
+            epsilon = 1e-12
+        );
+
+        // In a 6 x 6 box, the limit is 3. The minimum image separation is
+        // 2.4 (the sites are 3.6 apart, so the periodic image is closer).
+        let compressed = microstate
+            .clone_with_boundary(microstate.boundary().scale_length(0.6.try_into()?), |_| {
+                true
+            })?;
+        assert_relative_eq!(bonds.total_energy(&compressed), 2.4, epsilon = 1e-12);
+
+        // A bond stretched past the limit breaks instead of panicking. The
+        // minimum image separation along the diagonal (4 * sqrt(2)) exceeds
+        // the limit of 5.
+        let diagonal = Microstate::builder()
+            .boundary(microstate.boundary().clone())
+            .bodies([
+                Body::point(Cartesian::from([0.0, 0.0])),
+                Body::point(Cartesian::from([4.0, 4.0])),
+            ])
+            .try_build()?;
+        assert_eq!(bonds.total_energy(&diagonal), 0.0);
+        Ok(())
     }
 
     fn periodic_bond_energy_with_cutoff(r_cut: f64) -> anyhow::Result<f64> {
