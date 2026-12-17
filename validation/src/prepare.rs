@@ -24,8 +24,7 @@ use hoomd_vector::Cartesian;
 use log::info;
 
 use crate::{
-    INITIAL_MAXIMUM_DISTANCE, INITIALIZE_STATUS_UPDATE_STEPS, INITIALIZE_TUNE_EVERY_STEPS,
-    MAX_INITIALIZATION_STEPS, Model, StatePoint,
+    INITIAL_MAXIMUM_DISTANCE, INITIALIZE_STATUS_UPDATE_STEPS, INITIALIZE_TUNE_EVERY_STEPS, MAX_INITIALIZATION_STEPS, MAXIMUM_TRANSLATION_MOVE_SIZE, Model, StatePoint,
 };
 
 /// The microstate type that [`random_fluid`] prepares.
@@ -149,8 +148,7 @@ where
                 tune_options.target_acceptance,
                 &count,
             );
-            // TODO: uncomment after the bond branch is merged.
-            // translate_sweep.0.limit_to(MAXIMUM_TRANSLATION_MOVE_SIZE);
+            translate_sweep.0.limit_to(MAXIMUM_TRANSLATION_MOVE_SIZE);
             count = Count::default();
         }
 
