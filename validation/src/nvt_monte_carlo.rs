@@ -23,6 +23,9 @@ use crate::{
     MAXIMUM_TRANSLATION_MOVE_SIZE, ValidationSimulation, model::Model,
 };
 
+/// One fifth of the planned run, matching `EQUILIBRATED_AFTER_FRACTION` in the analysis.
+const EQUILIBRATION_DIVISOR: u64 = 5;
+
 /// Apply local trial moves with either `Sweep` or `ParallelSweep`.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(bound(
@@ -103,6 +106,9 @@ pub struct NvtMonteCarlo<B, S, X, C, H, V, R, K> {
     rotate_sweep: Option<McSweep<Rotate<R>, K, B, S>>,
     /// Count the rotation moves for tuning
     rotate_tune_count: Count,
+    /// First step at which tuning is disabled. Recomputed from the job on restart.
+    #[serde(skip)]
+    tune_until_step: u64,
 }
 
 impl<B, S, X, C, H, V, R, K> NvtMonteCarlo<B, S, X, C, H, V, R, K>
@@ -115,6 +121,8 @@ where
     ///
     /// Apply trial moves in parallel when `body_interaction_range` is set. It must be the
     /// largest distance between the positions of any two interacting bodies.
+    /// Set the planned run length with [`ValidationSimulation::set_total_steps`] to enable
+    /// tuning during equilibration.
     #[inline]
     pub fn new(model: Model<B, S, X, C, H>, body_interaction_range: Option<PositiveReal>) -> Self {
         Self {
@@ -126,6 +134,7 @@ where
             translate_tune_count: Count::default(),
             rotate_sweep: None,
             rotate_tune_count: Count::default(),
+            tune_until_step: 0,
         }
     }
 
@@ -158,6 +167,11 @@ impl<B, S, X, C, H, V, R, K> ValidationSimulation<B, S, X, C, H>
     for NvtMonteCarlo<B, S, X, C, H, V, R, K>
 {
     #[inline]
+    fn set_total_steps(&mut self, total_steps: u64) {
+        self.tune_until_step = total_steps / EQUILIBRATION_DIVISOR;
+    }
+
+    #[inline]
     fn model(&self) -> &Model<B, S, X, C, H> {
         &self.model
     }
@@ -182,7 +196,8 @@ where
 {
     #[inline]
     fn advance(&mut self) -> anyhow::Result<()> {
-        if self.model.microstate.step().is_multiple_of(300) {
+        let step = self.model.microstate.step();
+        if step.is_multiple_of(300) {
             self.model.microstate.sort_sites();
         }
 
@@ -199,12 +214,7 @@ where
             );
         }
 
-        if self
-            .model
-            .microstate
-            .step()
-            .is_multiple_of(EQUILIBRATE_TUNE_EVERY_STEPS)
-        {
+        if step < self.tune_until_step && step.is_multiple_of(EQUILIBRATE_TUNE_EVERY_STEPS) {
             let options = TuneOptions::default();
             tune_move_size(
                 self.translate_sweep.local_trial_mut(),

@@ -52,6 +52,10 @@ pub use run::{Motion, mc_virial_pressure, run_md, run_nvt_mc};
 
 /// Methods needed for validation simulation models
 pub trait ValidationSimulation<B, S, X, C, H> {
+    /// Configure the planned number of steps, including preparation, before starting or resuming.
+    #[inline]
+    fn set_total_steps(&mut self, _total_steps: u64) {}
+
     /// Get the simulation model
     fn model(&self) -> &Model<B, S, X, C, H>;
 

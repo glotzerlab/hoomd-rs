@@ -167,6 +167,7 @@ where
         new_simulation(new_model(state_point)?, state_point)
     })
     .with_context(|| format!("error initializing model in `{}`", directory.display()))?;
+    simulation.set_total_steps(total_steps);
 
     let job_directory: PathBuf = [Path::new("workspace"), directory].iter().collect();
 
