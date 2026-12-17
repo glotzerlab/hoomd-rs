@@ -24,8 +24,6 @@ pub enum Protocol {
     NvtMdBussi,
     /// Molecular dynamics in the NVT ensemble with the Nosé-Hoover chain thermostat.
     NvtMdNhc,
-    /// Molecular dynamics in the NVT ensemble with the MTTK thermostat.
-    NvtMdMttk,
     /// Molecular dynamics in the NVT ensemble with the Langevin thermostat.
     NvtMdLangevin,
     /// Molecular dynamics in the NVE ensemble.

@@ -45,7 +45,6 @@ pressure. MD NVT can be used with multiple thermostats.
 - npt-mc
 - nvt-md-bussi
 - nvt-md-nhc
-- nvt-md-mttk
 - nvt-md-langevin
 - nve-md
 

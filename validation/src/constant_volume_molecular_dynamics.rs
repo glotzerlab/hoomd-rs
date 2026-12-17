@@ -8,7 +8,7 @@ use hoomd_md::{
     RotationalKineticEnergy, RotationalMotion, TranslationalKineticEnergy, TranslationalMotion,
     UpdateNetForceAndVirial, UpdateNetForceVirialAndTorque,
     method::ConstantVolume,
-    thermostat::{Bussi, MartynaTuckermanTobiasKlein, NoThermostat, NoséHooverChain},
+    thermostat::{Bussi, NoThermostat, NoséHooverChain},
 };
 use hoomd_microstate::{Microstate, property::Position};
 use hoomd_simulation::{Simulation, macrostate::IsothermalIsobaric};
@@ -24,13 +24,6 @@ pub trait ThermostatEnergy {
 }
 
 impl ThermostatEnergy for Bussi {
-    #[inline]
-    fn thermostat_energy(&self) -> Option<f64> {
-        Some(self.energy())
-    }
-}
-
-impl ThermostatEnergy for MartynaTuckermanTobiasKlein {
     #[inline]
     fn thermostat_energy(&self) -> Option<f64> {
         Some(self.energy())

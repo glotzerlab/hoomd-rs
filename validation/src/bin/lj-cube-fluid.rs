@@ -10,7 +10,7 @@ use hoomd_interaction::{
 };
 use hoomd_md::{
     ThermalizeAngularMomentum, ThermalizeMomentum, ZeroCenterAngularMomentum, ZeroCenterMomentum,
-    thermostat::{Bussi, MartynaTuckermanTobiasKlein, NoThermostat, NoséHooverChain},
+    thermostat::{Bussi, NoThermostat, NoséHooverChain},
 };
 use hoomd_microstate::property::{DynamicOrientedPoint, Point};
 use hoomd_utility::{positive_real, valid::PositiveReal};
@@ -43,7 +43,7 @@ const HAMILTONIAN: Hamiltonian = PairwiseCutoff(Isotropic {
 });
 /// The largest distance between a site and its body's position.
 const BODY_RADIUS: f64 = 0.866_025_403_784_438_6; // sqrt(3) / 2
-/// Time constant for the MTTK and NHC thermostats.
+/// Time constant for the Nosé-Hoover chain thermostat.
 const THERMOSTAT_TAU: PositiveReal = positive_real!(0.5);
 /// Step size (for MD)
 const DELTA_T: f64 = 0.001;
@@ -56,7 +56,6 @@ impl ValidationModel for LennardJonesCubeFluid {
     const PROTOCOLS: &'static [Protocol] = &[
         Protocol::NvtMc,
         Protocol::NvtMdBussi,
-        Protocol::NvtMdMttk,
         Protocol::NvtMdNhc,
         Protocol::NveMd,
     ];
@@ -74,10 +73,6 @@ impl ValidationModel for LennardJonesCubeFluid {
         match protocol {
             Protocol::NvtMc => run_nvt_mc(job, prepare, range, motion, mc_virial_pressure),
             Protocol::NvtMdBussi => run_md(job, prepare, DELTA_T, Bussi::default(), motion),
-            Protocol::NvtMdMttk => {
-                let thermostat = MartynaTuckermanTobiasKlein::zero(THERMOSTAT_TAU);
-                run_md(job, prepare, DELTA_T, thermostat, motion)
-            }
             Protocol::NvtMdNhc => {
                 let thermostat = NoséHooverChain::<3>::zero(THERMOSTAT_TAU);
                 run_md(job, prepare, DELTA_T, thermostat, motion)
