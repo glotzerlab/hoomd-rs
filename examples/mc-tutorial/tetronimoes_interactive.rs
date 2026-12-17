@@ -6,7 +6,11 @@ use hoomd_bevy::{
 };
 
 use anyhow::Context;
-use bevy::prelude::*;
+use bevy::prelude::{
+    App, Assets, Color, Commands, Entity, IntoScheduleConfigs, IntoSystem,
+    LinearRgba, Query, Res, ResMut, Result, Startup, Transform, Update, Vec,
+    Vec3, With, default, resource_changed,
+};
 use bevy::render::storage::ShaderBuffer;
 use bevy_egui::{EguiContexts, EguiPlugin, EguiPrimaryContextPass, egui};
 use std::iter;

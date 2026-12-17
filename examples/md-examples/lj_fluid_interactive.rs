@@ -4,7 +4,11 @@ use hoomd_bevy::{
 };
 
 use anyhow::Context;
-use bevy::prelude::*;
+use bevy::prelude::{
+    App, Commands, Entity, IntoScheduleConfigs, IntoSystem, MeshBuilder,
+    Meshable, Quat, Query, Res, Sphere, StandardMaterial, Startup, Transform,
+    Update, Vec3, With, default, resource_changed,
+};
 use bevy_egui::EguiPlugin;
 
 use super::LennardJonesFluid;

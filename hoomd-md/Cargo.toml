@@ -24,6 +24,7 @@ serde.workspace = true
 serde_with.workspace = true
 
 hoomd-spatial.workspace = true
+hoomd-geometry.workspace = true
 hoomd-linear-algebra.workspace = true
 hoomd-interaction.workspace = true
 hoomd-microstate.workspace = true

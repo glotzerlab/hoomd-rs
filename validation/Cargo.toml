@@ -1,0 +1,44 @@
+[package]
+name = "validation"
+categories.workspace = true
+description = "Physical validation of hoomd-rs simulation."
+edition.workspace = true
+homepage.workspace = true
+documentation.workspace = true
+keywords.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+version.workspace = true
+
+# Do not publish validation to crates.io
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+anyhow.workspace = true
+clap.workspace = true
+clap-verbosity-flag.workspace = true
+env_logger.workspace = true
+log.workspace = true
+parquet.workspace = true
+parquet_derive.workspace = true
+postcard.workspace = true
+serde.workspace = true
+
+hoomd-geometry.workspace = true
+hoomd-gsd.workspace = true
+hoomd-interaction.workspace = true
+hoomd-mc.workspace = true
+hoomd-md.workspace = true
+hoomd-microstate.workspace = true
+hoomd-simulation.workspace = true
+hoomd-spatial.workspace = true
+hoomd-utility.workspace = true
+hoomd-vector.workspace = true
+hoomd-workspace.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true

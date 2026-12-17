@@ -342,8 +342,9 @@ move sizes continually as the simulation progresses:
 `tune_move_sizes` waits until it has collected at least `samples` trial moves
 (8,000 by default) to obtain an accurate measure of the acceptance ratio. Then
 `tune_by_scaling` scales the move size up or down toward the target acceptance
-ratio (20% by default). Finally, it resets the count to measure the acceptance
-ratio of the new move size.
+ratio (20% by default). It limits the move sizes to a maximum value as tuning
+in very dilute regimes will increase the move size without bound. Finally, it
+resets the count to measure the acceptance ratio of the new move size.
 
 > [!NOTE]
 > If you are interested in dynamical quantities, you should stop tuning after

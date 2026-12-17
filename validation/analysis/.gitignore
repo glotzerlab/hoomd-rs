@@ -1,0 +1,6 @@
+/.quarto/
+**/*.quarto_ipynb
+/.pixi/
+/validation-report.html
+__pycache__/
+/.ruff_cache/

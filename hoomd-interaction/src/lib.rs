@@ -114,6 +114,15 @@
 //! including [`Isotropic`] (which wraps any univariate potential), [`HardShape`]
 //! (which wraps a shape from [`hoomd_geometry`], and many others.
 //!
+//! # Bond interactions
+//!
+//! [`BondCutoff`] follows the same generalizations as [`PairwiseCutoff`],
+//! except that it applies pairwise interactions between user-defined pairs
+//! of sites. Typically you would use [`BondCutoff`] with something like
+//! `Isotropic<Harmonic>`, but the bond potential can be any isotropic
+//! or anisotropic interaction. Bond interactions must be given a cutoff radius
+//! to allow usage with the parallel Monte Carlo implementation.
+//!
 //! # Zero
 //!
 //! [`Zero`] implements all Hamiltonian and force interaction traits. It
@@ -129,17 +138,18 @@
 //!
 //! [complete documentation]: https://hoomd-rs.readthedocs.io
 
+mod bond_cutoff;
 pub mod external;
-pub mod pairwise;
-pub mod univariate;
-
 mod external_type;
+pub mod pairwise;
 mod pairwise_cutoff;
 mod rigid;
+pub mod univariate;
 mod zero;
 
 pub use external_type::External;
 
+pub use bond_cutoff::BondCutoff;
 pub use hoomd_derive::{
     DeltaEnergyInsert, DeltaEnergyOne, DeltaEnergyRemove, MaximumInteractionRange,
     NetSiteForceAndVirial, NetSiteForceVirialAndTorque, SitePairEnergy, TotalEnergy,
@@ -406,7 +416,10 @@ pub trait SiteEnergy<S> {
 ///
 /// The `SitePairEnergy` trait describes a type that can compute the energy
 /// contribution from a pair of sites to the system's total energy *as a function
-/// only of those site's properties*.
+/// only of those sites' properties*. The energy must be symmetric under exchange
+/// of the two sites. For periodic boundaries, the energy must also remain
+/// unchanged when both site positions are translated by the same periodic lattice
+/// vector, with all other site properties held fixed.
 ///
 /// The [`pairwise`] module provides a number of commonly used implementations,
 /// such as [`Isotropic`], [`Anisotropic`], and [`HardShape`]. Combine any
@@ -422,7 +435,7 @@ pub trait SiteEnergy<S> {
 ///
 /// ## Examples
 ///
-/// Implement a custom site energy method:
+/// Implement a custom repulsion based on the distance between sites:
 /// ```
 /// use hoomd_interaction::{
 ///     MaximumInteractionRange, PairwiseCutoff, SitePairEnergy, TotalEnergy,
@@ -431,15 +444,15 @@ pub trait SiteEnergy<S> {
 ///     Body, Microstate,
 ///     property::{Point, Position},
 /// };
-/// use hoomd_vector::{Cartesian, InnerProduct};
+/// use hoomd_vector::{Cartesian, Metric};
 ///
 /// #[derive(MaximumInteractionRange)]
-/// struct Custom {
-///     epsilon: f64,
+/// struct CustomRepulsion {
+///     stiffness: f64,
 ///     maximum_interaction_range: f64,
 /// }
 ///
-/// impl<S> SitePairEnergy<S> for Custom
+/// impl<S> SitePairEnergy<S> for CustomRepulsion
 /// where
 ///     S: Position<Position = Cartesian<2>>,
 /// {
@@ -448,31 +461,41 @@ pub trait SiteEnergy<S> {
 ///         site_properties_i: &S,
 ///         site_properties_j: &S,
 ///     ) -> f64 {
-///         self.epsilon
-///             * site_properties_i
-///                 .position()
-///                 .dot(&site_properties_j.position())
+///         let distance = site_properties_i
+///             .position()
+///             .distance(site_properties_j.position());
+///         let overlap = (self.maximum_interaction_range - distance).max(0.0);
+///         0.5 * self.stiffness * overlap.powi(2)
 ///     }
 /// }
 ///
 /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
 /// let mut microstate = Microstate::new();
 /// microstate.extend_bodies([
+///     Body::point(Cartesian::from([0.0, 0.0])),
 ///     Body::point(Cartesian::from([1.0, 0.0])),
-///     Body::point(Cartesian::from([0.0, 1.0])),
 /// ])?;
 ///
-/// let custom = Custom {
-///     epsilon: 1.0,
-///     maximum_interaction_range: 2.5,
+/// let custom = CustomRepulsion {
+///     stiffness: 4.0,
+///     maximum_interaction_range: 2.0,
 /// };
-/// let site_pair_energy = custom.site_pair_energy(
-///     &microstate.sites()[0].properties,
-///     &microstate.sites()[1].properties,
+/// let first = &microstate.sites()[0].properties;
+/// let second = &microstate.sites()[1].properties;
+/// let energy = custom.site_pair_energy(first, second);
+/// assert_eq!(energy, 2.0);
+/// assert_eq!(custom.site_pair_energy(second, first), energy);
+///
+/// let shift = Cartesian::from([4.0, 0.0]);
+/// let shifted_first = Point::new(*first.position() + shift);
+/// let shifted_second = Point::new(*second.position() + shift);
+/// assert_eq!(
+///     custom.site_pair_energy(&shifted_first, &shifted_second),
+///     energy
 /// );
 ///
-/// let custom = PairwiseCutoff(custom);
-/// let total_energy = custom.total_energy(&microstate);
+/// let pairwise = PairwiseCutoff(custom);
+/// assert_eq!(pairwise.total_energy(&microstate), energy);
 /// # Ok(())
 /// # }
 /// ```
@@ -633,11 +656,21 @@ pub trait SitePairEnergy<S> {
     }
 }
 
-/// Largest distance between two sites where the pairwise interaction may be non-zero.
+/// Largest distance between two sites where local pairwise interactions
+/// potentially involving ghost sites may be non-zero.
 ///
 /// [`PairwiseCutoff`] uses the provided maximum interaction range to
 /// efficiently compute only the needed interactions. All types that implement
 /// `SitePair*` traits must also implement [`MaximumInteractionRange`].
+/// Use the value given by `maximum_interaction_range` to set the spatial
+/// search radius for local interactions and the maximum interaction range
+/// for periodic boundaries (the width of the ghost site layer).
+///
+/// [`BondCutoff`] uses `SitePair*` traits as well, but it bypasses ghosts
+/// to allow bonds up to the boundary's maximum allowable interaction range.
+/// Therefore, [`BondCutoff`] reports a 0 maximum interaction range. Use
+/// [`BondCutoff::bond_interaction_range`] to get the range of the bond
+/// interaction.
 ///
 /// # Derive macro
 ///
@@ -668,7 +701,8 @@ pub trait SitePairEnergy<S> {
 /// }
 /// ```
 pub trait MaximumInteractionRange {
-    /// The largest distance between two sites where the pairwise interaction may be non-zero.
+    /// Largest distance between two sites where local pairwise interactions
+    /// potentially involving ghost sites may be non-zero.
     fn maximum_interaction_range(&self) -> f64;
 }
 
@@ -753,6 +787,14 @@ pub trait DeltaEnergyOne<B, S, X, C> {
     /// describes the new body configuration. In the final configuration, the
     /// body may have changed properties and/or sites. The index `body_index`
     /// identifies which body in `initial_microstate` is changing.
+    ///
+    /// When sites fail to wrap into the simulation boundary, return
+    /// [`f64::INFINITY`]. `delta_energy_one` does not check that the *body*
+    /// wraps. The caller is responsible for wrapping the body to avoid
+    /// duplicate calls to wrap.
+    ///
+    /// Not all implementors are required to support changes to the number of
+    /// sites.
     ///
     /// Returns:
     /// ```math
@@ -1138,7 +1180,7 @@ pub trait SiteForceVirialAndTorque<S> {
 ///
 /// The `SitePairForceAndVirial` trait describes a type that can compute the
 /// force and virial on a site by another site *as a function of the two sites'
-/// properties*.
+/// properties*. The force *must* only change sign when swapping the site order.
 ///
 /// The [`pairwise`] module provides a number of commonly used implementations.
 /// Combine them with [`PairwiseCutoff`] newtype for use with MD simulations.
@@ -1161,7 +1203,8 @@ pub trait SitePairForceAndVirial<S> {
 ///
 /// The `SitePairForceVirialAndTorque` trait describes a type that can compute
 /// the force, virial, and torque on a site by another site *as a function of
-/// the two sites' properties*.
+/// the two sites' properties*. The force *must* only change sign when swapping
+/// the site order and the torque must also be commensurate with the swap.
 ///
 /// The [`pairwise`] module provides a number of commonly used implementations.
 /// Combine them with [`PairwiseCutoff`] newtype for use with MD simulations.

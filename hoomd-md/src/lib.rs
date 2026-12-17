@@ -410,6 +410,11 @@
 //! in the microstate. [`compute::RotationalKineticEnergy`] does the same for
 //! rotational degrees of freedom.
 //!
+//! Use [`compute::IsotropicVirialPressure`] to compute the instantaneous pressure using
+//! the most recent net virials stored in the microstate.
+//! [`compute::IsotropicVirialPressureWithKineticEnergy`] does the same with a given
+//! kinetic energy (e.g. in Monte Carlo simulations).
+//!
 //! As with the [modifiers], the compute traits are implemented directly on
 //! [`Microstate`].
 //!

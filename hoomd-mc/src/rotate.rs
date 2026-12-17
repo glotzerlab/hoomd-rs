@@ -95,6 +95,30 @@ impl<P> Rotate<P> {
     pub const fn maximum_rotation_mut(&mut self) -> &mut PositiveReal {
         &mut self.maximum_rotation
     }
+
+    /// Reduce `maximum_rotation` to `limit` if it currently exceeds it.
+    ///
+    /// Note that for some implementations, such as `Rotate<Versor>`
+    /// and `Rotate<DoubleVersor>`, `maximum_rotation` is the width
+    /// of a Gaussian and does not impose a hard cap on the resulting
+    /// rotation angles.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use hoomd_mc::Rotate;
+    /// use hoomd_utility::positive_real;
+    /// use hoomd_vector::Angle;
+    ///
+    /// let mut rotate =
+    ///     Rotate::<Angle>::with_maximum_rotation(positive_real!(0.2));
+    /// rotate.limit_to(positive_real!(0.1));
+    /// assert_eq!(rotate.maximum_rotation().get(), 0.1);
+    /// ```
+    #[inline]
+    pub fn limit_to(&mut self, limit: PositiveReal) {
+        self.maximum_rotation = self.maximum_rotation.min(limit);
+    }
 }
 
 impl<P> fmt::Display for Rotate<P> {
@@ -102,5 +126,21 @@ impl<P> fmt::Display for Rotate<P> {
     #[inline]
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         self.maximum_rotation.fmt(f)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Rotate;
+    use hoomd_utility::positive_real;
+    use hoomd_vector::Angle;
+
+    #[test]
+    fn limit_to() {
+        for (limit, expected) in [(0.1, 0.1), (0.2, 0.2), (0.3, 0.2)] {
+            let mut rotate = Rotate::<Angle>::with_maximum_rotation(positive_real!(0.2));
+            rotate.limit_to(limit.try_into().unwrap());
+            assert_eq!(rotate.maximum_rotation().get(), expected);
+        }
     }
 }

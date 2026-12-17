@@ -1,59 +1,32 @@
-#import bevy_sprite::{
-    mesh2d_functions as mesh_functions,
-    mesh2d_view_bindings::view,
-}
+import bevy_sprite_render::mesh2d::{
+    functions as mesh_functions,
+    vertex_input::{Vertex, decompress_vertex},
+};
 
-@group(2) @binding(0) var<uniform> background_color: vec4<f32>;
-@group(2) @binding(1) var<uniform> outline_color: vec4<f32>;
-@group(2) @binding(2) var<uniform> outline_width: f32;
-@group(2) @binding(3) var<uniform> texture_scale: f32;
+@group(constants::MATERIAL_BIND_GROUP) @binding(0) var<uniform> background_color: vec4<f32>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(1) var<uniform> outline_color: vec4<f32>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(2) var<uniform> outline_width: f32;
+@group(constants::MATERIAL_BIND_GROUP) @binding(3) var<uniform> texture_scale: f32;
 
-@group(2) @binding(4) var image_color_texture: texture_2d<f32>;
-@group(2) @binding(5) var image_color_sampler: sampler;
+@group(constants::MATERIAL_BIND_GROUP) @binding(4) var image_color_texture: texture_2d<f32>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(5) var image_color_sampler: sampler;
 
 struct VertexOutput {
     // this is `clip position` when the struct is used as a vertex stage output
     // and `frag coord` when used as a fragment stage input
     @builtin(position) position: vec4<f32>,
     @location(0) world_position: vec4<f32>,
-    @location(1) world_normal: vec3<f32>,
     @location(2) uv: vec2<f32>,
-    #ifdef VERTEX_TANGENTS
-    @location(3) world_tangent: vec4<f32>,
-    #endif
-    #ifdef VERTEX_COLORS
-    @location(4) color: vec4<f32>,
-    #endif
     @location(5) @interpolate(flat) disk_center: vec2<f32>,
     @location(6) @interpolate(flat) disk_radius: f32,
 }
-struct Vertex {
-    @builtin(instance_index) instance_index: u32,
-#ifdef VERTEX_POSITIONS
-    @location(0) position: vec3<f32>,
-#endif
-#ifdef VERTEX_NORMALS
-    @location(1) normal: vec3<f32>,
-#endif
-#ifdef VERTEX_UVS
-    @location(2) uv: vec2<f32>,
-#endif
-#ifdef VERTEX_TANGENTS
-    @location(3) tangent: vec4<f32>,
-#endif
-#ifdef VERTEX_COLORS
-    @location(4) color: vec4<f32>,
-#endif
-};
 
 @vertex
-fn vertex(vertex: Vertex) -> VertexOutput {
+fn vertex(input_vertex: Vertex) -> VertexOutput {
+    let vertex = decompress_vertex(input_vertex, input_vertex.instance_index);
     var out: VertexOutput;
-#ifdef VERTEX_UVS
     out.uv = vertex.uv;
-#endif
 
-#ifdef VERTEX_POSITIONS
     var world_from_local = mesh_functions::get_world_from_local(vertex.instance_index);
     out.disk_center = world_from_local[3].xy;
     out.disk_radius = world_from_local[2].z;
@@ -62,22 +35,7 @@ fn vertex(vertex: Vertex) -> VertexOutput {
         vec4<f32>(vertex.position, 1.0)
     );
     out.position = mesh_functions::mesh2d_position_world_to_clip(out.world_position);
-#endif
 
-#ifdef VERTEX_NORMALS
-    out.world_normal = mesh_functions::mesh2d_normal_local_to_world(vertex.normal, vertex.instance_index);
-#endif
-
-#ifdef VERTEX_TANGENTS
-    out.world_tangent = mesh_functions::mesh2d_tangent_local_to_world(
-        world_from_local,
-        vertex.tangent
-    );
-#endif
-
-#ifdef VERTEX_COLORS
-    out.color = vertex.color;
-#endif
     return out;
 }
 

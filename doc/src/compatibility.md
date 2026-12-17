@@ -35,8 +35,8 @@ with this release of *hoomd-rs*:
 anyhow = "1.0.100"
 approxim = { version = "0.6.6", features = ["num-complex"] }
 arrayvec = { version = "0.7.6", features = ["serde"] }
-bevy = "0.19"
-bevy_egui = "0.42.0"
+bevy = "0.20"
+bevy_egui = "0.43.0"
 log = "0.4.28"
 num-complex = { version = "0.4.6", features = ["std", "serde"] }
 parquet = { version = "59.0.0", default-features=false }

@@ -4,7 +4,11 @@ use hoomd_bevy::{
 };
 
 use anyhow::Context;
-use bevy::prelude::*;
+use bevy::prelude::{
+    App, ColorMaterial, Commands, ConvexPolygon, Entity, IntoScheduleConfigs,
+    IntoSystem, MeshBuilder, Meshable, Query, Res, Startup, Transform, Update,
+    Vec2, Vec3, With, default, resource_changed,
+};
 use bevy_egui::EguiPlugin;
 
 use crate::SiteType;

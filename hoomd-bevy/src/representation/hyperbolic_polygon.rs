@@ -20,7 +20,7 @@ use itertools::{
 use std::marker::PhantomData;
 
 /// Location of the shader implementation
-const SHADER_ASSET_PATH: &str = "embedded://hoomd_bevy/representation/hyperbolic_polygon.wgsl";
+const SHADER_ASSET_PATH: &str = "embedded://hoomd_bevy/representation/hyperbolic_polygon.wesl";
 
 /// Represent an entity with a 2D regular polygon in hyperbolic space.
 #[derive(Component)]
@@ -43,7 +43,7 @@ pub struct HyperbolicPolygonAssets<T> {
 /// Initialize needed plugins and add assets for this representation.
 pub(crate) fn build(app: &mut App) {
     app.add_plugins(Material2dPlugin::<HyperbolicPolygonMaterial>::default());
-    embedded_asset!(app, "hyperbolic_polygon.wgsl");
+    embedded_asset!(app, "hyperbolic_polygon.wesl");
 }
 
 impl<T: Send + Sync + 'static> HyperbolicPolygon<T> {
