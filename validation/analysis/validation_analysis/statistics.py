@@ -82,20 +82,23 @@ def kinetic_energy_moments(logs: pl.DataFrame) -> pl.DataFrame:
 def drift(logs: pl.DataFrame) -> pl.DataFrame:
     """Fit a line to the total energy per body vs. step of each job.
 
-    Returns one row per job with the slope (energy per body per step) and the standard
-    deviation of the residuals.
+    Returns one row per job with the slope (energy per body per step), the standard
+    deviation of the residuals, and a flag for non-finite energy samples. Jobs with
+    non-finite samples are included even when a fit is unavailable.
     """
     step = pl.col("step").cast(pl.Float64)
     energy = pl.col("e_total")
-    covariance = pl.cov(step, energy)
+    slope = pl.cov(step, energy) / step.var()
+    residual = (energy - energy.mean()) - slope * (step - step.mean())
     return (
         logs.filter(pl.col("equilibrated"), energy.is_not_null())
         .group_by(*JOB_COLUMNS, "has_thermostat_energy")
         .agg(
-            slope=covariance / step.var(),
-            fluctuation=(energy.var() - covariance**2 / step.var()).sqrt(),
+            slope=slope,
+            fluctuation=residual.std(),
+            non_finite_energy=(~energy.is_finite()).any(),
         )
-        .drop_nulls("slope")
+        .filter(pl.col("slope").is_not_null() | pl.col("non_finite_energy"))
     )
 
 

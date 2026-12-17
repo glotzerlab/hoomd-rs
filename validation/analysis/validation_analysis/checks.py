@@ -188,6 +188,9 @@ def kinetic_energy_variance(moments: pl.DataFrame) -> pl.DataFrame:
 
 def energy_conservation(drifts: pl.DataFrame) -> pl.DataFrame:
     """Check the drift and fluctuation of the conserved energy against fixed thresholds."""
+    invalid = pl.col("non_finite_energy") | ~pl.all_horizontal(
+        pl.col("slope", "fluctuation").is_finite().fill_null(False)
+    )
     variants = (
         drifts.filter((protocol == "nve-md") | (is_nvt_md & pl.col("has_thermostat_energy")))
         .group_by("model", "group", "protocol", "mode")
@@ -195,6 +198,7 @@ def energy_conservation(drifts: pl.DataFrame) -> pl.DataFrame:
             max_slope=pl.col("slope").abs().max(),
             max_fluctuation=pl.col("fluctuation").max(),
             n_replicates=pl.len(),
+            n_invalid=invalid.sum(),
         )
     )
 
@@ -209,7 +213,15 @@ def energy_conservation(drifts: pl.DataFrame) -> pl.DataFrame:
         max_drift_per_step=limit("max_drift_per_step"),
         max_fluctuation_limit=limit("max_fluctuation"),
         expected=pl.lit(0.0),
-        note=pl.format("worst of {} replicates", "n_replicates"),
+        note=pl.when(pl.col("n_invalid") > 0)
+        .then(
+            pl.format(
+                "{} of {} replicates have non-finite energy or fit results",
+                "n_invalid",
+                "n_replicates",
+            )
+        )
+        .otherwise(pl.format("worst of {} replicates", "n_replicates")),
     )
 
     def threshold(check: str, quantity: str, value: str, tolerance: str) -> pl.DataFrame:
@@ -219,7 +231,7 @@ def energy_conservation(drifts: pl.DataFrame) -> pl.DataFrame:
             quantity=pl.lit(quantity),
             value=pl.col(value),
             tolerance=pl.col(tolerance),
-            status=pl.when(pl.col(value) <= pl.col(tolerance))
+            status=pl.when((pl.col("n_invalid") == 0) & (pl.col(value) <= pl.col(tolerance)))
             .then(pl.lit("pass"))
             .otherwise(pl.lit("fail")),
         )
