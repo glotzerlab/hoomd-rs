@@ -13,14 +13,16 @@ members = ["benchmarks",
            "hoomd-mc",
            "hoomd-md",
            "hoomd-microstate",
+           "hoomd-order",
+           "hoomd-rand",
            "hoomd-simulation",
            "hoomd-spatial",
            "hoomd-utility",
            "hoomd-vector",
            "hoomd-workspace",
            "tools/build-wasm-doc-examples",
-           "hoomd-rand"
-          , "hoomd-order"]
+           "validation"
+          ]
 
 # Include only core hoomd simulation crates by default so that `cargo build`,
 # `cargo test` and similar commands operate only on the core code by default.
@@ -36,13 +38,13 @@ default-members = ["examples",
                    "hoomd-mc",
                    "hoomd-md",
                    "hoomd-microstate",
+                   "hoomd-order",
+                   "hoomd-rand",
                    "hoomd-simulation",
                    "hoomd-spatial",
                    "hoomd-utility",
                    "hoomd-vector",
-                   "hoomd-workspace",
-                   "hoomd-rand",
-                   "hoomd-order"
+                   "hoomd-workspace"
                   ]
 
 [workspace.package]
@@ -73,6 +75,7 @@ hoomd-simulation = { version = "1.5.1", path = "hoomd-simulation" }
 hoomd-spatial = { version = "1.5.1", path = "hoomd-spatial" }
 hoomd-utility = { version = "1.5.1", path = "hoomd-utility" }
 hoomd-vector = { version = "1.5.1", path = "hoomd-vector" }
+hoomd-workspace = { version = "1.5.1", path = "hoomd-workspace" }
 hoomd-rand = { version = "1.5.1", path = "hoomd-rand" }
 
 # Dev dependencies

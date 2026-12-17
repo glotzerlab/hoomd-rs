@@ -3977,6 +3977,7 @@ dependencies = [
  "anyhow",
  "approxim",
  "assert2",
+ "hoomd-geometry",
  "hoomd-interaction",
  "hoomd-linear-algebra",
  "hoomd-microstate",
@@ -7414,6 +7415,33 @@ dependencies = [
  "js-sys",
  "serde_core",
  "wasm-bindgen",
+]
+
+[[package]]
+name = "validation"
+version = "1.5.1"
+dependencies = [
+ "anyhow",
+ "clap",
+ "clap-verbosity-flag",
+ "env_logger",
+ "hoomd-geometry",
+ "hoomd-gsd",
+ "hoomd-interaction",
+ "hoomd-mc",
+ "hoomd-md",
+ "hoomd-microstate",
+ "hoomd-simulation",
+ "hoomd-spatial",
+ "hoomd-utility",
+ "hoomd-vector",
+ "hoomd-workspace",
+ "log",
+ "parquet",
+ "parquet_derive",
+ "postcard",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

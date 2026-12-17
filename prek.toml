@@ -9,7 +9,7 @@ hooks = [
   {
     id = "fix-license-header",
     name = "Fix license headers",
-    types_or = ["rust"],
+    types_or = ["rust", "python"],
     exclude = ".*examples/.*",
     args = [
       "--license-file=LICENSE",
@@ -42,6 +42,14 @@ repo = "https://github.com/rhysd/actionlint"
 rev = "914e7df21a07ef503a81201c76d2b11c789d3fca" # frozen: v1.7.12
 hooks = [
   { id = "actionlint" }
+]
+
+[[repos]]
+repo = "https://github.com/astral-sh/ruff-pre-commit"
+rev = "38633d9dcfcefeec97cfd6ca7d3466f08dd696d4" # frozen: v0.17.7
+hooks = [
+  { id = "ruff-check", args = ["--fix"] },
+  { id = "ruff-format" },
 ]
 
 [[repos]]

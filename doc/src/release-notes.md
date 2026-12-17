@@ -4,11 +4,14 @@
 
 *Added:*
 
+* `[analysis]`: New crate (source only, not published) and *row* workflow to run physical validation tests (#531).
+* `[analysis]`: Add python scripts to analyze validation tests and produce a result dashboard (#531).
 * `[hoomd-geometry]`: New `ConvexHull` trait that computes convex hulls of points in two and three dimensions (#426).
 * `[hoomd-geometry]`: New `ConvexSurfaceMesh3d` type for explicit convex faceted bodies in three dimensions (#426).
 * `[hoomd-geometry]`: Add `ConvexPolyhedron::icosahedron` and `ConvexPolyhedron::dodecahedron` (#426).
 * `[hoomd-geometry]`: Add `Error::NotFinite`, returned by convex hull construction when a coordinate is not finite (#426).
 * `[hoomd-interaction]`: Add `BondCutoff` that applies pairwise interactions to specific bonded site-pairs (#527).
+* `[hoomd-md]`: New `IsotropicVirialPressure` and `IsotropicVirialPressureWithKineticEnergy` traits that compute the virial pressure of a microstate (#531).
 * `[hoomd-mc]`: Add `Translate::limit_to` and `Rotate::limit_to` to cap translation and rotation trial move size parameters (#527).
 * `[hoomd-microstate]`: Add `Microstate::site_with_tag` to access a site by tag (#527).
 * `[hoomd-order]`: Add `KNearestSitesInBall` that finds up to the *k* nearest sites in a ball (#519).
@@ -32,6 +35,7 @@
 *Fixed:*
 
 * `[hoomd-manifold]`: Sample `SphericalDisk<4>` uniformly in volume, independent of the disk center (#487).
+* `[hoomd-md]`: `NoséHooverChain::energy` no longer counts the first element of the chain twice (#531).
 * `[hoomd-spatial]`: Correct conversion from geodesic distances to Euclidean chord distances in `SphericalVecCell` (#487).
 
 ## 1.5.1 (2026-12-02)

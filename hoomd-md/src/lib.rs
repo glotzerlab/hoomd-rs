@@ -121,6 +121,11 @@
 //! in the microstate. [`RotationalKineticEnergy`] does the same for
 //! rotational degrees of freedom.
 //!
+//! Use [`IsotropicVirialPressure`] to compute the instantaneous pressure using
+//! the most recent net virials stored in the microstate.
+//! [`IsotropicVirialPressureWithKineticEnergy`] does the same with a given
+//! kinetic energy (e.g. in Monte Carlo simulations).
+//!
 //! As with the modifies, the compute traits are implemented for [`Microstate`].
 
 use rand::Rng;
@@ -131,7 +136,10 @@ pub mod method;
 pub mod thermostat;
 
 mod compute;
-pub use compute::{RotationalKineticEnergy, TranslationalKineticEnergy};
+pub use compute::{
+    IsotropicVirialPressure, IsotropicVirialPressureWithKineticEnergy, RotationalKineticEnergy,
+    TranslationalKineticEnergy,
+};
 
 mod modify;
 pub use modify::{

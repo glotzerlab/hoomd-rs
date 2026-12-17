@@ -208,7 +208,7 @@ impl<const N: usize> NoséHooverChain<N> {
         energy += (degrees_of_freedom as f64) * temperature_set_point * self.eta[0]
             + 0.5 * q[0] * (self.xi[0]).powi(2);
 
-        for (eta_i, (q_i, xi_i)) in self.eta.iter().zip(q.iter().zip(self.xi)) {
+        for (eta_i, (q_i, xi_i)) in self.eta.iter().zip(q.iter().zip(self.xi)).skip(1) {
             energy += temperature_set_point * eta_i + 0.5 * q_i * (xi_i).powi(2);
         }
         energy
@@ -367,9 +367,11 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
+    use approxim::assert_relative_eq;
     use assert2::check;
+    use rand::{SeedableRng, rngs::StdRng};
 
-    use crate::TranslationalKineticEnergy;
+    use crate::{TranslationalKineticEnergy, thermostat::MartynaTuckermanTobiasKlein};
     use hoomd_microstate::{
         Body, Microstate,
         property::{DynamicPoint, Point},
@@ -423,6 +425,60 @@ mod tests {
         check!(thermostat.xi() != &[0.0; 10]);
         check!(thermostat.eta() == &[0.0; 10]);
         check!(thermostat.energy() != 0.0);
+
+        Ok(())
+    }
+
+    /// Integrate a thermostat for several steps with a kinetic energy far from the set point.
+    fn integrate<T: Thermostat<Isothermal>>(thermostat: &mut T, degrees_of_freedom: usize) {
+        let macrostate = Isothermal { temperature: 1.5 };
+        let mut rng = StdRng::seed_from_u64(0);
+        let mut kinetic_energy = 3.0 * degrees_of_freedom as f64;
+        for _ in 0..10 {
+            let scale = thermostat.integrate_half_step_one(
+                &mut rng,
+                &macrostate,
+                0.005,
+                kinetic_energy,
+                degrees_of_freedom,
+            );
+            kinetic_energy *= scale.powi(2);
+        }
+    }
+
+    #[test]
+    fn energy_counts_each_chain_element_once() -> anyhow::Result<()> {
+        let degrees_of_freedom = 12;
+        let temperature = 1.5;
+        let tau = 0.5;
+        let mut thermostat = NoséHooverChain::<3>::zero(tau.try_into()?);
+        integrate(&mut thermostat, degrees_of_freedom);
+
+        let q_0 = degrees_of_freedom as f64 * temperature * tau.powi(2);
+        let q_i = temperature * tau.powi(2);
+        let (eta, xi) = (thermostat.eta(), thermostat.xi());
+        let expected = degrees_of_freedom as f64 * temperature * eta[0]
+            + 0.5 * q_0 * xi[0].powi(2)
+            + temperature * (eta[1] + eta[2])
+            + 0.5 * q_i * (xi[1].powi(2) + xi[2].powi(2));
+
+        check!(xi.iter().all(|xi_i| *xi_i != 0.0));
+        assert_relative_eq!(thermostat.energy(), expected, epsilon = 1e-12);
+
+        Ok(())
+    }
+
+    #[test]
+    fn single_element_energy_matches_mttk() -> anyhow::Result<()> {
+        let degrees_of_freedom = 12;
+        let tau = 0.5.try_into()?;
+        let mut chain = NoséHooverChain::<1>::zero(tau);
+        let mut mttk = MartynaTuckermanTobiasKlein::zero(tau);
+        integrate(&mut chain, degrees_of_freedom);
+        integrate(&mut mttk, degrees_of_freedom);
+
+        check!(chain.energy() != 0.0);
+        assert_relative_eq!(chain.energy(), mttk.energy(), epsilon = 1e-12);
 
         Ok(())
     }
