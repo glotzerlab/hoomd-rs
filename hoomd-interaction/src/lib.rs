@@ -489,7 +489,10 @@ pub trait SiteEnergy<S> {
 /// let shift = Cartesian::from([4.0, 0.0]);
 /// let shifted_first = Point::new(*first.position() + shift);
 /// let shifted_second = Point::new(*second.position() + shift);
-/// assert_eq!(custom.site_pair_energy(&shifted_first, &shifted_second), energy);
+/// assert_eq!(
+///     custom.site_pair_energy(&shifted_first, &shifted_second),
+///     energy
+/// );
 ///
 /// let pairwise = PairwiseCutoff(custom);
 /// assert_eq!(pairwise.total_energy(&microstate), energy);
