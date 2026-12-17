@@ -11,6 +11,7 @@ use hoomd_microstate::{
     property::Position,
 };
 use hoomd_vector::{Metric, Outer, Wedge};
+use serde::{Deserialize, Serialize};
 
 use crate::{
     DeltaEnergyOne, DeltaEnergyRemove, MaximumInteractionRange, NetSiteForceAndVirial,
@@ -148,7 +149,7 @@ use crate::{
 /// [`add_bond`]: Self::add_bond
 /// [`remove_bond`]: Self::remove_bond
 /// [`remove_all_site_bonds`]: Self::remove_all_site_bonds
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct BondCutoff<E> {
     /// Evaluate the interaction between two bonded sites.
     evaluator: E,
