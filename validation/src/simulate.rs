@@ -86,13 +86,14 @@ fn save_simulation<M: Serialize>(simulation: &M, job_directory: &Path) -> anyhow
     let temporary_path = job_directory.join(format!("{SIMULATION_FILE}.in-progress"));
     let final_path = job_directory.join(SIMULATION_FILE);
 
-    let mut file = File::create(&temporary_path)
-        .with_context(|| format!("failed to create `{}`", temporary_path.display()))?;
-    file.write_all(&out_bytes)
-        .with_context(|| format!("failed to write `{}`", temporary_path.display()))?;
-    file.sync_all()
-        .with_context(|| format!("failed to sync `{}`", temporary_path.display()))?;
-    drop(file);
+    {
+        let mut file = File::create(&temporary_path)
+            .with_context(|| format!("failed to create `{}`", temporary_path.display()))?;
+        file.write_all(&out_bytes)
+            .with_context(|| format!("failed to write `{}`", temporary_path.display()))?;
+        file.sync_all()
+            .with_context(|| format!("failed to sync `{}`", temporary_path.display()))?;
+    }
 
     fs::rename(&temporary_path, &final_path).with_context(|| {
         format!(
