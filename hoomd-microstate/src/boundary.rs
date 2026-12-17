@@ -183,6 +183,11 @@ pub trait GenerateGhosts<S> {
 ///
 /// [`Periodic`] uses [`MaximumAllowableInteractionRange`] to trigger an error when
 /// the caller requires an interaction range larger than is possible.
+///
+/// Callers, such as `BondCutoff` in `hoomd-interaction`, may call
+/// `maximum_allowable_interaction_range` in inner loops. [`Periodic`] caches
+/// the value of its shape's maximum allowable interaction range so that it is
+/// inexpensive to call.
 pub trait MaximumAllowableInteractionRange {
     /// The largest value that the maximum interaction range can take.
     fn maximum_allowable_interaction_range(&self) -> f64;
