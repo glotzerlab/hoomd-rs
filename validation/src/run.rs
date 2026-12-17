@@ -91,9 +91,7 @@ where
 /// Run constant-volume molecular dynamics on the given job.
 ///
 /// - `prepare`: Construct the model when starting a new simulation.
-/// - `delta_t`: The step size.
-/// - `thermostat`: The thermostat to apply to each enabled degree of freedom
-///   (use `NoThermostat` for NVE).
+/// - `integrator`: The configured constant-volume or Langevin integrator.
 /// - `motion`: Whether to integrate rotational degrees of freedom in addition to translation.
 ///
 /// Log the instantaneous virial pressure.
@@ -102,16 +100,14 @@ where
 ///
 /// Returns an error when the simulation fails.
 #[inline]
-pub fn run_md<T, B, S, X, C, H, P>(
+pub fn run_md<I, B, S, X, C, H, P>(
     job: &Job,
     prepare: P,
-    delta_t: f64,
-    thermostat: T,
+    integrator: I,
     motion: Motion,
 ) -> anyhow::Result<()>
 where
     P: FnOnce(&StatePoint) -> anyhow::Result<Model<B, S, X, C, H>>,
-    T: Clone,
     H: Clone + TotalEnergy<Microstate<B, S, X, C>>,
     C: Volume,
     HoomdGsdFile: AppendMicrostate<B, S, X, C>,
@@ -119,20 +115,13 @@ where
         + RotationalKineticEnergy<B, S>
         + UpdateNetForceAndVirial<Rigid<H>>
         + UpdateNetForceVirialAndTorque<Rigid<H>>,
-    ConstantVolumeMolecularDynamics<T, B, S, X, C, H>:
+    ConstantVolumeMolecularDynamics<I, B, S, X, C, H>:
         Serialize + DeserializeOwned + Simulation + ValidationSimulation<B, S, X, C, H>,
 {
     simulate_one(
         job,
         prepare,
-        |model, _| {
-            let builder =
-                ConstantVolumeMolecularDynamics::builder(model, delta_t).thermostat(thermostat);
-            match motion {
-                Motion::Translation => builder.try_build(),
-                Motion::TranslationAndRotation => builder.integrate_rotation().try_build(),
-            }
-        },
+        |model, _| ConstantVolumeMolecularDynamics::try_new(model, integrator, motion),
         |simulation| Some(simulation.model().microstate.isotropic_virial_pressure()),
     )
 }
