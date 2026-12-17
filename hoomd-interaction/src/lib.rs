@@ -771,6 +771,8 @@ pub trait DeltaEnergyOne<B, S, X, C> {
     /// body may have changed properties and/or sites. The index `body_index`
     /// identifies which body in `initial_microstate` is changing.
     ///
+    /// Not all implementors are required to support changes to the sites.
+    ///
     /// Returns:
     /// ```math
     /// \Delta E = E_\mathrm{final} - E_\mathrm{initial}

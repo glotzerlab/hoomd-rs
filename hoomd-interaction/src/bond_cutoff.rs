@@ -740,6 +740,13 @@ where
 {
     /// Evaluate the change in energy contributed by `BondCutoff` when one body is updated.
     ///
+    /// `delta_energy_one` matches the sites in the initial and trial bodies by index
+    /// to determine the site tags in the trial.
+    ///
+    /// # Panics
+    ///
+    /// Panics when the number of sites changes in the trial move.
+    ///
     /// # Examples
     ///
     /// ```
