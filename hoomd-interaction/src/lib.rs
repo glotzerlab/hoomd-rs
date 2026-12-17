@@ -644,12 +644,15 @@ pub trait SitePairEnergy<S> {
     }
 }
 
-/// Largest distance between two sites where pairwise interactions potentially
-/// involving ghost sites may be non-zero.
+/// Largest distance between two sites where local pairwise interactions
+/// potentially involving ghost sites may be non-zero.
 ///
 /// [`PairwiseCutoff`] uses the provided maximum interaction range to
 /// efficiently compute only the needed interactions. All types that implement
 /// `SitePair*` traits must also implement [`MaximumInteractionRange`].
+/// Use the value given by `maximum_interaction_range` to set the spatial
+/// search radius for local interactions and the maximum interaction range
+/// for periodic boundaries (the width of the ghost site layer).
 ///
 /// [`BondCutoff`] uses `SitePair*` traits as well, but it bypasses ghosts
 /// to allow bonds up to the boundary's maximum allowable interaction range.
@@ -686,8 +689,8 @@ pub trait SitePairEnergy<S> {
 /// }
 /// ```
 pub trait MaximumInteractionRange {
-    /// Largest distance between two sites where pairwise interactions potentially
-    /// involving ghost sites may be non-zero.
+    /// Largest distance between two sites where local pairwise interactions
+    /// potentially involving ghost sites may be non-zero.
     fn maximum_interaction_range(&self) -> f64;
 }
 

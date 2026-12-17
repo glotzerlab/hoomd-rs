@@ -66,16 +66,15 @@ use crate::{
 /// validate the periodic boundary conditions and to size the checkerboard
 /// spaces in parallel Monte Carlo.
 ///
-/// [`BondCutoff`] does not reference site ghosts directly. Therefore,
-/// you can set the bond's `r_cut` to the boundary's maximum allowable
-/// interaction range. This will prevent bonds from breaking (except possibly
-/// in the most pathological cases such as highly stressed bonds in a high
-/// aspect ratio box). Use the maximum allowable interaction range with
-/// serial Monte Carlo (`Sweep`) and molecular dynamics simulations. Take
-/// care to set `r_cut` appropriately when working with constant pressure
-/// simulations, `QuickCompress`, or any other method that changes the box
-/// size. [`BondCutoff`] will panic when `r_cut` is set too large for the
-/// current box.
+/// [`BondCutoff`] does not reference the spatial data structure or site ghosts
+/// directly. Therefore, you can set the bond's `r_cut` to the boundary's
+/// maximum allowable interaction range. This will prevent bonds from breaking
+/// (except possibly in the most pathological cases such as highly stressed
+/// bonds in a high aspect ratio box). Use the maximum allowable interaction
+/// range with serial Monte Carlo (`Sweep`) and molecular dynamics simulations.
+/// Take care to set `r_cut` appropriately when working with constant pressure
+/// simulations, `QuickCompress`, or any other method that changes the box size.
+/// [`BondCutoff`] will panic when `r_cut` is set too large for the current box.
 ///
 /// Parallel Monte Carlo (`ParallelSweep`) simulations *require* that all
 /// interactions go to zero past a cutoff. Larger cutoffs lead to reduced
@@ -266,7 +265,7 @@ impl<E> BondCutoff<E> {
     /// Add a new bond.
     ///
     /// Add a bond between sites with tags `a` and `b`. Returns `false` when there is
-    /// already a bond between `a` and `b`.
+    /// already a bond between `a` and `b` or when `a == b`.
     ///
     /// # Examples
     ///
@@ -279,6 +278,7 @@ impl<E> BondCutoff<E> {
     /// # let mut bonds = BondCutoff::new(spring);
     /// assert!(bonds.add_bond(0, 1));
     /// assert!(!bonds.add_bond(1, 0));
+    /// assert!(!bonds.add_bond(2, 2));
     /// ```
     #[inline]
     pub fn add_bond(&mut self, a: usize, b: usize) -> bool {
@@ -407,7 +407,7 @@ impl<E> BondCutoff<E> {
     /// ```math
     /// U\left(s_a, s_b \right) \left[ \left|\vec{r}_b - \vec{r}_a\right| \lt r_\mathrm{cut} \right]\left[b_a \ne b_b\right]
     /// ```
-    /// even when the bond `(a, b`) has not been added.
+    /// even when the bond `(a, b)` has not been added.
     ///
     /// # Panics
     ///
