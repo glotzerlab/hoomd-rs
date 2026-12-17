@@ -174,7 +174,6 @@ impl SeededSelfAssembly {
         let mut microstate = Microstate::builder()
             .boundary(periodic_square)
             .spatial_data(vec_cell)
-            .seed(10)
             .try_build()?;
 
         Self::place_seed(&mut microstate, &hamiltonian)?;

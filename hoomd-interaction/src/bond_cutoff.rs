@@ -139,7 +139,7 @@ use crate::{
 /// attached to a site with [`remove_all_site_bonds`].
 ///
 /// You are responsible for keeping the microstate in sync. [`BondCutoff`]
-/// has no way to know when sites are removed a microstate. It will panic
+/// has no way to know when sites are removed from a microstate. It will panic
 /// when asked to compute energies/forces that involve tags that are missing.
 ///
 /// [`Anisotropic`]: crate::pairwise::Anisotropic
@@ -371,7 +371,7 @@ impl<E> BondCutoff<E> {
     /// ```math
     /// U\left(s_a, s_b \right) \left[ \left|\vec{r}_b - \vec{r}_a\right| \lt r_\mathrm{cut} \right]\left[b_a \ne b_b\right]
     /// ```
-    /// even when the bond `(a,b`) has not been added.
+    /// even when the bond `(a, b`) has not been added.
     ///
     /// # Panics
     ///
@@ -499,7 +499,7 @@ impl<E> BondCutoff<E> {
         total
     }
 
-    /// Compute the bond energy sum over all sites in an initial body
+    /// Compute the bond energy sum over all sites in an initial body.
     #[inline(always)]
     fn initial_body_bond_energy<P, B, S, X, C>(
         &self,
@@ -733,7 +733,7 @@ where
 impl<P, B, S, X, C, E> DeltaEnergyOne<B, S, X, C> for BondCutoff<E>
 where
     E: SitePairEnergy<S> + MaximumInteractionRange,
-    B: Clone + Transform<S>,
+    B: Transform<S>,
     S: Position<Position = P>,
     P: Metric,
     C: GenerateMinimumImageCandidates<S> + MaximumAllowableInteractionRange + Wrap<B> + Wrap<S>,
