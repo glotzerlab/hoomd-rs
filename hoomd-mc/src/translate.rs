@@ -84,6 +84,19 @@ impl<P> Translate<P> {
     }
 
     /// Reduce the maximum distance to `limit` if it currently exceeds it.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use hoomd_mc::Translate;
+    /// use hoomd_utility::positive_real;
+    /// use hoomd_vector::Cartesian;
+    ///
+    /// let mut translate =
+    ///     Translate::<Cartesian<2>>::with_maximum_distance(positive_real!(0.2));
+    /// translate.limit_to(positive_real!(0.1));
+    /// assert_eq!(translate.maximum_distance().get(), 0.1);
+    /// ```
     #[inline]
     pub fn limit_to(&mut self, limit: PositiveReal) {
         self.maximum_distance = self.maximum_distance.min(limit);
@@ -103,5 +116,22 @@ impl<P> fmt::Display for Translate<P> {
     #[inline]
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         self.maximum_distance.fmt(f)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Translate;
+    use hoomd_utility::positive_real;
+    use hoomd_vector::Cartesian;
+
+    #[test]
+    fn limit_to() {
+        for (limit, expected) in [(0.1, 0.1), (0.2, 0.2), (0.3, 0.2)] {
+            let mut translate =
+                Translate::<Cartesian<2>>::with_maximum_distance(positive_real!(0.2));
+            translate.limit_to(limit.try_into().unwrap());
+            assert_eq!(translate.maximum_distance().get(), expected);
+        }
     }
 }
