@@ -6,13 +6,14 @@
 import polars as pl
 
 from . import thresholds
+from .load import GROUP_COLUMNS, VARIANT_COLUMNS
 from .references import KEY_COLUMNS
 from .thresholds import K_SIGMA
 
 COLUMNS = [
     "status",
     "check",
-    "model",
+    *GROUP_COLUMNS,
     "group",
     "protocol",
     "mode",
@@ -55,7 +56,8 @@ def _result(frame: pl.DataFrame, check: str, **columns: pl.Expr) -> pl.DataFrame
 
 def completeness(jobs: pl.DataFrame) -> pl.DataFrame:
     """Warn about variants whose jobs have not all completed."""
-    variants = jobs.group_by("model", "group", "protocol", "mode").agg(
+    variants = jobs.group_by(VARIANT_COLUMNS).agg(
+        pl.col("group").first(),
         expected=pl.len().cast(pl.Float64),
         value=(pl.col("status") == "complete").sum().cast(pl.Float64),
         running=(pl.col("status") == "running").sum(),
@@ -125,12 +127,12 @@ def kinetic_temperature(stats: pl.DataFrame) -> pl.DataFrame:
 
 def consistency(stats: pl.DataFrame, check: str, quantity: str, protocols: pl.Expr) -> pl.DataFrame:
     """Compare each variant to the inverse-variance weighted mean of the others in its group."""
-    selected = _ensemble(stats, quantity, protocols).filter(pl.len().over("group") > 1)
+    selected = _ensemble(stats, quantity, protocols).filter(pl.len().over(GROUP_COLUMNS) > 1)
     # Variants without a standard error do not contribute to the pooled mean.
     weight = pl.when(pl.col("sem") > 0).then(1.0 / pl.col("sem") ** 2).otherwise(0.0)
     weighted_value = (weight * pl.col("value")).fill_null(0.0)
-    others_weight = weight.sum().over("group") - weight
-    others_mean = (weighted_value.sum().over("group") - weighted_value) / others_weight
+    others_weight = weight.sum().over(GROUP_COLUMNS) - weight
+    others_mean = (weighted_value.sum().over(GROUP_COLUMNS) - weighted_value) / others_weight
     has_others = others_weight > 0
     selected = selected.with_columns(
         expected=pl.when(has_others).then(others_mean),
@@ -151,11 +153,12 @@ def serial_vs_parallel(stats: pl.DataFrame) -> pl.DataFrame:
         protocol != "nve-md",
         (pl.col("quantity") != "density") | ~is_nvt,
     )
+    join_columns = [*GROUP_COLUMNS, "protocol", "quantity"]
     serial = selected.filter(pl.col("mode") == "serial").select(
-        "group", "protocol", "quantity", expected="mean", expected_sem="sem"
+        *join_columns, expected="mean", expected_sem="sem"
     )
     parallel = selected.filter(pl.col("mode") == "parallel").rename({"mean": "value"})
-    joined = parallel.join(serial, on=["group", "protocol", "quantity"])
+    joined = parallel.join(serial, on=join_columns)
     return _result(
         joined,
         "serial-vs-parallel",
@@ -169,8 +172,9 @@ def kinetic_energy_variance(moments: pl.DataFrame) -> pl.DataFrame:
     """Compare the kinetic energy variance to the canonical value ``dof T**2 / 2``."""
     variants = (
         moments.filter(is_nvt_md)
-        .group_by("model", "group", "protocol", "mode", "kind")
+        .group_by(*VARIANT_COLUMNS, "kind")
         .agg(
+            pl.col("group").first(),
             value=pl.col("ke_variance").mean(),
             sem=pl.col("ke_variance").std(ddof=1) / pl.len().sqrt(),
             expected=pl.col("expected_variance").mean(),
@@ -193,8 +197,9 @@ def energy_conservation(drifts: pl.DataFrame) -> pl.DataFrame:
     )
     variants = (
         drifts.filter((protocol == "nve-md") | (is_nvt_md & pl.col("has_thermostat_energy")))
-        .group_by("model", "group", "protocol", "mode")
+        .group_by(VARIANT_COLUMNS)
         .agg(
+            pl.col("group").first(),
             max_slope=pl.col("slope").abs().max(),
             max_fluctuation=pl.col("fluctuation").max(),
             n_replicates=pl.len(),

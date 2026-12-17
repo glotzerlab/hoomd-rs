@@ -72,7 +72,7 @@ dict(icon="hourglass-split", color="primary", value=f"{complete} / {jobs.height}
 #| title: Checks
 colors = {"fail": "#5c2a2e", "warn": "#5c4a1f", "pass": "#24432f"}
 table = (
-    GT(results.drop("model"))
+    GT(results.drop(load.GROUP_COLUMNS))
     .fmt_number(columns=["value", "sem", "expected", "reference_sem", "tolerance"], n_sigfig=4)
     .sub_missing(missing_text="")
 )

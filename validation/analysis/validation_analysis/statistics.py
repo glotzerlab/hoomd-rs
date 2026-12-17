@@ -5,13 +5,13 @@
 
 import polars as pl
 
-from .load import GROUP_COLUMNS, VARIANT_COLUMNS
+from .load import VARIANT_COLUMNS
 from .thresholds import K_SIGMA
 
 QUANTITIES = ["pressure", "density", "u", "t_trans", "t_rot"]
 """Quantities averaged over the equilibrated portion of each job."""
 
-JOB_COLUMNS = ["job_id", "replicate", *VARIANT_COLUMNS, *GROUP_COLUMNS]
+JOB_COLUMNS = ["job_id", "replicate", *VARIANT_COLUMNS]
 
 
 def replicate_means(logs: pl.DataFrame) -> pl.DataFrame:
@@ -22,8 +22,13 @@ def replicate_means(logs: pl.DataFrame) -> pl.DataFrame:
     return (
         logs.filter(pl.col("equilibrated"))
         .group_by(JOB_COLUMNS)
-        .agg(pl.col(QUANTITIES).mean())
-        .unpivot(index=JOB_COLUMNS, on=QUANTITIES, variable_name="quantity", value_name="value")
+        .agg(pl.col("group").first(), pl.col(QUANTITIES).mean())
+        .unpivot(
+            index=[*JOB_COLUMNS, "group"],
+            on=QUANTITIES,
+            variable_name="quantity",
+            value_name="value",
+        )
         .drop_nulls("value")
     )
 
@@ -35,8 +40,9 @@ def ensemble_stats(means: pl.DataFrame) -> pl.DataFrame:
     replicate.
     """
     return (
-        means.group_by(*VARIANT_COLUMNS, *GROUP_COLUMNS, "quantity")
+        means.group_by(*VARIANT_COLUMNS, "quantity")
         .agg(
+            pl.col("group").first(),
             mean=pl.col("value").mean(),
             sem=pl.col("value").std(ddof=1) / pl.len().sqrt(),
             n_replicates=pl.len(),
@@ -58,6 +64,7 @@ def kinetic_energy(logs: pl.DataFrame) -> pl.DataFrame:
     return pl.concat(
         equilibrated.select(
             *JOB_COLUMNS,
+            "group",
             kind=pl.lit(kind),
             energy=pl.col(f"{kind}_kinetic_energy"),
             dof=pl.col(f"{kind}_degrees_of_freedom").cast(pl.Float64),
@@ -74,7 +81,11 @@ def kinetic_energy_moments(logs: pl.DataFrame) -> pl.DataFrame:
     return (
         kinetic_energy(logs)
         .group_by(*JOB_COLUMNS, "kind")
-        .agg(ke_variance=pl.col("energy").var(ddof=1), dof=pl.col("dof").first())
+        .agg(
+            pl.col("group").first(),
+            ke_variance=pl.col("energy").var(ddof=1),
+            dof=pl.col("dof").first(),
+        )
         .with_columns(expected_variance=pl.col("dof") * pl.col("temperature") ** 2 / 2.0)
     )
 
@@ -94,6 +105,7 @@ def drift(logs: pl.DataFrame) -> pl.DataFrame:
         logs.filter(pl.col("equilibrated"), energy.is_not_null())
         .group_by(*JOB_COLUMNS, "has_thermostat_energy")
         .agg(
+            pl.col("group").first(),
             slope=slope,
             fluctuation=residual.std(),
             non_finite_energy=(~energy.is_finite()).any(),
@@ -115,5 +127,8 @@ def steps_per_second(logs: pl.DataFrame) -> pl.DataFrame:
         )
         .filter(pl.col("d_time") > 0)
         .group_by(JOB_COLUMNS)
-        .agg(steps_per_second=pl.col("d_step").sum() / pl.col("d_time").sum())
+        .agg(
+            pl.col("group").first(),
+            steps_per_second=pl.col("d_step").sum() / pl.col("d_time").sum(),
+        )
     )

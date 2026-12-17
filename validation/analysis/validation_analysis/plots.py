@@ -8,7 +8,7 @@ import polars as pl
 import scipy.stats
 
 from . import statistics
-from .load import VARIANT_COLUMNS
+from .load import GROUP_COLUMNS, VARIANT_COLUMNS
 from .references import KEY_COLUMNS
 from .thresholds import EQUILIBRATED_AFTER_FRACTION
 
@@ -183,15 +183,13 @@ def shown_replicates(logs: pl.DataFrame, results: pl.DataFrame) -> pl.DataFrame:
             .otherwise(pl.concat_list("mode"))
         )
         .explode("mode")
-        .select("group", "protocol", "mode")
+        .select(VARIANT_COLUMNS)
         .unique()
     )
     return pl.concat(
         [
             logs.filter(pl.col("replicate") == 0),
-            logs.filter(pl.col("replicate") != 0).join(
-                failed, on=["group", "protocol", "mode"], how="semi"
-            ),
+            logs.filter(pl.col("replicate") != 0).join(failed, on=VARIANT_COLUMNS, how="semi"),
         ]
     )
 
@@ -212,7 +210,7 @@ def ke_histograms(logs: pl.DataFrame) -> alt.Chart:
     if energies.is_empty():
         return no_data("No NVT MD kinetic energy data")
 
-    panel = ["group", "protocol", "kind"]
+    panel = [*GROUP_COLUMNS, "protocol", "kind"]
     low = pl.col("energy").min().over(panel)
     width = (pl.col("energy").max().over(panel) - low) / HISTOGRAM_BINS
     data = (
@@ -222,7 +220,7 @@ def ke_histograms(logs: pl.DataFrame) -> alt.Chart:
             width=width,
         )
         .group_by(*panel, "bin")
-        .agg(pl.len(), pl.col("low", "width", "dof", "temperature").first())
+        .agg(pl.len(), pl.col("low", "width", "dof", "group").first())
         .with_columns(
             x=pl.col("low") + pl.col("bin") * pl.col("width"),
             density=pl.col("len") / (pl.col("len").sum().over(panel) * pl.col("width")),
@@ -276,6 +274,7 @@ def performance(rates: pl.DataFrame) -> alt.Chart:
     if rates.is_empty():
         return no_data("No performance data")
     data = rates.group_by(*VARIANT_COLUMNS).agg(
+        pl.col("group").first(),
         steps_per_second=pl.col("steps_per_second").mean(),
         n_jobs=pl.len(),
     )

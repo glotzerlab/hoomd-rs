@@ -23,7 +23,7 @@ STATE_POINT_COLUMNS = [
     "parallel",
 ]
 GROUP_COLUMNS = ["model", "density_set", "pressure_set", "temperature", "num_bodies"]
-VARIANT_COLUMNS = ["group", "protocol", "mode"]
+VARIANT_COLUMNS = [*GROUP_COLUMNS, "protocol", "mode"]
 
 
 def _status(directory: Path) -> str:
@@ -36,9 +36,10 @@ def _status(directory: Path) -> str:
 
 def _group_label() -> pl.Expr:
     return pl.format(
-        "{} density={} T={} N={}",
+        "{} density={} P={} T={} N={}",
         pl.col("model"),
         pl.col("density_set").round_sig_figs(4),
+        pl.col("pressure_set").round_sig_figs(4),
         pl.col("temperature").round_sig_figs(4),
         pl.col("num_bodies"),
     )
@@ -67,9 +68,30 @@ def discover(workspace: Path) -> pl.DataFrame:
     if not rows:
         msg = f"No jobs in `{workspace}`."
         raise RuntimeError(msg)
-    return pl.DataFrame(rows).with_columns(
+    jobs = pl.DataFrame(
+        rows,
+        schema_overrides={
+            "density_set": pl.Float64,
+            "pressure_set": pl.Float64,
+            "temperature": pl.Float64,
+        },
+    ).with_columns(
         mode=pl.when(pl.col("parallel")).then(pl.lit("parallel")).otherwise(pl.lit("serial")),
         group=_group_label(),
+    )
+    # Chart facets use the display label, so disambiguate state points that round alike.
+    return jobs.with_columns(
+        group=pl.when(pl.struct(GROUP_COLUMNS).n_unique().over("group") > 1)
+        .then(
+            pl.format(
+                "{} (exact density={}, P={}, T={})",
+                "group",
+                "density_set",
+                "pressure_set",
+                "temperature",
+            )
+        )
+        .otherwise(pl.col("group"))
     )
 
 
