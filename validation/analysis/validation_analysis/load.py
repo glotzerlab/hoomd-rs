@@ -45,6 +45,16 @@ def _group_label() -> pl.Expr:
     )
 
 
+def _log_files(directory: Path) -> list[str]:
+    """List numbered Parquet segments in the order they were written."""
+    segments = []
+    for path in directory.glob("log.parquet.*"):
+        suffix = path.name.removeprefix("log.parquet.")
+        if suffix.isascii() and suffix.isdecimal():
+            segments.append((int(suffix), str(path)))
+    return [path for _, path in sorted(segments)]
+
+
 def discover(workspace: Path) -> pl.DataFrame:
     """Find all jobs in the workspace.
 
@@ -61,7 +71,7 @@ def discover(workspace: Path) -> pl.DataFrame:
                 "job_id": directory.name,
                 **state_point,
                 "status": _status(directory),
-                "log_files": sorted(str(path) for path in directory.glob("log.parquet.*")),
+                "log_files": _log_files(directory),
             }
         )
 
@@ -108,7 +118,7 @@ def _is_readable(path: str) -> bool:
 
 
 def _read_job_logs(job_id: str, log_files: list[str]) -> pl.DataFrame | None:
-    """Read and stitch all readable log segments of one job."""
+    """Read and stitch readable segments listed in segment-number order."""
     frames = [pl.read_parquet(path) for path in log_files if _is_readable(path)]
     if not frames:
         return None
