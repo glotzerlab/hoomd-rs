@@ -1031,6 +1031,7 @@ where
 
 #[cfg(test)]
 mod tests {
+    use approxim::assert_relative_eq;
     use hoomd_geometry::shape::{Rectangle, Rhomboid};
     use hoomd_linear_algebra::matrix::Matrix;
     use hoomd_microstate::{
@@ -1272,6 +1273,107 @@ mod tests {
         assert_eq!(bonds.remove_all_site_bonds(1), 1);
         initial.remove_body(0);
         assert_eq!(remove_delta, bonds.total_energy(&initial) - initial_energy);
+        Ok(())
+    }
+
+    #[test]
+    fn delta_energy_one_periodic() -> anyhow::Result<()> {
+        let microstate = Microstate::builder()
+            .boundary(Periodic::new(
+                0.0,
+                Rectangle::with_equal_edges(10.0.try_into()?),
+            )?)
+            .bodies([
+                Body::point(Cartesian::from([4.5, 0.0])),
+                Body::point(Cartesian::from([-4.5, 0.0])),
+            ])
+            .try_build()?;
+        let mut bonds = BondCutoff::new(Isotropic {
+            interaction: |distance: f64| distance,
+            r_cut: 2.0,
+        });
+        assert!(bonds.add_bond(0, 1));
+        assert_relative_eq!(bonds.total_energy(&microstate), 1.0);
+
+        // Stay inside the boundary while keeping the bond across the periodic
+        // edge, cross the periodic edge (the trial must be wrapped), and stretch
+        // the bond past the cutoff.
+        for (trial_x, expected_delta) in [(4.0, 0.5), (5.3, -0.8), (3.0, -1.0)] {
+            let trial = Body::point(Cartesian::from([trial_x, 0.0]));
+            let delta = bonds.delta_energy_one(&microstate, 0, &trial);
+            assert_relative_eq!(delta, expected_delta, epsilon = 1e-12);
+
+            let mut moved = microstate.clone();
+            moved.update_body_properties(0, trial.properties)?;
+            assert_relative_eq!(
+                delta,
+                bonds.total_energy(&moved) - bonds.total_energy(&microstate),
+                epsilon = 1e-12
+            );
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn net_force_sums_multiple_bonds() -> anyhow::Result<()> {
+        let two_site_body = Body {
+            properties: Point::new(Cartesian::from([0.0, 0.0])),
+            sites: vec![
+                Point::new(Cartesian::from([0.0, 0.0])),
+                Point::new(Cartesian::from([0.5, 0.5])),
+            ],
+        };
+        let microstate = Microstate::builder()
+            .bodies([
+                two_site_body,
+                Body::point(Cartesian::from([1.0, 0.0])),
+                Body::point(Cartesian::from([0.0, -1.5])),
+                Body::point(Cartesian::from([3.0, 0.0])),
+            ])
+            .try_build()?;
+        let mut bonds = BondCutoff::new(TestEvaluator);
+        // (0, 1) is within one body, (0, 4) is beyond the cutoff. Neither
+        // contributes. `TestEvaluator` panics if it is evaluated past the cutoff.
+        for b in 1..=4 {
+            assert!(bonds.add_bond(0, b));
+        }
+        let evaluator = bonds.evaluator();
+        let site = |tag| {
+            microstate
+                .site_with_tag(tag)
+                .expect("tag should be present")
+                .properties
+        };
+
+        let site_index = microstate.site_indices()[0].expect("tag 0 should be present");
+        let (force_2, virial_2, torque_2) =
+            evaluator.site_pair_force_virial_and_torque(&site(0), &site(2));
+        let (force_3, virial_3, torque_3) =
+            evaluator.site_pair_force_virial_and_torque(&site(0), &site(3));
+        let expected_force = Cartesian::default() + force_2 + force_3;
+        let mut expected_virial = Matrix::default();
+        expected_virial += virial_2;
+        expected_virial += virial_3;
+        let expected_torque = 0.0 + torque_2 + torque_3;
+
+        assert_eq!(force_2, Cartesian::from([1.0, 0.0]));
+        assert_eq!(force_3, Cartesian::from([0.0, -1.5]));
+        assert_eq!(
+            bonds.net_site_force_and_virial(&microstate, site_index),
+            (expected_force, expected_virial)
+        );
+        assert_eq!(
+            bonds.net_site_force_virial_and_torque(&microstate, site_index),
+            (expected_force, expected_virial, expected_torque)
+        );
+
+        let intra_body_index = microstate.site_indices()[1].expect("tag 1 should be present");
+        assert_eq!(
+            bonds.net_site_force_and_virial(&microstate, intra_body_index),
+            (Cartesian::default(), Matrix::default())
+        );
+
+        assert_eq!(bonds.total_energy(&microstate), 3.25);
         Ok(())
     }
 
