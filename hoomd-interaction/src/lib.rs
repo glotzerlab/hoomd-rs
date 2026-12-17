@@ -684,8 +684,8 @@ pub trait SitePairEnergy<S> {
 /// }
 /// ```
 pub trait MaximumInteractionRange {
-/// Largest distance between two sites where pairwise interactions potentially
-/// involving ghost sites may be non-zero.
+    /// Largest distance between two sites where pairwise interactions potentially
+    /// involving ghost sites may be non-zero.
     fn maximum_interaction_range(&self) -> f64;
 }
 
