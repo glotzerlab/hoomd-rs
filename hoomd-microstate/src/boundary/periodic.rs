@@ -62,10 +62,6 @@ mod twelvetwelve;
 /// # }
 /// ```
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(
-    try_from = "PeriodicData<T>",
-    bound(deserialize = "T: Deserialize<'de> + MaximumAllowableInteractionRange")
-)]
 pub struct Periodic<T> {
     /// The largest interaction distance between two sites.
     maximum_interaction_range: f64,
@@ -77,30 +73,7 @@ pub struct Periodic<T> {
     ///
     /// Callers may query the maximum allowable interaction range in inner
     /// loops and some shapes compute it with relatively expensive operations.
-    #[serde(skip)]
     maximum_allowable_interaction_range: f64,
-}
-
-/// The serialized form of [`Periodic`], validated on deserialization.
-#[derive(Deserialize)]
-struct PeriodicData<T> {
-    /// The largest interaction distance between two sites.
-    maximum_interaction_range: f64,
-
-    /// Bound the points that belong to the primary image.
-    shape: T,
-}
-
-impl<T> TryFrom<PeriodicData<T>> for Periodic<T>
-where
-    T: MaximumAllowableInteractionRange,
-{
-    type Error = Error;
-
-    #[inline]
-    fn try_from(data: PeriodicData<T>) -> Result<Self, Error> {
-        Self::new(data.maximum_interaction_range, data.shape)
-    }
 }
 
 impl<T> Periodic<T>
@@ -508,13 +481,6 @@ mod tests {
         let deserialized: Periodic<Rectangle> = postcard::from_bytes(&bytes)?;
         assert_eq!(deserialized, periodic);
         assert_eq!(deserialized.maximum_allowable_interaction_range(), 5.0);
-
-        // Only the interaction range and shape are serialized.
-        let data = (6.0, Rectangle::with_equal_edges(10.0.try_into()?));
-        let too_large = postcard::to_allocvec(&data)?;
-        assert!(postcard::from_bytes::<Periodic<Rectangle>>(&too_large).is_err());
-        let data = (2.5, Rectangle::with_equal_edges(10.0.try_into()?));
-        assert_eq!(postcard::to_allocvec(&data)?, bytes);
         Ok(())
     }
 }

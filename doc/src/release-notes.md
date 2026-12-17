@@ -18,7 +18,7 @@
 * `[hoomd-manifold]`: Optimize `Spherical<4>::to_versor` (#487).
 * `[hoomd-mc]`: Improve translation performance for points on the 2-sphere and 3-sphere (#487).
 * `[hoomd-microstate]`: `Periodic` caches its maximum allowable interaction range (#527).
-* `[hoomd-microstate]`: Deserializing a `Periodic` boundary now fails when the maximum interaction range is too large for the shape (#527).
+* `[hoomd-microstate]`: The serialized format of `Periodic` boundaries now includes the cached maximum allowable interaction range. Data written by earlier versions is incompatible (#527).
 * Many existing functions across several crates can now be used in const contexts (#492).
 
 *Deprecated:*

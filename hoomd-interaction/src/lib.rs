@@ -785,7 +785,13 @@ pub trait DeltaEnergyOne<B, S, X, C> {
     /// body may have changed properties and/or sites. The index `body_index`
     /// identifies which body in `initial_microstate` is changing.
     ///
-    /// Not all implementors are required to support changes to the sites.
+    /// When sites fail to wrap into the simulation boundary, return
+    /// [`f64::INFINITY`]. `delta_energy_one` does not check that the *body*
+    /// wraps. The caller is responsible for wrapping the body to avoid
+    /// duplicate calls to wrap.
+    ///
+    /// Not all implementors are required to support changes to the number of
+    /// sites.
     ///
     /// Returns:
     /// ```math
