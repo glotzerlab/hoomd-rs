@@ -653,7 +653,9 @@ pub trait SitePairEnergy<S> {
 ///
 /// [`BondCutoff`] uses `SitePair*` traits as well, but it bypasses ghosts
 /// to allow bonds up to the boundary's maximum allowable interaction range.
-/// Therefore, [`BondCutoff`] reports a 0 maximum interaction range.
+/// Therefore, [`BondCutoff`] reports a 0 maximum interaction range. Use
+/// [`BondCutoff::bond_interaction_range`] to get the range of the bond
+/// interaction.
 ///
 /// # Derive macro
 ///

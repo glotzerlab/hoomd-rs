@@ -130,12 +130,12 @@ use crate::{
 /// sizes, but do check in post processing to confirm that no bonds broke
 /// during the simulation.
 ///
-/// In any case, make sure you include the *evaluator's* maximum interaction
-/// range when setting the body interaction range for `ParallelSweep`:
+/// In any case, make sure you include the [`bond_interaction_range`]
+/// when setting the body interaction range for `ParallelSweep`:
 /// The most conservative body interaction range is twice the
 /// maximum distance from any body's origin to one of its sites plus
 /// the larger of the Hamiltonian's maximum interaction range and the
-/// bond evaluator's maximum interaction range.
+/// [`bond_interaction_range`].
 ///
 /// # The bond topology
 ///
@@ -153,6 +153,7 @@ use crate::{
 /// [`Isotropic`]: crate::pairwise::Isotropic
 /// [`HardShape`]: crate::pairwise::HardShape
 /// [`add_bond`]: Self::add_bond
+/// [`bond_interaction_range`]: Self::bond_interaction_range
 /// [`remove_bond`]: Self::remove_bond
 /// [`remove_all_site_bonds`]: Self::remove_all_site_bonds
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -232,6 +233,34 @@ impl<E> BondCutoff<E> {
     #[inline]
     pub const fn evaluator_mut(&mut self) -> &mut E {
         &mut self.evaluator
+    }
+
+    /// The largest distance between two bonded sites where the bond interaction may be non-zero.
+    ///
+    /// [`BondCutoff`] reports a 0 [`MaximumInteractionRange`] because it does
+    /// not use ghost sites. Use `bond_interaction_range` to get the
+    /// evaluator's maximum interaction range, e.g. when choosing the body
+    /// interaction range for `ParallelSweep`.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use hoomd_interaction::MaximumInteractionRange;
+    /// # use hoomd_interaction::{BondCutoff, pairwise::Isotropic, univariate::Harmonic};
+    /// # let spring = Isotropic {
+    /// #     interaction: Harmonic { k: 300.0, r_0: 1.0 },
+    /// #     r_cut: 4.0,
+    /// # };
+    /// # let bonds = BondCutoff::new(spring);
+    /// assert_eq!(bonds.bond_interaction_range(), 4.0);
+    /// assert_eq!(bonds.maximum_interaction_range(), 0.0);
+    /// ```
+    #[inline]
+    pub fn bond_interaction_range(&self) -> f64
+    where
+        E: MaximumInteractionRange,
+    {
+        self.evaluator.maximum_interaction_range()
     }
 
     /// Add a new bond.
@@ -634,8 +663,11 @@ impl<E: MaximumInteractionRange> MaximumInteractionRange for BondCutoff<E> {
     /// The maximum interaction range for `BondCutoff` is always 0 because it
     /// does not use ghost sites directly.
     ///
-    /// The maximum interaction range of the underlying evaluator must be less
-    /// than or equal to the boundary's maximum allowable interaction range.
+    /// The maximum interaction range of the underlying evaluator (see
+    /// [`bond_interaction_range`]) must be less than or equal to the
+    /// boundary's maximum allowable interaction range.
+    ///
+    /// [`bond_interaction_range`]: Self::bond_interaction_range
     ///
     /// # Examples
     ///
@@ -1370,8 +1402,10 @@ mod tests {
             r_cut: 2.5,
         });
         assert_eq!(bonds.evaluator().r_cut, 2.5);
+        assert_eq!(bonds.bond_interaction_range(), 2.5);
         assert_eq!(bonds.maximum_interaction_range(), 0.0);
         bonds.evaluator_mut().r_cut = 3.0;
+        assert_eq!(bonds.bond_interaction_range(), 3.0);
         assert_eq!(bonds.maximum_interaction_range(), 0.0);
     }
 }
