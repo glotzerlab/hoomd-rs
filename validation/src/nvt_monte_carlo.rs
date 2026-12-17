@@ -19,7 +19,8 @@ use hoomd_utility::valid::PositiveReal;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    EQUILIBRATE_TUNE_EVERY_STEPS, INITIAL_MAXIMUM_DISTANCE, INITIAL_MAXIMUM_ROTATION, MAXIMUM_TRANSLATION_MOVE_SIZE, ValidationSimulation, model::Model,
+    EQUILIBRATE_TUNE_EVERY_STEPS, INITIAL_MAXIMUM_DISTANCE, INITIAL_MAXIMUM_ROTATION,
+    MAXIMUM_TRANSLATION_MOVE_SIZE, ValidationSimulation, model::Model,
 };
 
 /// Apply local trial moves with either `Sweep` or `ParallelSweep`.
@@ -210,7 +211,9 @@ where
                 &mut self.translate_tune_count,
                 &options,
             );
-            self.translate_sweep.local_trial_mut().limit_to(MAXIMUM_TRANSLATION_MOVE_SIZE);
+            self.translate_sweep
+                .local_trial_mut()
+                .limit_to(MAXIMUM_TRANSLATION_MOVE_SIZE);
 
             if let Some(sweep) = &mut self.rotate_sweep {
                 tune_move_size(
