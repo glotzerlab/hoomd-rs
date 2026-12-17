@@ -248,10 +248,7 @@ where
     /// ```
     #[inline(always)]
     fn generate_minimum_image_candidates(&self, site_properties: &S) -> ArrayVec<S, MAX_GHOSTS> {
-        self.generate_ghosts_in_range(
-            site_properties,
-            self.shape.maximum_allowable_interaction_range(),
-        )
+        self.generate_ghosts_in_range(site_properties, self.maximum_allowable_interaction_range())
     }
 }
 

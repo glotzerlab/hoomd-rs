@@ -4011,6 +4011,7 @@ dependencies = [
  "hoomd-vector",
  "itertools 0.16.0",
  "log",
+ "postcard",
  "rand 0.10.5",
  "robust",
  "rstest",
