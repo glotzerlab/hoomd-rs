@@ -111,6 +111,16 @@ where
     /// `ParallelSweep` cannot compute this value, nor can it validate
     /// whether the provided value is correct.
     ///
+    /// The most conservative body interaction range is twice the maximum
+    /// distance from any body's origin to one of its sites plus the
+    /// Hamiltonian's maximum interaction range. When the Hamiltonian includes
+    /// a [`BondCutoff`], use the larger of the Hamiltonian's maximum
+    /// interaction range and [`BondCutoff::bond_interaction_range`] (which is
+    /// *not* included in the Hamiltonian's maximum interaction range).
+    ///
+    /// [`BondCutoff`]: hoomd_interaction::BondCutoff
+    /// [`BondCutoff::bond_interaction_range`]: hoomd_interaction::BondCutoff::bond_interaction_range
+    ///
     /// The `local_trial` arguments determines what trial moves `ParallelSweep`
     /// attempts.
     ///

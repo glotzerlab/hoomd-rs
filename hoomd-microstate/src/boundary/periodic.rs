@@ -68,6 +68,12 @@ pub struct Periodic<T> {
 
     /// Bound the points that belong to the primary image.
     shape: T,
+
+    /// Cached value of `shape.maximum_allowable_interaction_range()`.
+    ///
+    /// Callers may query the maximum allowable interaction range in inner
+    /// loops and some shapes compute it with relatively expensive operations.
+    maximum_allowable_interaction_range: f64,
 }
 
 impl<T> Periodic<T>
@@ -95,16 +101,18 @@ where
     /// ```
     #[inline]
     pub fn new(maximum_interaction_range: f64, shape: T) -> Result<Self, Error> {
-        if maximum_interaction_range > shape.maximum_allowable_interaction_range() {
+        let maximum_allowable_interaction_range = shape.maximum_allowable_interaction_range();
+        if maximum_interaction_range > maximum_allowable_interaction_range {
             return Err(Error::InteractionRangeTooLarge(
                 maximum_interaction_range,
-                shape.maximum_allowable_interaction_range(),
+                maximum_allowable_interaction_range,
             ));
         }
 
         Ok(Self {
             maximum_interaction_range,
             shape,
+            maximum_allowable_interaction_range,
         })
     }
 }
@@ -234,14 +242,16 @@ where
     #[inline]
     fn scale_length(&self, v: PositiveReal) -> Self {
         let new_shape = self.shape.scale_length(v);
+        let maximum_allowable_interaction_range = new_shape.maximum_allowable_interaction_range();
         assert!(
-            new_shape.maximum_allowable_interaction_range() >= self.maximum_interaction_range,
+            maximum_allowable_interaction_range >= self.maximum_interaction_range,
             "The scaled periodic boundary {new_shape:?} is too small for the maximum interaction range {}",
             self.maximum_interaction_range
         );
 
         Self {
             shape: new_shape,
+            maximum_allowable_interaction_range,
             ..*self
         }
     }
@@ -287,14 +297,16 @@ where
     #[inline]
     fn scale_volume(&self, v: PositiveReal) -> Self {
         let new_shape = self.shape.scale_volume(v);
+        let maximum_allowable_interaction_range = new_shape.maximum_allowable_interaction_range();
         assert!(
-            new_shape.maximum_allowable_interaction_range() >= self.maximum_interaction_range,
+            maximum_allowable_interaction_range >= self.maximum_interaction_range,
             "The scaled periodic boundary {new_shape:?} is too small for the maximum interaction range {}",
             self.maximum_interaction_range
         );
 
         Self {
             shape: new_shape,
+            maximum_allowable_interaction_range,
             ..*self
         }
     }
@@ -397,13 +409,14 @@ where
     }
 }
 
-impl<T> MaximumAllowableInteractionRange for Periodic<T>
-where
-    T: MaximumAllowableInteractionRange,
-{
+impl<T> MaximumAllowableInteractionRange for Periodic<T> {
+    /// The largest value that the maximum interaction range can take.
+    ///
+    /// [`Periodic`] computes this value when it is constructed or scaled, so
+    /// it is inexpensive to call `maximum_allowable_interaction_range` often.
     #[inline]
     fn maximum_allowable_interaction_range(&self) -> f64 {
-        self.shape.maximum_allowable_interaction_range()
+        self.maximum_allowable_interaction_range
     }
 }
 
@@ -411,7 +424,8 @@ where
 mod tests {
     use super::*;
 
-    use hoomd_geometry::shape::Rectangle;
+    use approxim::assert_relative_eq;
+    use hoomd_geometry::shape::{Rectangle, Rhomboid};
 
     #[test]
     fn interaction_range_validation() {
@@ -432,5 +446,41 @@ mod tests {
 
         let result = Periodic::new(3.0_f64.next_up(), rectangle);
         assert!(matches!(result, Err(Error::InteractionRangeTooLarge(_, _))));
+    }
+
+    #[test]
+    fn cached_maximum_allowable_interaction_range() -> anyhow::Result<()> {
+        let rhomboid = Rhomboid {
+            extents: [8.0.try_into()?, 6.0.try_into()?],
+            xy: 0.5,
+        };
+        let expected = rhomboid.maximum_allowable_interaction_range();
+        let periodic = Periodic::new(1.0, rhomboid)?;
+        assert_eq!(periodic.maximum_allowable_interaction_range(), expected);
+
+        let scaled = periodic.scale_length(2.0.try_into()?);
+        assert_eq!(
+            scaled.maximum_allowable_interaction_range(),
+            scaled.shape().maximum_allowable_interaction_range()
+        );
+        assert_relative_eq!(scaled.maximum_allowable_interaction_range(), 2.0 * expected);
+
+        let scaled = periodic.scale_volume(0.25.try_into()?);
+        assert_eq!(
+            scaled.maximum_allowable_interaction_range(),
+            scaled.shape().maximum_allowable_interaction_range()
+        );
+        assert_relative_eq!(scaled.maximum_allowable_interaction_range(), 0.5 * expected);
+        Ok(())
+    }
+
+    #[test]
+    fn serde_round_trip() -> anyhow::Result<()> {
+        let periodic = Periodic::new(2.5, Rectangle::with_equal_edges(10.0.try_into()?))?;
+        let bytes = postcard::to_allocvec(&periodic)?;
+        let deserialized: Periodic<Rectangle> = postcard::from_bytes(&bytes)?;
+        assert_eq!(deserialized, periodic);
+        assert_eq!(deserialized.maximum_allowable_interaction_range(), 5.0);
+        Ok(())
     }
 }

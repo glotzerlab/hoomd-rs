@@ -20,7 +20,7 @@ use hoomd_microstate::{
 use hoomd_spatial::PointsNearBall;
 use hoomd_vector::{InnerProduct, Metric, Outer, Vector, Wedge};
 
-/// Short-ranged pairwise interactions between sites.
+/// Short-ranged pairwise interactions between all sites within a given distance.
 ///
 /// A [`PairwiseCutoff`] newtype wrapping a type that implements
 /// [`SitePairEnergy`] represents:
