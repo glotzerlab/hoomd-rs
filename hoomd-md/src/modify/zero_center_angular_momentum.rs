@@ -110,7 +110,7 @@ impl ZeroCenterRotation for Cartesian<2> {
     ///
     /// where $` \vec{r}_i' = \vec{r}_i - \vec{r}_{com} `$ is the position of
     /// the body relative to the system's center of mass and the matrix rotates
-    /// the vector counterclockwise by $` \pi/2 `$ radians.
+    /// the vector clockwise by $` \pi/2 `$ radians.
     #[inline]
     fn body_momentum_correction(
         body_position_relative_to_center: &Self,
