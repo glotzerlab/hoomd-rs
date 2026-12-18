@@ -935,16 +935,16 @@ mod tests {
         assert_eq!(microstate.conserved_degrees_of_freedom(), 0);
 
         method
-            .integrate_translation_with_filter(&mut microstate, &macrostate, &rigid, |b| b.tag < 2);
+            .integrate_translation_with_filter(&mut microstate, &rigid, &macrostate, |b| b.tag < 2);
 
         assert_eq!(microstate.conserved_degrees_of_freedom(), 0);
 
         method
-            .integrate_translation_with_filter(&mut microstate, &macrostate, &rigid, |b| b.tag < 3);
+            .integrate_translation_with_filter(&mut microstate, &rigid, &macrostate, |b| b.tag < 3);
 
         assert_eq!(microstate.conserved_degrees_of_freedom(), 4);
 
-        method.integrate_translation_with_filter(&mut microstate, &macrostate, &rigid, |_| false);
+        method.integrate_translation_with_filter(&mut microstate, &rigid, &macrostate, |_| false);
         assert_eq!(microstate.conserved_degrees_of_freedom(), 4);
 
         Ok(())
@@ -1029,7 +1029,7 @@ mod tests {
             .build();
         let macrostate = Isothermal { temperature: 1.0 };
 
-        method.integrate_translation_and_rotation(&mut microstate, &macrostate, &Rigid(Zero));
+        method.integrate_translation_and_rotation(&mut microstate, &Rigid(Zero), &macrostate);
 
         assert_eq!(*method.rotational_thermostat(), thermostat);
         assert_eq!(microstate.substep(), 4);

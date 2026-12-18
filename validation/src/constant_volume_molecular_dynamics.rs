@@ -171,14 +171,14 @@ where
         if self.rotate {
             self.integrator.integrate_translation_and_rotation(
                 &mut self.model.microstate,
-                &self.model.macrostate,
                 &self.rigid,
+                &self.model.macrostate,
             );
         } else {
             self.integrator.integrate_translation(
                 &mut self.model.microstate,
-                &self.model.macrostate,
                 &self.rigid,
+                &self.model.macrostate,
             );
         }
 

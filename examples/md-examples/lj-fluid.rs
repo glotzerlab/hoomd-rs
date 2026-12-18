@@ -119,8 +119,8 @@ impl Simulation for LennardJonesFluid {
     fn advance(&mut self) -> anyhow::Result<()> {
         self.constant_volume.integrate_translation(
             &mut self.microstate,
-            &self.macrostate,
             &self.interaction_model,
+            &self.macrostate,
         );
         self.microstate.increment_step();
 

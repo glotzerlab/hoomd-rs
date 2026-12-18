@@ -512,14 +512,14 @@ mod tests {
             .try_build()?;
         let interaction_model = Rigid(Zero);
         let mut constant_volume = ConstantVolume::builder(0.001).build();
-        constant_volume.integrate_translation(&mut microstate, &(), &interaction_model);
+        constant_volume.integrate_translation(&mut microstate, &interaction_model, &());
         microstate.increment_step();
         assert_eq!(microstate.conserved_degrees_of_freedom(), 3);
 
         method.integrate_translation_with_filter(
             &mut microstate,
-            &Isothermal { temperature: 1.0 },
             &interaction_model,
+            &Isothermal { temperature: 1.0 },
             |body| body.tag < selected_bodies,
         );
 

@@ -687,7 +687,7 @@ mod tests {
         // Integrate.
         let mut brownian = Brownian { delta_t: 0.001 };
         for _ in 0..5 {
-            brownian.integrate_translation(&mut microstate, &macrostate, &interaction_model);
+            brownian.integrate_translation(&mut microstate, &interaction_model, &macrostate);
             microstate.increment_step();
         }
 
@@ -749,7 +749,7 @@ mod tests {
         // Integrate.
         let mut brownian = Brownian { delta_t: 0.001 };
         for _ in 0..5 {
-            brownian.integrate_translation(&mut microstate, &macrostate, &interaction_model);
+            brownian.integrate_translation(&mut microstate, &interaction_model, &macrostate);
             microstate.increment_step();
         }
 
@@ -808,7 +808,7 @@ mod tests {
         // Integrate.
         let mut brownian = Brownian { delta_t: 0.001 };
         for _ in 0..5 {
-            brownian.integrate_translation(&mut microstate, &macrostate, &interaction_model);
+            brownian.integrate_translation(&mut microstate, &interaction_model, &macrostate);
             microstate.increment_step();
         }
 
@@ -873,7 +873,7 @@ mod tests {
         // Integrate.
         let mut brownian = Brownian { delta_t: 0.001 };
         for _ in 0..5 {
-            brownian.integrate_translation(&mut microstate, &macrostate, &interaction_model);
+            brownian.integrate_translation(&mut microstate, &interaction_model, &macrostate);
             microstate.increment_step();
         }
 

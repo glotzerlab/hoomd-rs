@@ -584,7 +584,7 @@ pub trait Thermostat<M> {
 /// # let mut integration_method = ConstantVolume::builder(0.001).build();
 /// # let interaction_model = Rigid(Zero);
 /// # let macrostate = ();
-/// integration_method.integrate_translation(&mut microstate, &macrostate, &interaction_model);
+/// integration_method.integrate_translation(&mut microstate, &interaction_model, &macrostate);
 /// microstate.increment_step();
 /// # Ok(())
 /// # }
@@ -617,7 +617,7 @@ pub trait Thermostat<M> {
 /// # let mut integration_method = ConstantVolume::builder(0.001).build();
 /// # let interaction_model = Rigid(Zero);
 /// # let macrostate = ();
-/// integration_method.integrate_translation_with_filter(&mut microstate, &macrostate, &interaction_model, |b| b.tag < 2);
+/// integration_method.integrate_translation_with_filter(&mut microstate, &interaction_model, &macrostate, |b| b.tag < 2);
 /// microstate.increment_step();
 /// # Ok(())
 /// # }
@@ -720,8 +720,8 @@ pub trait TranslationalMotion<B, S, X, C, M> {
     fn integrate_translation_with_filter<E, F>(
         &mut self,
         microstate: &mut Microstate<B, S, X, C>,
-        macrostate: &M,
         interaction_model: &E,
+        macrostate: &M,
         should_integrate_body: F,
     ) where
         F: Fn(&Tagged<Body<B, S>>) -> bool,
@@ -745,8 +745,8 @@ pub trait TranslationalMotion<B, S, X, C, M> {
     fn integrate_translation<E>(
         &mut self,
         microstate: &mut Microstate<B, S, X, C>,
-        macrostate: &M,
         interaction_model: &E,
+        macrostate: &M,
     ) where
         Microstate<B, S, X, C>: UpdateNetForceAndVirial<E>,
     {
@@ -797,7 +797,7 @@ pub trait TranslationalMotion<B, S, X, C, M> {
 /// # let mut integration_method = ConstantVolume::builder(0.001).build();
 /// # let interaction_model = Rigid(Zero);
 /// # let macrostate = ();
-/// integration_method.integrate_translation_and_rotation(&mut microstate, &macrostate, &interaction_model);
+/// integration_method.integrate_translation_and_rotation(&mut microstate, &interaction_model, &macrostate);
 /// microstate.increment_step();
 /// # Ok(())
 /// # }
@@ -831,7 +831,7 @@ pub trait TranslationalMotion<B, S, X, C, M> {
 /// # let mut integration_method = ConstantVolume::builder(0.001).build();
 /// # let interaction_model = Rigid(Zero);
 /// # let macrostate = ();
-/// integration_method.integrate_translation_and_rotation_with_filter(&mut microstate, &macrostate, &interaction_model, |b| b.tag < 2);
+/// integration_method.integrate_translation_and_rotation_with_filter(&mut microstate, &interaction_model, &macrostate, |b| b.tag < 2);
 /// microstate.increment_step();
 /// # Ok(())
 /// # }
@@ -944,8 +944,8 @@ pub trait RotationalMotion<B, S, X, C, M> {
     fn integrate_translation_and_rotation_with_filter<E, F>(
         &mut self,
         microstate: &mut Microstate<B, S, X, C>,
-        macrostate: &M,
         interaction_model: &E,
+        macrostate: &M,
         should_integrate_body: F,
     ) where
         F: Fn(&Tagged<Body<B, S>>) -> bool,
@@ -980,8 +980,8 @@ pub trait RotationalMotion<B, S, X, C, M> {
     fn integrate_translation_and_rotation<E>(
         &mut self,
         microstate: &mut Microstate<B, S, X, C>,
-        macrostate: &M,
         interaction_model: &E,
+        macrostate: &M,
     ) where
         Microstate<B, S, X, C>: UpdateNetForceVirialAndTorque<E>,
         Self: TranslationalMotion<B, S, X, C, M>,

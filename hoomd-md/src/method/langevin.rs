@@ -124,8 +124,8 @@ use serde::{Deserialize, Serialize};
 /// // Integrate
 /// langevin.integrate_translation_and_rotation(
 ///     &mut microstate,
-///     &macrostate,
 ///     &lj,
+///     &macrostate,
 /// );
 /// # Ok(())
 /// # }
@@ -146,6 +146,12 @@ impl Langevin {
     /// Drag forces are parameterized by `gamma` and oppose the direction of
     /// motion. Random forces are uniform and have magnitudes that scale with
     /// drag and temperature.
+    ///
+    /// `apply_drag_and_random_forces` adds to the bodies' existing net forces.
+    /// It seeds its random number generator from
+    /// [`Microstate::counter`](hoomd_microstate::Microstate::counter) and then
+    /// increments the microstate's substep, so repeated calls draw independent
+    /// random forces.
     #[inline]
     #[expect(clippy::missing_panics_doc, reason = "the panic will never occur")]
     pub fn apply_drag_and_random_forces<
@@ -155,19 +161,19 @@ impl Langevin {
         X,
         C,
         M,
-        R,
         F: Fn(&Tagged<Body<B, S>>) -> bool,
     >(
         &self,
-        rng: &mut R,
         microstate: &mut Microstate<B, S, X, C>,
         macrostate: &M,
         should_update_body: F,
     ) where
         B: Momentum<Momentum = Cartesian<N>> + NetForce<NetForce = Cartesian<N>> + Mass + Drag,
         M: Temperature,
-        R: Rng + ?Sized,
     {
+        let mut rng = microstate.counter().make_rng();
+        microstate.increment_substep();
+
         for body_index in 0..microstate.bodies().len() {
             let body = &microstate.bodies()[body_index];
             if !should_update_body(body) {
@@ -184,8 +190,9 @@ impl Langevin {
             let magnitude = (6.0 * macrostate.temperature() * g / self.delta_t).sqrt();
             let uniform =
                 Uniform::new_inclusive(-1.0, 1.0).expect("hardcoded distribution should be valid");
-            let f_rand =
-                Cartesian::<N>::from(core::array::from_fn(|_| magnitude * uniform.sample(rng)));
+            let f_rand = Cartesian::<N>::from(core::array::from_fn(|_| {
+                magnitude * uniform.sample(&mut rng)
+            }));
 
             let net_force = *body_properties.net_force() + (f_drag + f_rand);
             microstate.set_body_net_force(body_index, net_force);
@@ -313,20 +320,15 @@ impl Langevin {
     /// Drag torques are parameterized by `rotational_drag` and oppose the
     /// direction of motion. Random torques are uniform and have magnitudes that
     /// scale with drag and temperature. For details, see [above](Langevin).
+    ///
+    /// `apply_drag_and_random_torques` adds to the bodies' existing net
+    /// torques. It seeds its random number generator from
+    /// [`Microstate::counter`](hoomd_microstate::Microstate::counter) and then
+    /// increments the microstate's substep, so repeated calls draw independent
+    /// random torques.
     #[inline]
-    pub fn apply_drag_and_random_torques<
-        V,
-        R,
-        B,
-        S,
-        X,
-        C,
-        M,
-        RNG,
-        F: Fn(&Tagged<Body<B, S>>) -> bool,
-    >(
+    pub fn apply_drag_and_random_torques<V, R, B, S, X, C, M, F: Fn(&Tagged<Body<B, S>>) -> bool>(
         &self,
-        rng: &mut RNG,
         microstate: &mut Microstate<B, S, X, C>,
         macrostate: &M,
         should_update_body: F,
@@ -340,9 +342,11 @@ impl Langevin {
             + RotationalDrag<RotationalDrag = R::RotationalDrag>,
         S: Position<Position = V>,
         M: Temperature,
-        RNG: Rng + ?Sized,
         V::Bivector: Copy + Add<Output = V::Bivector>,
     {
+        let mut rng = microstate.counter().make_rng();
+        microstate.increment_substep();
+
         for body_index in 0..microstate.bodies().len() {
             let body = &microstate.bodies()[body_index];
             if !should_update_body(body) {
@@ -356,7 +360,7 @@ impl Langevin {
                 body_properties.angular_momentum(),
                 *macrostate.temperature(),
                 self.delta_t,
-                rng,
+                &mut rng,
             );
             let net_torque = *body_properties.net_torque() + torque_system;
             microstate.set_body_net_torque(body_index, net_torque);
@@ -420,9 +424,7 @@ where
         macrostate: &M,
         should_integrate_body: F,
     ) {
-        let mut rng = microstate.counter().make_rng();
-        microstate.increment_substep();
-        self.apply_drag_and_random_forces(&mut rng, microstate, macrostate, &should_integrate_body);
+        self.apply_drag_and_random_forces(microstate, macrostate, &should_integrate_body);
 
         crate::method::constant_volume::integrate_translation_half_step_two_with_filter(
             self.delta_t,
@@ -496,14 +498,7 @@ where
         macrostate: &M,
         should_integrate_body: F,
     ) {
-        let mut rng = microstate.counter().make_rng();
-        microstate.increment_substep();
-        self.apply_drag_and_random_torques(
-            &mut rng,
-            microstate,
-            macrostate,
-            &should_integrate_body,
-        );
+        self.apply_drag_and_random_torques(microstate, macrostate, &should_integrate_body);
 
         crate::method::constant_volume::integrate_rotation_half_step_two_with_filter(
             self.delta_t,
@@ -594,6 +589,46 @@ mod tests {
         assert_eq!(delta_t, langevin.delta_t);
     }
 
+    /// Users can call the helpers directly with a filter. Each call draws new
+    /// random values and leaves unselected bodies unchanged.
+    #[test]
+    fn apply_drag_and_random_with_filter() -> anyhow::Result<()> {
+        let mut microstate = Microstate::new();
+        for _ in 0..2 {
+            microstate.add_body(Body::single_site(
+                DynamicOrientedPoint::<Cartesian<2>, Angle> {
+                    drag: 1.0,
+                    rotational_drag: 1.0,
+                    ..Default::default()
+                },
+                Point::default(),
+            ))?;
+        }
+        let macrostate = Isothermal { temperature: 1.0 };
+        let langevin = Langevin { delta_t: 0.1 };
+        let select_first = |body: &Tagged<Body<_, _>>| body.tag == 0;
+
+        langevin.apply_drag_and_random_forces(&mut microstate, &macrostate, select_first);
+        langevin.apply_drag_and_random_torques(&mut microstate, &macrostate, select_first);
+        let first_force = microstate.bodies()[0].item.properties.net_force;
+        let first_torque = microstate.bodies()[0].item.properties.net_torque;
+
+        langevin.apply_drag_and_random_forces(&mut microstate, &macrostate, select_first);
+        langevin.apply_drag_and_random_torques(&mut microstate, &macrostate, select_first);
+        let properties = &microstate.bodies()[0].item.properties;
+
+        assert_ne!(first_force, Cartesian::default());
+        assert_ne!(first_torque, 0.0);
+        assert_ne!(properties.net_force, first_force * 2.0);
+        assert_ne!(properties.net_torque, first_torque * 2.0);
+        assert_eq!(microstate.substep(), 4);
+
+        let unselected = &microstate.bodies()[1].item.properties;
+        assert_eq!(unselected.net_force, Cartesian::default());
+        assert_eq!(unselected.net_torque, 0.0);
+        Ok(())
+    }
+
     #[test]
     fn rotational_drag_damps_angular_momentum_2d() -> anyhow::Result<()> {
         let mut microstate = Microstate::new();
@@ -607,7 +642,7 @@ mod tests {
         let macrostate = Isothermal { temperature: 0.0 };
         let mut langevin = Langevin { delta_t: 0.1 };
 
-        langevin.integrate_translation_and_rotation(&mut microstate, &macrostate, &Rigid(Zero));
+        langevin.integrate_translation_and_rotation(&mut microstate, &Rigid(Zero), &macrostate);
 
         assert_relative_eq!(
             microstate.bodies()[0].item.properties.angular_momentum,
@@ -687,7 +722,7 @@ mod tests {
         // Integrate.
         let mut langevin = Langevin { delta_t: 0.001 };
         for _ in 0..5 {
-            langevin.integrate_translation(&mut microstate, &macrostate, &interaction_model);
+            langevin.integrate_translation(&mut microstate, &interaction_model, &macrostate);
             microstate.increment_step();
         }
 
@@ -749,7 +784,7 @@ mod tests {
         // Integrate.
         let mut langevin = Langevin { delta_t: 0.001 };
         for _ in 0..5 {
-            langevin.integrate_translation(&mut microstate, &macrostate, &interaction_model);
+            langevin.integrate_translation(&mut microstate, &interaction_model, &macrostate);
             microstate.increment_step();
         }
 
@@ -808,7 +843,7 @@ mod tests {
         // Integrate.
         let mut langevin = Langevin { delta_t: 0.001 };
         for _ in 0..5 {
-            langevin.integrate_translation(&mut microstate, &macrostate, &interaction_model);
+            langevin.integrate_translation(&mut microstate, &interaction_model, &macrostate);
             microstate.increment_step();
         }
 
@@ -873,7 +908,7 @@ mod tests {
         // Integrate.
         let mut langevin = Langevin { delta_t: 0.001 };
         for _ in 0..5 {
-            langevin.integrate_translation(&mut microstate, &macrostate, &interaction_model);
+            langevin.integrate_translation(&mut microstate, &interaction_model, &macrostate);
             microstate.increment_step();
         }
 
@@ -924,8 +959,8 @@ mod tests {
         for _ in 0..1000 {
             langevin.integrate_translation_and_rotation(
                 &mut microstate,
-                &macrostate,
                 &interaction_model,
+                &macrostate,
             );
             microstate.increment_step();
         }

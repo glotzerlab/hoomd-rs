@@ -90,8 +90,8 @@ where
 
         self.constant_volume.integrate_translation(
             &mut self.microstate,
-            &self.macrostate,
             &self.rigid,
+            &self.macrostate,
         );
 
         self.microstate.increment_step();

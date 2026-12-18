@@ -267,8 +267,8 @@ impl Simulation for PatchyBody3D {
     fn advance(&mut self) -> anyhow::Result<()> {
         self.constant_volume.integrate_translation_and_rotation(
             &mut self.microstate,
-            &self.macrostate,
             &self.interaction_model,
+            &self.macrostate,
         );
         self.microstate.increment_step();
 

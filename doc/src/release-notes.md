@@ -29,6 +29,7 @@
 * `[hoomd-manifold]`: Optimize `Spherical<4>::to_versor` (#487).
 * `[hoomd-mc]`: Improve translation performance for points on the 2-sphere and 3-sphere (#487).
 * `[hoomd-md]`: `ConstantVolume` implements `RotationalMotion` for any body properties type with the required property traits, not only `DynamicOrientedPoint` (#520).
+* `[hoomd-md]`: `integrate_translation`, `integrate_translation_and_rotation`, and their `_with_filter` variants now take `interaction_model` before `macrostate`, matching the argument order of `Trial::apply` in `hoomd-mc` (#520).
 * `[hoomd-md]`: `RotationalKineticEnergy`, `ThermalizeAngularMomentum`, and `ZeroCenterAngularMomentum` are implemented for any body properties type with the required property traits, not only `DynamicPoint` and `DynamicOrientedPoint`. These blanket implementations may conflict with existing implementations on custom types (#520).
 * `[hoomd-microstate]`: `Periodic` caches its maximum allowable interaction range (#527).
 * `[hoomd-microstate]`: The serialized format of `Periodic` boundaries now includes the cached maximum allowable interaction range. Data written by earlier versions is incompatible (#527).
