@@ -6,22 +6,36 @@
 
 * `[analysis]`: New crate (source only, not published) and *row* workflow to run physical validation tests (#531).
 * `[analysis]`: Add python scripts to analyze validation tests and produce a result dashboard (#531).
+* `[hoomd-derive]`: Add derive macros for `AngularMomentum`, `Drag`, `Mass`, `MomentOfInertia`, `Momentum`, `NetForce`, `NetTorque`, `NetVirial`, and `RotationalDrag` (#520).
+* `[hoomd-derive]`: Add `derive_dynamic_point` and `derive_dynamic_oriented_point` macros to help create custom dynamic body properties (#520).
 * `[hoomd-geometry]`: New `ConvexHull` trait that computes convex hulls of points in two and three dimensions (#426).
 * `[hoomd-geometry]`: New `ConvexSurfaceMesh3d` type for explicit convex faceted bodies in three dimensions (#426).
 * `[hoomd-geometry]`: Add `ConvexPolyhedron::icosahedron` and `ConvexPolyhedron::dodecahedron` (#426).
 * `[hoomd-geometry]`: Add `Error::NotFinite`, returned by convex hull construction when a coordinate is not finite (#426).
 * `[hoomd-interaction]`: Add `BondCutoff` that applies pairwise interactions to specific bonded site-pairs (#527).
-* `[hoomd-md]`: New `IsotropicVirialPressure` and `IsotropicVirialPressureWithKineticEnergy` traits that compute the virial pressure of a microstate (#531).
 * `[hoomd-mc]`: Add `Translate::limit_to` and `Rotate::limit_to` to cap translation and rotation trial move size parameters (#527).
+* `[hoomd-md]`: New `compute::IsotropicVirialPressure` and `compute::IsotropicVirialPressureWithKineticEnergy` traits that compute the virial pressure of a microstate (#531).
+* `[hoomd-md]`: Add `Langevin` and `Brownian` integration methods (#520).
+* `[hoomd-md]`: Add `compute` and `modify` modules to organize the large number of traits (#520).
+* `[hoomd-md]`: Add the `method::SymplecticIntegrateRotation`, `method::DragAndRandomTorque`, and `method::BrownianIntegrateRotation` traits. Implement them on custom orientation types to integrate rotational motion with `ConstantVolume`, `Langevin`, and `Brownian` (#520).
+* `[hoomd-md]`: Add the `compute::BodyRotationalKineticEnergy`, `modify::ThermalizeRotation`, and `modify::ZeroCenterRotation` traits. Implement them on custom orientation (or position) types to compute, thermalize, and zero rotational motion (#520).
 * `[hoomd-microstate]`: Add `Microstate::site_with_tag` to access a site by tag (#527).
+* `[hoomd-microstate]`: Add `Drag` and `RotationalDrag` body property traits (#520).
+* `[hoomd-microstate]`: Add `AngularMomentum`, `Drag`, `Mass`, `MomentOfInertia`, `Momentum`, `NetForce`, `NetTorque`, `NetVirial`, and `RotationalDrag` derive macros, all exported in `hoomd_microstate::property` (#520).
 * `[hoomd-order]`: Add `KNearestSitesInBall` that finds up to the *k* nearest sites in a ball (#519).
 
 *Changed:*
 
 * `[hoomd-manifold]`: Optimize `Spherical<4>::to_versor` (#487).
 * `[hoomd-mc]`: Improve translation performance for points on the 2-sphere and 3-sphere (#487).
+* `[hoomd-md]`: `ConstantVolume` implements `RotationalMotion` for any body properties type with the required property traits, not only `DynamicOrientedPoint` (#520).
+* `[hoomd-md]`: `integrate_translation`, `integrate_translation_and_rotation`, and their `_with_filter` variants now take `interaction_model` before `macrostate`, matching the argument order of `Trial::apply` in `hoomd-mc` (#520).
+* `[hoomd-md]`: `RotationalKineticEnergy`, `ThermalizeAngularMomentum`, and `ZeroCenterAngularMomentum` are implemented for any body properties type with the required property traits, not only `DynamicPoint` and `DynamicOrientedPoint`. These blanket implementations may conflict with existing implementations on custom types (#520).
 * `[hoomd-microstate]`: `Periodic` caches its maximum allowable interaction range (#527).
 * `[hoomd-microstate]`: The serialized format of `Periodic` boundaries now includes the cached maximum allowable interaction range. Data written by earlier versions is incompatible (#527).
+* `[hoomd-microstate]`: Add the `RotationalDrag` associated type and the required `default_moment_of_inertia` and `default_rotational_drag` methods to `RotationalMotionTypes` (#520).
+* `[hoomd-microstate]`: `DynamicPoint` adds a `drag` field used for `Langevin` and `Brownian` dynamics integration. This breaks deserialization of old restart files (#520).
+* `[hoomd-microstate]`: `DynamicOrientedPoint` adds `drag` and `rotational_drag` fields used for `Langevin` and `Brownian` dynamics integration. This breaks deserialization of old restart files (#520).
 * Many existing functions across several crates can now be used in const contexts (#492).
 * Bumped the `bevy` dependency to version 0.20.
 * Bumped the `bevy_egui` dependency to version 0.43.0.
@@ -31,11 +45,23 @@
 *Removed:*
 
 * `[hoomd-geometry]`: Removed `ConvexSurfaceMesh2d::construct_convex_hull`. Use `ConvexHull::convex_hull` (#426).
+* `[hoomd-md]`: Moved `hoomd_md::RotationalKineticEnergy` to `hoomd_md::compute::RotationalKineticEnergy` (#520).
+* `[hoomd-md]`: Moved `hoomd_md::TranslationalKineticEnergy` to `hoomd_md::compute::TranslationalKineticEnergy` (#520).
+* `[hoomd-md]`: Moved `hoomd_md::ThermalizeAngularMomentum` to `hoomd_md::modify::ThermalizeAngularMomentum` (#520).
+* `[hoomd-md]`: Moved `hoomd_md::ThermalizeMomentum` to `hoomd_md::modify::ThermalizeMomentum` (#520).
+* `[hoomd-md]`: Moved `hoomd_md::ZeroCenterAngularMomentum` to `hoomd_md::modify::ZeroCenterAngularMomentum` (#520).
+* `[hoomd-md]`: Moved `hoomd_md::ZeroCenterMomentum` to `hoomd_md::modify::ZeroCenterMomentum` (#520).
 
 *Fixed:*
 
+* `[documentation]`: Fixed rendering of KaTeX equations in sections that are closed by default (#520).
 * `[hoomd-manifold]`: Sample `SphericalDisk<4>` uniformly in volume, independent of the disk center (#487).
 * `[hoomd-md]`: `NoséHooverChain::energy` no longer counts the first element of the chain twice (#531).
+* `[hoomd-md]`: `ConstantVolume` now properly thermostats when applied to a subset of the bodies (#520).
+* `[hoomd-md]`: `Bussi` no longer panics when there is only one degree of freedom (#520).
+* `[hoomd-md]`: `ConstantVolume` no longer integrates thermostats when there are no rotational degrees of freedom. Previously, `MartynaTuckermanTobiasKlein` and `NoséHooverChain` produced `NaN` values (#520).
+* `[hoomd-md]`: `ZeroCenterMomentum` now subtracts the center of mass velocity from each body. Previously, it subtracted the average momentum, which changed the angular momentum about the center of mass when bodies had different masses (#520).
+* `[hoomd-md]`: `ZeroCenterAngularMomentum` no longer removes real momentum from a single body or from bodies on a line, where round-off made the system moment of inertia slightly non-zero (#520).
 * `[hoomd-spatial]`: Correct conversion from geodesic distances to Euclidean chord distances in `SphericalVecCell` (#487).
 
 ## 1.5.1 (2026-12-02)

@@ -18,7 +18,9 @@ use hoomd_interaction::{
 };
 use hoomd_mc::{Sweep, Translate};
 use hoomd_md::{
-    ThermalizeMomentum, TranslationalMotion, ZeroCenterMomentum, method::ConstantVolume,
+    TranslationalMotion,
+    method::ConstantVolume,
+    modify::{ThermalizeMomentum, ZeroCenterMomentum},
     thermostat::Bussi,
 };
 use hoomd_microstate::{
@@ -88,8 +90,8 @@ where
 
         self.constant_volume.integrate_translation(
             &mut self.microstate,
-            &self.macrostate,
             &self.rigid,
+            &self.macrostate,
         );
 
         self.microstate.increment_step();

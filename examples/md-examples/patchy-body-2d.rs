@@ -13,8 +13,12 @@ use hoomd_interaction::{
     univariate::{LennardJones, WeeksChandlerAnderson},
 };
 use hoomd_md::{
-    RotationalMotion, ThermalizeAngularMomentum, ThermalizeMomentum,
-    ZeroCenterAngularMomentum, ZeroCenterMomentum, method::ConstantVolume,
+    RotationalMotion,
+    method::ConstantVolume,
+    modify::{
+        ThermalizeAngularMomentum, ThermalizeMomentum,
+        ZeroCenterAngularMomentum, ZeroCenterMomentum,
+    },
     thermostat::Bussi,
 };
 use hoomd_microstate::{
@@ -239,8 +243,8 @@ impl Simulation for PatchyBody2D {
     fn advance(&mut self) -> anyhow::Result<()> {
         self.constant_volume.integrate_translation_and_rotation(
             &mut self.microstate,
-            &self.macrostate,
             &self.interaction_model,
+            &self.macrostate,
         );
         self.microstate.increment_step();
 

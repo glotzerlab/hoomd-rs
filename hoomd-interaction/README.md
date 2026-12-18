@@ -38,7 +38,7 @@ capabilities that [HOOMD-blue] cannot, such as:
 implementations only for the most commonly used methods. At the same time,
 **hoomd-rs** makes it straightforward for you to customize everything about
 the simulation while maintaining a high level of performance. Through the use
-of generics, [Rust] will inline your custom code all the way to the innermost
+of generics, [Rust] can inline your custom code all the way to the innermost
 simulation loops and *compile it to optimized machine code*.
 
 **hoomd-rs** lacks GPU parallelization, so it is best for small- to

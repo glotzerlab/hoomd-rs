@@ -5,9 +5,9 @@
 
 use hoomd_interaction::Rigid;
 use hoomd_md::{
-    RotationalKineticEnergy, RotationalMotion, TranslationalKineticEnergy, TranslationalMotion,
-    UpdateNetForceAndVirial, UpdateNetForceVirialAndTorque,
-    method::ConstantVolume,
+    RotationalMotion, TranslationalMotion, UpdateNetForceAndVirial, UpdateNetForceVirialAndTorque,
+    compute::{RotationalKineticEnergy, TranslationalKineticEnergy},
+    method::{ConstantVolume, Langevin},
     thermostat::{Bussi, NoThermostat, NoséHooverChain},
 };
 use hoomd_microstate::{Microstate, property::Position};
@@ -15,121 +15,75 @@ use hoomd_simulation::{Simulation, macrostate::IsothermalIsobaric};
 use hoomd_spatial::IndexFromPosition;
 use serde::{Deserialize, Serialize};
 
-use crate::{ValidationSimulation, model::Model};
+use crate::{Motion, ValidationSimulation, model::Model};
 
-/// Helper trait to allow logging the thermostat energy.
+/// Thermostat energies recorded by a molecular dynamics integrator.
 pub trait ThermostatEnergy {
-    /// Return the thermostat energy when it is defined.
-    fn thermostat_energy(&self) -> Option<f64>;
-}
-
-impl ThermostatEnergy for Bussi {
+    /// Return the translational and rotational thermostat energies when defined.
     #[inline]
-    fn thermostat_energy(&self) -> Option<f64> {
-        Some(self.energy())
-    }
-}
-
-impl<const N: usize> ThermostatEnergy for NoséHooverChain<N> {
-    #[inline]
-    fn thermostat_energy(&self) -> Option<f64> {
-        Some(self.energy())
-    }
-}
-
-impl ThermostatEnergy for NoThermostat {
-    #[inline]
-    fn thermostat_energy(&self) -> Option<f64> {
+    fn thermostat_energies(&self) -> Option<(f64, f64)> {
         None
+    }
+}
+
+impl ThermostatEnergy for Langevin {}
+impl ThermostatEnergy for ConstantVolume<NoThermostat> {}
+
+impl ThermostatEnergy for ConstantVolume<Bussi> {
+    #[inline]
+    fn thermostat_energies(&self) -> Option<(f64, f64)> {
+        Some((
+            self.translational_thermostat().energy(),
+            self.rotational_thermostat().energy(),
+        ))
+    }
+}
+
+impl<const N: usize> ThermostatEnergy for ConstantVolume<NoséHooverChain<N>> {
+    #[inline]
+    fn thermostat_energies(&self) -> Option<(f64, f64)> {
+        Some((
+            self.translational_thermostat().energy(),
+            self.rotational_thermostat().energy(),
+        ))
     }
 }
 
 /// Constant-volume molecular dynamics for NVT and NVE.
 #[derive(Clone, Debug, Serialize, Deserialize)]
-pub struct ConstantVolumeMolecularDynamics<T, B, S, X, C, H> {
+pub struct ConstantVolumeMolecularDynamics<I, B, S, X, C, H> {
     /// The simulation model
     model: Model<B, S, X, C, H>,
     /// Integrates the enabled degrees of freedom
-    integrator: ConstantVolume<T>,
+    integrator: I,
     /// Rigid interaction model
     rigid: Rigid<H>,
     /// Whether to integrate rotational degrees of freedom
     rotate: bool,
 }
 
-impl<B, S, X, C, H> ConstantVolumeMolecularDynamics<NoThermostat, B, S, X, C, H> {
-    /// Start building a constant-volume simulation.
-    ///
-    /// The builder defaults to translation-only integration without a thermostat.
-    #[inline]
-    pub const fn builder(
-        model: Model<B, S, X, C, H>,
-        delta_t: f64,
-    ) -> ConstantVolumeMolecularDynamicsBuilder<NoThermostat, B, S, X, C, H> {
-        ConstantVolumeMolecularDynamicsBuilder {
-            model,
-            delta_t,
-            thermostat: NoThermostat,
-            rotate: false,
-        }
-    }
-}
-
-/// Builder that constructs [`ConstantVolumeMolecularDynamics`].
-///
-/// Call [`ConstantVolumeMolecularDynamics::builder`] to start building.
-pub struct ConstantVolumeMolecularDynamicsBuilder<T, B, S, X, C, H> {
-    /// The simulation model
-    model: Model<B, S, X, C, H>,
-    /// The time step size
-    delta_t: f64,
-    /// Thermostat to copy for translation and rotation
-    thermostat: T,
-    /// Whether to integrate rotational degrees of freedom
-    rotate: bool,
-}
-
-impl<T, B, S, X, C, H> ConstantVolumeMolecularDynamicsBuilder<T, B, S, X, C, H> {
-    /// Set independent copies of the thermostat for translation and rotation.
-    #[inline]
-    pub fn thermostat<U>(
-        self,
-        thermostat: U,
-    ) -> ConstantVolumeMolecularDynamicsBuilder<U, B, S, X, C, H> {
-        ConstantVolumeMolecularDynamicsBuilder {
-            model: self.model,
-            delta_t: self.delta_t,
-            thermostat,
-            rotate: self.rotate,
-        }
-    }
-
-    /// Integrate rotational degrees of freedom in addition to translation.
-    #[inline]
-    #[must_use]
-    pub const fn integrate_rotation(mut self) -> Self {
-        self.rotate = true;
-        self
-    }
-
-    /// Complete building and compute the initial forces, virials (and torques when rotating).
+impl<I, B, S, X, C, H> ConstantVolumeMolecularDynamics<I, B, S, X, C, H> {
+    /// Compute the initial forces, virials and, when rotating, torques.
     ///
     /// # Errors
     ///
     /// Returns an error if rotation is enabled but the model has no rotational degrees of freedom.
     #[inline]
-    pub fn try_build(self) -> anyhow::Result<ConstantVolumeMolecularDynamics<T, B, S, X, C, H>>
+    pub fn try_new(
+        mut model: Model<B, S, X, C, H>,
+        integrator: I,
+        motion: Motion,
+    ) -> anyhow::Result<Self>
     where
-        T: Clone,
         H: Clone,
         Microstate<B, S, X, C>: RotationalKineticEnergy<B, S>
             + UpdateNetForceAndVirial<Rigid<H>>
             + UpdateNetForceVirialAndTorque<Rigid<H>>,
     {
-        let mut model = self.model;
+        let rotate = motion == Motion::TranslationAndRotation;
         let rigid = Rigid(model.hamiltonian.clone());
 
-        if self.rotate {
+        if rotate {
             anyhow::ensure!(
                 model.microstate.rotational_kinetic_energy().1 > 0,
                 "rotational integration requires at least one rotational degree of freedom"
@@ -139,21 +93,19 @@ impl<T, B, S, X, C, H> ConstantVolumeMolecularDynamicsBuilder<T, B, S, X, C, H> 
             model.microstate.update_net_force_and_virial(&rigid);
         }
 
-        Ok(ConstantVolumeMolecularDynamics {
+        Ok(Self {
             model,
-            integrator: ConstantVolume::builder(self.delta_t)
-                .thermostat(self.thermostat)
-                .build(),
+            integrator,
             rigid,
-            rotate: self.rotate,
+            rotate,
         })
     }
 }
 
-impl<T, B, S, X, C, H> ValidationSimulation<B, S, X, C, H>
-    for ConstantVolumeMolecularDynamics<T, B, S, X, C, H>
+impl<I, B, S, X, C, H> ValidationSimulation<B, S, X, C, H>
+    for ConstantVolumeMolecularDynamics<I, B, S, X, C, H>
 where
-    T: ThermostatEnergy,
+    I: ThermostatEnergy,
     Microstate<B, S, X, C>: TranslationalKineticEnergy<B, S> + RotationalKineticEnergy<B, S>,
 {
     #[inline]
@@ -185,25 +137,27 @@ where
     #[inline]
     fn translational_thermostat_energy(&self) -> Option<f64> {
         self.integrator
-            .translational_thermostat()
-            .thermostat_energy()
+            .thermostat_energies()
+            .map(|(energy, _)| energy)
     }
 
     #[inline]
     fn rotational_thermostat_energy(&self) -> Option<f64> {
         if self.rotate {
-            self.integrator.rotational_thermostat().thermostat_energy()
+            self.integrator
+                .thermostat_energies()
+                .map(|(_, energy)| energy)
         } else {
             None
         }
     }
 }
 
-impl<T, B, S, X, C, H, V> Simulation for ConstantVolumeMolecularDynamics<T, B, S, X, C, H>
+impl<I, B, S, X, C, H, V> Simulation for ConstantVolumeMolecularDynamics<I, B, S, X, C, H>
 where
     S: Copy + Position<Position = V>,
     X: IndexFromPosition<V>,
-    ConstantVolume<T>: TranslationalMotion<B, S, X, C, IsothermalIsobaric>
+    I: TranslationalMotion<B, S, X, C, IsothermalIsobaric>
         + RotationalMotion<B, S, X, C, IsothermalIsobaric>,
     Microstate<B, S, X, C>:
         UpdateNetForceAndVirial<Rigid<H>> + UpdateNetForceVirialAndTorque<Rigid<H>>,
@@ -217,14 +171,14 @@ where
         if self.rotate {
             self.integrator.integrate_translation_and_rotation(
                 &mut self.model.microstate,
-                &self.model.macrostate,
                 &self.rigid,
+                &self.model.macrostate,
             );
         } else {
             self.integrator.integrate_translation(
                 &mut self.model.microstate,
-                &self.model.macrostate,
                 &self.rigid,
+                &self.model.macrostate,
             );
         }
 
@@ -235,5 +189,61 @@ where
     #[inline]
     fn step(&self) -> u64 {
         self.model.microstate.step()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use hoomd_interaction::Zero;
+    use hoomd_microstate::{
+        Body,
+        property::{DynamicOrientedPoint, Point},
+    };
+    use hoomd_spatial::VecCell;
+    use hoomd_vector::{Cartesian, Versor};
+
+    #[test]
+    fn langevin_observables() -> anyhow::Result<()> {
+        for motion in [Motion::Translation, Motion::TranslationAndRotation] {
+            let microstate = Microstate::builder()
+                .spatial_data(
+                    VecCell::builder()
+                        .nominal_search_radius(1.0.try_into()?)
+                        .build(),
+                )
+                .bodies([Body::single_site(
+                    DynamicOrientedPoint::<Cartesian<3>, Versor>::default(),
+                    Point::<Cartesian<3>>::default(),
+                )])
+                .try_build()?;
+            let model = Model {
+                microstate,
+                hamiltonian: Zero,
+                macrostate: IsothermalIsobaric {
+                    temperature: 1.5,
+                    pressure: 1.0,
+                },
+            };
+            let mut simulation = ConstantVolumeMolecularDynamics::try_new(
+                model,
+                Langevin { delta_t: 0.001 },
+                motion,
+            )?;
+            simulation.advance()?;
+
+            assert!(matches!(simulation.translational_kinetic_energy(), Some((e, 3)) if e > 0.0));
+            match motion {
+                Motion::Translation => assert_eq!(simulation.rotational_kinetic_energy(), None),
+                Motion::TranslationAndRotation => {
+                    assert!(
+                        matches!(simulation.rotational_kinetic_energy(), Some((e, 3)) if e > 0.0)
+                    );
+                }
+            }
+            assert_eq!(simulation.translational_thermostat_energy(), None);
+            assert_eq!(simulation.rotational_thermostat_energy(), None);
+        }
+        Ok(())
     }
 }

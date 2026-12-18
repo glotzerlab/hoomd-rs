@@ -13,7 +13,7 @@ launchers = ["rayon"]
 
 [action.resources]
 threads_per_process = 1
-walltime.per_submission = "06:00:00"
+walltime.per_submission = "18:00:00"
 
 [action.group]
 maximum_size = 1

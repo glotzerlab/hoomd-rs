@@ -9,8 +9,12 @@ use hoomd_interaction::{
     univariate::{LennardJones, Xplor},
 };
 use hoomd_md::{
-    ThermalizeAngularMomentum, ThermalizeMomentum, ZeroCenterAngularMomentum, ZeroCenterMomentum,
-    thermostat::{Bussi, NoThermostat, NoséHooverChain},
+    method::{ConstantVolume, Langevin},
+    modify::{
+        ThermalizeAngularMomentum, ThermalizeMomentum, ZeroCenterAngularMomentum,
+        ZeroCenterMomentum,
+    },
+    thermostat::{Bussi, NoséHooverChain},
 };
 use hoomd_microstate::property::{DynamicOrientedPoint, Point};
 use hoomd_utility::{positive_real, valid::PositiveReal};
@@ -57,6 +61,7 @@ impl ValidationModel for LennardJonesCubeFluid {
         Protocol::NvtMc,
         Protocol::NvtMdBussi,
         Protocol::NvtMdNhc,
+        Protocol::NvtMdLangevin,
         Protocol::NveMd,
     ];
     const PARAMETERS: Parameters = Parameters {
@@ -70,15 +75,22 @@ impl ValidationModel for LennardJonesCubeFluid {
     fn simulate(protocol: Protocol, job: &Job) -> anyhow::Result<()> {
         let range = HAMILTONIAN.maximum_interaction_range() + 2.0 * BODY_RADIUS;
         let motion = Motion::TranslationAndRotation;
+        let constant_volume = ConstantVolume::builder(DELTA_T);
         match protocol {
             Protocol::NvtMc => run_nvt_mc(job, prepare, range, motion, mc_virial_pressure),
-            Protocol::NvtMdBussi => run_md(job, prepare, DELTA_T, Bussi::default(), motion),
-            Protocol::NvtMdNhc => {
-                let thermostat = NoséHooverChain::<3>::zero(THERMOSTAT_TAU);
-                run_md(job, prepare, DELTA_T, thermostat, motion)
+            Protocol::NvtMdBussi => {
+                let integrator = constant_volume.thermostat(Bussi::default()).build();
+                run_md(job, prepare, integrator, motion)
             }
-            Protocol::NveMd => run_md(job, prepare, DELTA_T, NoThermostat, motion),
-            _ => unreachable!("{protocol} is not in PROTOCOLS"),
+            Protocol::NvtMdNhc => {
+                let integrator = constant_volume
+                    .thermostat(NoséHooverChain::<3>::zero(THERMOSTAT_TAU))
+                    .build();
+                run_md(job, prepare, integrator, motion)
+            }
+            Protocol::NvtMdLangevin => run_md(job, prepare, Langevin { delta_t: DELTA_T }, motion),
+            Protocol::NveMd => run_md(job, prepare, constant_volume.build(), motion),
+            Protocol::NptMc => unreachable!("{protocol} is not in PROTOCOLS"),
         }
     }
 }

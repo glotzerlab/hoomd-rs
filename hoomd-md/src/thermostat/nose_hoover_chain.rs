@@ -12,25 +12,31 @@ use crate::Thermostat;
 use hoomd_simulation::macrostate::Temperature;
 use hoomd_utility::valid::PositiveReal;
 
-/// Chain of Nosé-Hoover thermostats.
+/// Momentum rescaling via a chain of extended ensembles.
 ///
-/// [`NoséHooverChain`] adds new degrees of freedom ($`\eta_i`$)
-/// to a molecular dynamics simulation in such a way that the existing
-/// degrees of freedom sample a constant temperature ensemble. Each
-/// [`NoséHooverChain`] instance stores the $`\eta_i`$ and their momenta,
-/// $`\xi_i`$, internally.
+/// `NoséHooverChain` extends the Nosé-Hoover thermostat ([Nosé 1984],
+/// [Hoover 1985]) following [Martyna et al. 1992] and [Tuckerman et al. 2006].
+/// This algorithm creates a chain of extended ensembles in the manner of
+/// [`MartynaTuckermanTobiasKlein`]. The first extended ensemble operates on the
+/// microstate, the second ensemble operates on the first, and so
+/// on. Each ensemble provides a new degree of freedom $`i`$ in which motion is
+/// quantified through a position $`\eta_i`$ and a velocity $`\xi_i`$. The
+/// collective dynamics of these ensembles are tuned to constrain the system's
+/// evolution such that its physical degrees of freedom sample a constant
+/// temperature ensemble.
 ///
-/// The dynamics of each $`\eta_i, \xi_i`$ are similar to that in
-/// [`MartynaTuckermanTobiasKlein`], but they are also chained together.
-/// See [Martyna et al. 1992] for details.
+/// The dynamics of the new degrees of freedom are tuned through the time
+/// constant `tau` ($` \tau `$), which controls how quickly the kinetic energy
+/// is driven toward equilibrium. Values that are too low can cause abrupt
+/// fluctuations in the kinetic temperature, while values that are too high can
+/// lead to excessive equilibration time. The recommended value for most systems
+/// is $` 100 \Delta t `$.
 ///
-/// [`MartynaTuckermanTobiasKlein`]: crate::thermostat::MartynaTuckermanTobiasKlein
+/// See [`MartynaTuckermanTobiasKlein`] for a description of the integration
+/// scheme for a single degree of freedom, and [Martyna et al. 1992] for details
+/// on the procedure for a chain of ensembles.
 ///
-/// # Reference
-///
-/// * [Martyna et al. 1992]
-///
-/// [Martyna et al. 1992]: https://doi.org/10.1063/1.463940
+/// The chain length `N` must be at least 1.
 ///
 /// # Example
 ///
@@ -42,13 +48,19 @@ use hoomd_utility::valid::PositiveReal;
 /// # Ok(())
 /// # }
 /// ```
+///
+/// [`MartynaTuckermanTobiasKlein`]: crate::thermostat::MartynaTuckermanTobiasKlein
+/// [Nosé 1984]: https://doi.org/10.1063/1.447334
+/// [Hoover 1985]: https://doi.org/10.1103/PhysRevA.31.1695
+/// [Martyna et al. 1992]: https://doi.org/10.1063/1.463940
+/// [Tuckerman et al. 2006]: https://doi.org/10.1088/0305-4470/39/19/S18
 #[serde_as]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct NoséHooverChain<const N: usize> {
     /// Thermostat time constant.
     tau: PositiveReal,
 
-    /// Chain of thermostat momenta.
+    /// Chain of thermostat velocities.
     #[serde_as(as = "[_; N]")]
     xi: [f64; N],
 
@@ -56,7 +68,7 @@ pub struct NoséHooverChain<const N: usize> {
     #[serde_as(as = "[_; N]")]
     eta: [f64; N],
 
-    /// Chain of thermostat accelerations.
+    /// Chain of thermostat forces.
     #[serde_as(as = "[_; N]")]
     g: [f64; N],
 
@@ -65,15 +77,21 @@ pub struct NoséHooverChain<const N: usize> {
 }
 
 impl<const N: usize> NoséHooverChain<N> {
-    /// Construct a new `NoséHooverChain` thermostat with the given time constant,
-    /// $` \xi_i = 0 `$, and $` \eta_i = 0 `$ .
+    /// Construct a new thermostat with a given time constant and a zeroed initial condition.
     ///
-    /// This initial condition is likely to be very far from equilibrium which
-    /// will result in wild kinetic energy oscillations for the first hundred to
-    /// thousand time steps. Use [`thermalized`] to choose the initial position
-    /// and momentum from a thermal distribution.
+    /// The resulting thermostat has all `eta` and `xi` values set to 0. This
+    /// initial condition is likely to be very far from equilibrium, which will
+    /// result in wild kinetic energy oscillations for the first hundred to
+    /// thousand time steps. Use [`thermalized`] to draw the initial velocities
+    /// from a thermal distribution.
     ///
     /// [`thermalized`]: Self::thermalized
+    ///
+    /// This method is generic over the integer `N`, which determines the number
+    /// of ensembles in the chain. Use the [turbofish operator] (`::<>`) to
+    /// specify a value.
+    ///
+    /// [turbofish operator]: https://doc.rust-lang.org/reference/glossary.html#turbofish
     ///
     /// # Example
     ///
@@ -96,17 +114,30 @@ impl<const N: usize> NoséHooverChain<N> {
         }
     }
 
-    /// Construct a new `NoséHooverChain` thermostat with random $` \xi_i `$
-    /// values drawn from a thermal distribution.
+    /// Construct a new thermostat with a given time constant and an initial condition drawn from the thermal distribution.
+    ///
+    /// All positions `eta` start at zero. The velocities `xi` are independent
+    /// normal samples with mean zero. The standard deviation is
+    /// $`1 / (\tau \sqrt{f})`$ for the first thermostat, where $`f`$ is
+    /// `degrees_of_freedom`, and $`1 / \tau`$ for the rest. The macrostate's
+    /// temperature determines the initial energy for these velocities.
+    ///
+    /// This method is generic over the integer `N`, which determines the number
+    /// of ensembles in the chain. Use the [turbofish operator] (`::<>`) to
+    /// specify a value.
+    ///
+    /// [turbofish operator]: https://doc.rust-lang.org/reference/glossary.html#turbofish
     ///
     /// # Panics
     ///
-    /// This method will panic when `degrees_of_freedom` is 0.
+    /// Panics when `N` or `degrees_of_freedom` is zero.
     ///
     /// # Example
     ///
     /// ```
-    /// use hoomd_md::{TranslationalKineticEnergy, thermostat::NoséHooverChain};
+    /// use hoomd_md::{
+    ///     compute::TranslationalKineticEnergy, thermostat::NoséHooverChain,
+    /// };
     /// use hoomd_microstate::{
     ///     Body, Microstate,
     ///     property::{DynamicPoint, Point},
@@ -196,7 +227,7 @@ impl<const N: usize> NoséHooverChain<N> {
         result
     }
 
-    /// Calculate thermostat energy.
+    /// Calculate the thermostat's energy.
     #[inline]
     fn thermostat_energy(
         &self,
@@ -214,7 +245,7 @@ impl<const N: usize> NoséHooverChain<N> {
         energy
     }
 
-    /// The total energy of the thermostat.
+    /// The energy contributions from the extra degrees of freedom.
     ///
     /// # Example
     ///
@@ -252,7 +283,7 @@ impl<const N: usize> NoséHooverChain<N> {
         &self.eta
     }
 
-    /// The chain of thermostat momenta.
+    /// The chain of thermostat velocities.
     ///
     /// # Example
     ///
@@ -276,6 +307,7 @@ impl<const N: usize, M> Thermostat<M> for NoséHooverChain<N>
 where
     M: Temperature,
 {
+    /// Integrate `xi` and `eta` forward a half step for each ensemble and return the rescaling factor.
     #[inline]
     fn integrate_half_step_one<R: Rng + ?Sized>(
         &mut self,
@@ -351,6 +383,7 @@ where
         rescaling_factor
     }
 
+    /// Integrate `xi` and `eta` forward a half step for each ensemble and return the rescaling factor.
     #[inline]
     fn integrate_half_step_two<R: Rng + ?Sized>(
         &mut self,
@@ -371,7 +404,7 @@ mod tests {
     use assert2::check;
     use rand::{SeedableRng, rngs::StdRng};
 
-    use crate::{TranslationalKineticEnergy, thermostat::MartynaTuckermanTobiasKlein};
+    use crate::{compute::TranslationalKineticEnergy, thermostat::MartynaTuckermanTobiasKlein};
     use hoomd_microstate::{
         Body, Microstate,
         property::{DynamicPoint, Point},

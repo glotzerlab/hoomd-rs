@@ -7,8 +7,12 @@ use hoomd_interaction::{
     univariate::LennardJones,
 };
 use hoomd_md::{
-    ThermalizeMomentum, TranslationalMotion, ZeroCenterAngularMomentum,
-    ZeroCenterMomentum, method::ConstantVolume, thermostat::Bussi,
+    TranslationalMotion,
+    method::ConstantVolume,
+    modify::{
+        ThermalizeMomentum, ZeroCenterAngularMomentum, ZeroCenterMomentum,
+    },
+    thermostat::Bussi,
 };
 use hoomd_microstate::{
     Body, Microstate, SiteKey,
@@ -115,8 +119,8 @@ impl Simulation for LennardJonesFluid {
     fn advance(&mut self) -> anyhow::Result<()> {
         self.constant_volume.integrate_translation(
             &mut self.microstate,
-            &self.macrostate,
             &self.interaction_model,
+            &self.macrostate,
         );
         self.microstate.increment_step();
 

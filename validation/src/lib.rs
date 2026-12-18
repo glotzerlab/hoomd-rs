@@ -28,9 +28,7 @@ mod state_point;
 pub use state_point::StatePoint;
 
 mod constant_volume_molecular_dynamics;
-pub use constant_volume_molecular_dynamics::{
-    ConstantVolumeMolecularDynamics, ConstantVolumeMolecularDynamicsBuilder, ThermostatEnergy,
-};
+pub use constant_volume_molecular_dynamics::{ConstantVolumeMolecularDynamics, ThermostatEnergy};
 
 mod nvt_monte_carlo;
 pub use nvt_monte_carlo::NvtMonteCarlo;
