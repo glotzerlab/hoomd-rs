@@ -29,6 +29,13 @@ pub trait SymplecticIntegrateRotation: RotationalMotionTypes {
     /// Type that represents a body's net torque.
     type NetTorque;
 
+    /// Rescale angular momentum only along axes with nonzero moment of inertia.
+    fn rescale_angular_momentum(
+        angular_momentum: &mut Self::AngularMomentum,
+        moment_of_inertia: &Self::MomentOfInertia,
+        factor: f64,
+    );
+
     /// Integrate orientation forward a full step and angular momentum forward a half step.
     fn half_step_one(
         delta_t: f64,
@@ -51,6 +58,17 @@ pub trait SymplecticIntegrateRotation: RotationalMotionTypes {
 /// Symplectic rotational integration for bodies in 2-dimensional cartesian space.
 impl SymplecticIntegrateRotation for Angle {
     type NetTorque = <Cartesian<2> as Wedge>::Bivector;
+
+    #[inline]
+    fn rescale_angular_momentum(
+        angular_momentum: &mut Self::AngularMomentum,
+        moment_of_inertia: &Self::MomentOfInertia,
+        factor: f64,
+    ) {
+        if *moment_of_inertia != 0.0 {
+            *angular_momentum *= factor;
+        }
+    }
 
     /// Integrate orientation forward a full step and angular momentum forward a half step.
     ///
@@ -119,6 +137,19 @@ impl SymplecticIntegrateRotation for Angle {
 /// Symplectic rotational integration for bodies in 3-dimensional cartesian space.
 impl SymplecticIntegrateRotation for Versor {
     type NetTorque = <Cartesian<3> as Wedge>::Bivector;
+
+    #[inline]
+    fn rescale_angular_momentum(
+        angular_momentum: &mut Self::AngularMomentum,
+        moment_of_inertia: &Self::MomentOfInertia,
+        factor: f64,
+    ) {
+        for i in 0..3 {
+            if moment_of_inertia[i] != 0.0 {
+                angular_momentum[i] *= factor;
+            }
+        }
+    }
 
     /// Integrate orientation forward a full step and angular momentum forward a half step.
     ///

@@ -558,7 +558,11 @@ pub(crate) fn integrate_rotation_half_step_one_with_filter<V, R, B, S, X, C, TR,
         }
         let mut body_properties = body.item.properties;
 
-        *body_properties.angular_momentum_mut() *= rescaling_factor;
+        R::rescale_angular_momentum(
+            body_properties.angular_momentum_mut(),
+            body.item.properties.moment_of_inertia(),
+            rescaling_factor,
+        );
 
         let mut orientation = body_properties.orientation().clone();
         let mut angular_momentum = body_properties.angular_momentum().clone();
@@ -665,7 +669,11 @@ pub(crate) fn integrate_rotation_half_step_two_with_filter<V, R, B, S, X, C, TR,
             }
             let mut body_properties = body.item.properties;
 
-            *body_properties.angular_momentum_mut() *= rescaling_factor;
+            R::rescale_angular_momentum(
+                body_properties.angular_momentum_mut(),
+                body.item.properties.moment_of_inertia(),
+                rescaling_factor,
+            );
 
             microstate
                 .update_body_properties(body_index, body_properties)
