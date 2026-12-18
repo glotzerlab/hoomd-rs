@@ -67,13 +67,6 @@ use serde::{Deserialize, Serialize};
 ///
 /// for each component $` j `$  of the force vector and torque bivector.
 ///
-/// [fluctuation-dissipation theorem]: https://en.wikipedia.org/wiki/Fluctuation%E2%80%93dissipation_theorem
-///
-/// Because `Langevin` rescales momentum and angular momentum according to the
-/// system's temperature, it can be considered as a kind of thermostat. For this
-/// reason, contrary to [`ConstantVolume`], it does not store thermostats in its
-/// fields. To create a `Langevin`, provide a value for `delta_t`.
-///
 /// ```
 /// use hoomd_md::method::Langevin;
 ///
@@ -133,7 +126,8 @@ use serde::{Deserialize, Serialize};
 /// # }
 /// ```
 ///
-/// [`ConstantVolume`]: (crate::method::ConstantVolume)
+/// [fluctuation-dissipation theorem]: https://en.wikipedia.org/wiki/Fluctuation%E2%80%93dissipation_theorem
+/// [`ConstantVolume`]: crate::method::ConstantVolume
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Langevin {
     /// The time step size.
