@@ -365,6 +365,11 @@
 //! are called on the microstate object itself, e.g.
 //! `microstate.zero_center_momentum()`.
 //!
+//! You should manually update the net force (and torque when applicable) before the
+//! very first time step of any integration method and before switching from one
+//! integration method to another. Otherwise, the first timestep of integration
+//! may use incorrect forces (later steps will be correct).
+//!
 //! # Integration methods
 //!
 //! The traits [`TranslationalMotion`] and [`RotationalMotion`] describe types
