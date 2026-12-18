@@ -23,12 +23,12 @@
 //! # Required body and site properties
 //!
 //! **Translational motion** is implemented only for bodies with scalar [`Mass`]
-//! and vector [`Position`], [`Momentum`], and [`NetForce`]. (Some integration
-//! methods also require [`Drag`] and [`NetVirial`].) The vector properties must
+//! and vector [`Position`], [`Momentum`], [`NetForce`], and [`NetVirial`].
+//! (Some integration methods also require [`Drag`]) The vector properties must
 //! all be embedded in the same [`InnerProduct`] vector space. (Some integration
 //! methods further require that the vector space be [`Cartesian`].) The body
 //! properties type must additionally implement [`Transform`] on the site
-//! properties type.
+//! properties type and the site properties type must implement [`Default`]).
 //!
 //! For systems in cartesian space with only translational degrees of freedom,
 //! most users will use [`DynamicPoint<Cartesian<N>>`] for their body
@@ -166,7 +166,7 @@
 //! [`SitePairForceAndVirial`]: hoomd_interaction::SitePairForceAndVirial
 //! [`SitePairForceVirialAndTorque`]: hoomd_interaction::SitePairForceVirialAndTorque
 //!
-//! The `SiteForce...` traits are implemented on types in the [`external`]
+//! The `SiteForce...` traits are implemented on types in the [`hoomd_interaction::external`]
 //! module (e.g. [`ConstantForce`]), which terminate the chain of newtypes that
 //! goes through [`External`].
 //!
@@ -338,8 +338,7 @@
 //! objects that operate on the microstate. For example, the [`Isothermal`]
 //! macrostate type owns a temperature set point. During integration that
 //! set point is borrowed by the thermostat, which rescales quantities in the
-//! microstate to achieve an instantaneous temperature that matches the
-//! set point.
+//! microstate to achieve sample the ensemble at that set point.
 //!
 //! Currently, `hoomd-md` only provides integration methods that sample NVE and
 //! NVT ensembles. Therefore, the only relevant macrostate types are `()` (which
@@ -350,12 +349,13 @@
 //!
 //! # The thermostat
 //!
-//! To sample a constant temperature ensemble, the user must provide a
-//! thermostat, which rescales velocities to match a temperature [set point]
-//! during the integration scheme. `hoomd-md` provides implementations of many
+//! To sample a constant temperature ensemble with [`ConstantVolume]`, the
+//! user must provide a thermostat, which rescales velocities to correctly
+//! sample the constant temperature ensemble at the [set point] during the
+//! integration scheme. `hoomd-md` provides implementations of many
 //! momentum-rescaling thermostats, which can be found in the [`thermostat`]
 //! module. Use [`NoThermostat`] to prevent momentum-rescaling, which samples
-//! constant energy (or enthalpy) ensembles.
+//! constant energy ensembles.
 //!
 //! [set point]: crate#the-macrostate
 //! [`NoThermostat`]: thermostat::NoThermostat
@@ -389,7 +389,7 @@
 //!
 //! Currently, `hoomd-md` provides the following integration methods:
 //!
-//! - [`ConstantVolume`] symplectically integrates the equations of motion for
+//! - [`ConstantVolume`] integrates the equations of motion for
 //!   the model while keeping the volume of the simulation boundary fixed. This
 //!   method can sample the microcanonical (NVE) or canonical (NVT) ensembles
 //!   based on the choice of [thermostat].
@@ -447,8 +447,9 @@
 //! spatial representation, Rust's trait implementation rules require you to
 //! create a custom body properties type embedded in your space, and then
 //! implement [`TranslationalMotion`] for your chosen integration method type,
-//! substituting your custom body properties type for the type parameter `B`.
-//! The exact steps you must follow depend on the properties of your space.
+//! (if it is not already implemented) substituting your custom body properties
+//! type for the type parameter `B`. The exact steps you must follow depend on
+//! the properties of your space.
 //!
 //! If your space is a vector space with a mathematically defined outer product,
 //! your body properties type definition can use a convenience macro to
@@ -490,7 +491,7 @@
 //! integration scheme to a new spatial representation, you must follow the same
 //! process as for translational integration, but with several additional steps.
 //!
-//! 1. You must implement [`RotationalMotionTypes`] on your orientation type.
+//! 1. You must implement [`BodyRotationalKineticEnergy`] on your orientation type.
 //! 2. You must implement additional required properties on your body properties
 //!    type: [`Orientation`], [`AngularMomentum`], [`MomentOfInertia`],
 //!    [`NetTorque`], and depending on the method, [`RotationalDrag`]. The types
@@ -503,6 +504,7 @@
 //! 4. If you are extending [`Langevin`], you must additionally implement
 //!    [`DragAndRandomTorque`] on your orientation type.
 //!
+//! [`BodyRotationalKineticEnergy`]: crate::compute::BodyRotationalKineticEnergy
 //! [`SymplecticIntegrateRotation`]: crate::method::SymplecticIntegrateRotation
 //! [`BrownianIntegrateRotation`]: crate::method::BrownianIntegrateRotation
 //! [`DragAndRandomTorque`]: crate::method::DragAndRandomTorque
@@ -631,7 +633,7 @@ pub trait Thermostat<M> {
 ///
 /// To integrate some bodies with one integration method and other bodies with another,
 /// call [`integrate_translation_half_step_one_with_filter`] for all methods, then call
-/// `update_net_force`, and finish with [`integrate_translation_half_step_two_with_filter`].
+/// [`update_net_force_and_virial`], and finish with [`integrate_translation_half_step_two_with_filter`].
 /// The filters must select distinct subsets of bodies. The filters must also select
 /// the same bodies in half step one and half step two.
 /// ```
@@ -678,6 +680,7 @@ pub trait Thermostat<M> {
 /// * `C`: The [`boundary`](hoomd_microstate::boundary) condition type.
 /// * `M`: The [`macrostate`](hoomd_simulation::macrostate) type.
 ///
+/// [`update_net_force_and_virial`]: UpdateNetForceAndVirial::update_net_force_and_virial
 /// [`integrate_translation`]: Self::integrate_translation
 /// [`integrate_translation_with_filter`]: Self::integrate_translation_with_filter
 /// [`integrate_translation_half_step_one_with_filter`]: Self::integrate_translation_half_step_one_with_filter

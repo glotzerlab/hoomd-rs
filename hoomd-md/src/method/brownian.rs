@@ -86,7 +86,8 @@ impl BrownianIntegrateRotation for Angle {
     ///
     /// The brownian integration procedure in 2-dimensional cartesian space is
     /// given by the equations below, which are applied to each body *i*. Bodies
-    /// which have `moment_of_inertia = 0.0` are skipped.
+    /// which have `moment_of_inertia = 0.0` are skipped and their angular momentum
+    /// is set to 0 about that axis.
     ///
     /// 1. Pick a new random torque. This random torque is zero-centered
     ///
@@ -176,7 +177,7 @@ impl BrownianIntegrateRotation for Versor {
     /// The brownian integration procedure in 3-dimensional cartesian space is
     /// given by the equations below, which are applied to each body *i*.
     /// Rotational degrees of freedom with a moment of inertia component of zero
-    /// are skipped.
+    /// are skipped and the angular momentum about that axis is set to 0.
     ///
     /// 1. Pick a new random torque. This random torque is zero-centered
     ///
@@ -204,6 +205,8 @@ impl BrownianIntegrateRotation for Versor {
     ///    \mathbf{q}_i(t + \Delta t) &= \mathbf{q}_i(t) + \frac{d \mathbf{q}_i}{dt} \cdot \Delta t \\
     ///    \end{align*}
     ///    ```
+    ///    The orientation is normalized before written to maintain numerical
+    ///    stability with limited floating point precision.
     ///
     /// 3. Pick a new random angular momentum. This random angular momentum is
     ///    zero-centered

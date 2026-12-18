@@ -22,7 +22,8 @@ pub use brownian::{Brownian, BrownianIntegrateRotation};
 /// represent orientation and its associated quantities: angular momentum,
 /// moment of inertia, and net torque. Implement this trait on a type that
 /// represents body orientation to make a [`Microstate`] containing such bodies
-/// integrable with [`ConstantVolume`] and [`Langevin`].
+/// integrable with [`ConstantVolume`] and [`Langevin`] (which also requires
+/// [`DragAndRandomTorque`]).
 ///
 /// [`Microstate`]: hoomd_microstate::Microstate
 pub trait SymplecticIntegrateRotation: RotationalMotionTypes {
@@ -115,7 +116,7 @@ impl SymplecticIntegrateRotation for Angle {
     /// are skipped.
     ///
     /// ```math
-    /// L_i(t + \Delta t) = L_i\left( t + \frac{\Delta t}{2} \right) + \tau_i \left(t + \frac{\Delta t}{2} \right) \frac{\Delta t}{2}
+    /// L_i(t + \Delta t) = L_i\left( t + \frac{\Delta t}{2} \right) + \tau_i \left(t + \Delta \right) \frac{\Delta t}{2}
     /// ```
     #[inline]
     fn half_step_two(
@@ -167,7 +168,8 @@ impl SymplecticIntegrateRotation for Versor {
     ///    body index *i* and time *t* are implicit on every variable unless
     ///    otherwise specified.
     ///
-    ///    1. Angular momentum and net torque are converted to quaternions
+    ///    1. Angular momentum and net torque (in the system frame) are converted
+    ///       to quaternions
     ///       $`\mathbf{p}`$ and $`\mathbf{f}`$, respectively:
     ///
     ///       ```math
@@ -379,13 +381,16 @@ impl SymplecticIntegrateRotation for Versor {
     /// Integrate angular momentum forward a half step.
     ///
     /// The second half step of the symplectic integration procedure in
-    /// 3-dimensional cartesian space is given by the equations below, which are
-    /// applied to each body *i*. The time $`t + \frac{\Delta t}{2}`$ is
-    /// implicit on every variable unless otherwise specified. Rotational
-    /// degrees of freedom with a moment of inertia component of zero are
-    /// skipped.
+    /// 3-dimensional Cartesian space is given by the equations below, which are
+    /// applied to each body *i*. Rotational degrees of freedom with a moment of
+    /// inertia component of zero are skipped.
     ///
-    /// 1. Angular momentum and net torque are converted to quaternions
+    /// At the start of step two, angular momentum is at
+    /// $`t = \left( t + \frac{\Delta t}{2} \right)`$ while orientation and
+    /// torque are at $`t = \left( t + \Delta t \right)`$.
+    ///
+    /// 1. Angular momentum and net torque (in the system frame) are converted to
+    ///    quaternions
     ///    $`\mathbf{p}`$ and $`\mathbf{f}`$, respectively:
     ///
     ///    ```math

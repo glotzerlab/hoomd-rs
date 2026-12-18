@@ -54,7 +54,7 @@ use serde::{Deserialize, Serialize};
 /// \end{align*}
 /// ```
 ///
-/// and their magnitudes are uniformly distributed, with variances chosen via
+/// and their components are uniformly distributed, with variances chosen via
 /// the [fluctuation-dissipation theorem] to be consistent with the specified
 /// drag and temperature
 ///
@@ -66,6 +66,9 @@ use serde::{Deserialize, Serialize};
 /// ```
 ///
 /// for each component $` j `$  of the force vector and torque bivector.
+///
+/// The torques shown here are computed in the diagonal body frame. The actual
+/// net torque stored on the body is transformed into the system frame.
 ///
 /// `Langevin` adds the drag and random forces/torques to the
 /// `net_force`/`net_torque` body properties. Keep this in mind when inspecting

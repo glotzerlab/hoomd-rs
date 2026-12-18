@@ -82,10 +82,12 @@ use hoomd_utility::valid::PositiveReal;
 ///
 /// # Warning
 ///
-/// When there are harmonic forces in your interaction model,
+/// When there are strong harmonic forces in your interaction model
+/// (such as polymer bonds or Frenkel-Ladd tethers)
 /// `MartynaTuckermanTobiasKlein` will fail to sample the correct distribution;
 /// use [`Bussi`] or [`NoséHooverChain`] instead. `MartynaTuckermanTobiasKlein`
-/// even fails to thermostat properly in low density Lennard-Jones fluids.
+/// even fails to thermostat properly in low density Lennard-Jones fluids
+/// as confirmed by HOOMD-blue and *hoomd-rs* validation tests.
 ///
 /// # Example
 ///

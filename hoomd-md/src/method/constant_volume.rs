@@ -470,7 +470,7 @@ where
     /// 1. Momentum is integrated forward a half step.
     ///
     ///    ```math
-    ///    \vec{p}_i\left( t + \Delta t \right) = \vec{p}_i\left( t + \frac{\Delta t}{2} \right) + \vec{F}_i\left( t + \frac{\Delta t}{2} \right) \frac{\Delta t}{2}
+    ///    \vec{p}_i\left( t + \Delta t \right) = \vec{p}_i\left( t + \frac{\Delta t}{2} \right) + \vec{F}_i\left( t + \Delta \right) \frac{\Delta t}{2}
     ///    ```
     ///
     /// 2. The translational thermostat is integrated forward a half step and then momentum is rescaled accordingly.
@@ -480,7 +480,7 @@ where
     ///    ```
     ///
     ///    where the summation represents the total [translational kinetic energy](crate::compute::TranslationalKineticEnergy)
-    ///    of the selected bodies at the start of the step, and `translational_thermostat.integrate_half_step_two()` is the
+    ///    of the selected bodies after the momentum update, and `translational_thermostat.integrate_half_step_two()` is the
     ///    second half step method implemented by `TT`.
     #[inline]
     fn integrate_translation_half_step_two_with_filter<F: Fn(&Tagged<Body<B, S>>) -> bool>(
@@ -734,6 +734,7 @@ where
     ///    angular momentum. (See [`SymplecticIntegrateRotation`] for details.)
     ///
     /// [`SymplecticIntegrateRotation`]: crate::method::SymplecticIntegrateRotation
+    /// [rotational kinetic energy]: crate::compute::RotationalKineticEnergy
     #[inline]
     fn integrate_rotation_half_step_one_with_filter<F: Fn(&Tagged<Body<B, S>>) -> bool>(
         &mut self,
@@ -772,11 +773,9 @@ where
     ///    ```
     ///
     ///    where the summation represents the total [rotational kinetic energy]
-    ///    of the selected bodies at the start of the step, and
+    ///    of the selected bodies after the momentum update, and
     ///    `rotational_thermostat.integrate_half_step_two()` is the second half
     ///    step method implemented by `TR`.
-    ///
-    /// [rotational kinetic energy]: crate::compute::RotationalKineticEnergy
     #[inline]
     fn integrate_rotation_half_step_two_with_filter<F: Fn(&Tagged<Body<B, S>>) -> bool>(
         &mut self,
