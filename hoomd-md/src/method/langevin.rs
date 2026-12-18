@@ -67,6 +67,11 @@ use serde::{Deserialize, Serialize};
 ///
 /// for each component $` j `$  of the force vector and torque bivector.
 ///
+/// `Langevin` adds the drag and random forces/torques to the
+/// `net_force`/`net_torque` body properties. Keep this in mind when inspecting
+/// these quantities. If you switch from `Langevin` to another integration method,
+/// you should recompute the current net forces (and torques, when applicable).
+///
 /// ```
 /// use hoomd_md::method::Langevin;
 ///
