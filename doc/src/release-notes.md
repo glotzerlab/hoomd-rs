@@ -58,6 +58,7 @@
 * `[hoomd-md]`: `NoséHooverChain::energy` no longer counts the first element of the chain twice (#531).
 * `[hoomd-md]`: `ConstantVolume` now properly thermostats when applied to a subset of the bodies (#520).
 * `[hoomd-md]`: `Bussi` no longer panics when there is only one degree of freedom (#520).
+* `[hoomd-md]`: `ConstantVolume` no longer integrates thermostats when there are no rotational degrees of freedom. Previously, `MartynaTuckermanTobiasKlein` and `NoséHooverChain` produced `NaN` values (#520).
 * `[hoomd-spatial]`: Correct conversion from geodesic distances to Euclidean chord distances in `SphericalVecCell` (#487).
 
 ## 1.5.1 (2026-12-02)

@@ -543,6 +543,10 @@ pub(crate) fn integrate_rotation_half_step_one_with_filter<V, R, B, S, X, C, TR,
     let mut rng = microstate.counter().make_rng();
     let (kinetic_energy, degrees_of_freedom) =
         microstate.rotational_kinetic_energy_with_filter(&should_integrate_body);
+    if degrees_of_freedom == 0 {
+        microstate.increment_substep();
+        return;
+    }
     let rescaling_factor = rotational_thermostat.integrate_half_step_one(
         &mut rng,
         macrostate,
@@ -653,6 +657,10 @@ pub(crate) fn integrate_rotation_half_step_two_with_filter<V, R, B, S, X, C, TR,
 
     let (kinetic_energy, degrees_of_freedom) =
         microstate.rotational_kinetic_energy_with_filter(&should_integrate_body);
+    if degrees_of_freedom == 0 {
+        microstate.increment_substep();
+        return;
+    }
     let rescaling_factor = rotational_thermostat.integrate_half_step_two(
         &mut rng,
         macrostate,
@@ -798,7 +806,10 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{UpdateNetForceAndVirial, UpdateNetForceVirialAndTorque};
+    use crate::{
+        UpdateNetForceAndVirial, UpdateNetForceVirialAndTorque,
+        thermostat::{Bussi, MartynaTuckermanTobiasKlein, NoséHooverChain},
+    };
     use hoomd_interaction::{
         External, Rigid, Zero,
         external::{ConstantForce, ConstantTorque},
@@ -807,7 +818,9 @@ mod tests {
         Body,
         property::{DynamicOrientedPoint, DynamicPoint, Point},
     };
+    use hoomd_simulation::macrostate::Isothermal;
     use hoomd_vector::{Angle, Cartesian, Outer};
+    use rstest::rstest;
 
     use approxim::assert_relative_eq;
 
@@ -989,7 +1002,6 @@ mod tests {
 
         // Check the second half step
         method.integrate_rotation_half_step_two(&mut microstate, &macrostate);
-        // RotationalMotion::<Angle, _, _, _, _, _>::integrate_rotation_half_step_two(&mut method, &mut microstate, &macrostate);
         expected_angular_momentum += t_dir * t_mag * 0.5 * dt;
         assert_eq!(
             expected_angular_momentum,
@@ -1000,6 +1012,36 @@ mod tests {
             microstate.bodies()[0].item.properties.orientation.theta
         );
 
+        Ok(())
+    }
+
+    /// Rotational thermostats must not be integrated when there are no
+    /// rotational degrees of freedom.
+    #[rstest]
+    #[case::bussi(Bussi::default())]
+    #[case::mttk(MartynaTuckermanTobiasKlein::zero(0.5.try_into().expect("hardcoded value is positive")))]
+    #[case::nose_hoover_chain(NoséHooverChain::<3>::zero(0.5.try_into().expect("hardcoded value is positive")))]
+    fn rotational_thermostat_skips_zero_degrees_of_freedom<T>(
+        #[case] thermostat: T,
+    ) -> anyhow::Result<()>
+    where
+        T: Thermostat<Isothermal> + Clone + PartialEq + std::fmt::Debug,
+    {
+        let mut microstate = Microstate::builder()
+            .bodies([
+                oriented_dynamics_body_2d(1.0, 0.0),
+                oriented_dynamics_body_2d(1.0, 0.0),
+            ])
+            .try_build()?;
+        let mut method = ConstantVolume::builder(0.001)
+            .rotational_thermostat(thermostat.clone())
+            .build();
+        let macrostate = Isothermal { temperature: 1.0 };
+
+        method.integrate_translation_and_rotation(&mut microstate, &macrostate, &Rigid(Zero));
+
+        assert_eq!(*method.rotational_thermostat(), thermostat);
+        assert_eq!(microstate.substep(), 4);
         Ok(())
     }
 }
