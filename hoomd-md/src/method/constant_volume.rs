@@ -687,7 +687,7 @@ pub(crate) fn integrate_rotation_half_step_two_with_filter<V, R, B, S, X, C, TR,
     microstate.increment_substep();
 }
 
-impl<V, R, B, S, X, C, TT, TR, M> RotationalMotion<R, B, S, X, C, M> for ConstantVolume<TT, TR>
+impl<V, R, B, S, X, C, TT, TR, M> RotationalMotion<B, S, X, C, M> for ConstantVolume<TT, TR>
 where
     V: Wedge + Copy,
     R: SymplecticIntegrateRotation<NetTorque = V::Bivector> + Clone,

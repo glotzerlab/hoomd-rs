@@ -409,7 +409,7 @@ where
     }
 }
 
-impl<V, R, B, S, X, C, M> RotationalMotion<R, B, S, X, C, M> for Brownian
+impl<V, R, B, S, X, C, M> RotationalMotion<B, S, X, C, M> for Brownian
 where
     V: Wedge + Copy,
     R: BrownianIntegrateRotation<NetTorque = V::Bivector> + Clone,

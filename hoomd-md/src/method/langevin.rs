@@ -442,7 +442,7 @@ where
     }
 }
 
-impl<V, R, B, S, X, C, M> RotationalMotion<R, B, S, X, C, M> for Langevin
+impl<V, R, B, S, X, C, M> RotationalMotion<B, S, X, C, M> for Langevin
 where
     V: Wedge + Copy,
     R: SymplecticIntegrateRotation<NetTorque = V::Bivector>

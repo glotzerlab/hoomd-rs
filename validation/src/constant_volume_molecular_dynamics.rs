@@ -10,10 +10,7 @@ use hoomd_md::{
     method::{ConstantVolume, Langevin},
     thermostat::{Bussi, NoThermostat, NoséHooverChain},
 };
-use hoomd_microstate::{
-    Microstate,
-    property::{Orientation, Position},
-};
+use hoomd_microstate::{Microstate, property::Position};
 use hoomd_simulation::{Simulation, macrostate::IsothermalIsobaric};
 use hoomd_spatial::IndexFromPosition;
 use serde::{Deserialize, Serialize};
@@ -160,9 +157,8 @@ impl<I, B, S, X, C, H, V> Simulation for ConstantVolumeMolecularDynamics<I, B, S
 where
     S: Copy + Position<Position = V>,
     X: IndexFromPosition<V>,
-    B: Orientation,
     I: TranslationalMotion<B, S, X, C, IsothermalIsobaric>
-        + RotationalMotion<B::Rotation, B, S, X, C, IsothermalIsobaric>,
+        + RotationalMotion<B, S, X, C, IsothermalIsobaric>,
     Microstate<B, S, X, C>:
         UpdateNetForceAndVirial<Rigid<H>> + UpdateNetForceVirialAndTorque<Rigid<H>>,
 {
