@@ -39,4 +39,3 @@ assert2.workspace = true
 rstest.workspace = true
 
 hoomd-derive.workspace = true
-hoomd-geometry.workspace = true
