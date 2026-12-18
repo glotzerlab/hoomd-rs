@@ -25,7 +25,7 @@ use hoomd_utility::valid::PositiveReal;
 /// evolution such that its physical degrees of freedom sample a constant
 /// temperature ensemble.
 ///
-/// The dynamics of the new degree of freedom are tuned through the time
+/// The dynamics of the new degrees of freedom are tuned through the time
 /// constant `tau` ($` \tau `$), which controls how quickly the kinetic energy
 /// is driven toward equilibrium. Values that are too low can cause abrupt
 /// fluctuations in the kinetic temperature, while values that are too high can
@@ -52,7 +52,6 @@ use hoomd_utility::valid::PositiveReal;
 /// [Hoover 1985]: https://doi.org/10.1103/PhysRevA.31.1695
 /// [Martyna et al. 1992]: https://doi.org/10.1063/1.463940
 /// [Tuckerman et al. 2006]: https://doi.org/10.1088/0305-4470/39/19/S18
-///
 #[serde_as]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct NoséHooverChain<const N: usize> {
