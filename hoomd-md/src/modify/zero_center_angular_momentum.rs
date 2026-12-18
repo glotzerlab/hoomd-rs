@@ -25,9 +25,6 @@ pub trait ZeroCenterRotation {
     /// Type that represents the system's angular momentum about its center of mass.
     type AngularMomentum;
 
-    /// Type that represents the system's moment of inertia.
-    type MomentOfInertia;
-
     /// Type that represents the system's full (non-diagonalized) moment of inertia.
     type FullMomentOfInertia;
 
@@ -38,9 +35,13 @@ pub trait ZeroCenterRotation {
     ) -> Self::FullMomentOfInertia;
 
     /// Calculate the system's angular velocity.
+    ///
+    /// Principal moments of inertia less than or equal to `tolerance` are
+    /// treated as zero, and the angular velocity about those axes is zero.
     fn system_center_angular_velocity(
         center_angular_momentum: &Self::AngularMomentum,
         center_moment_of_inertia: &Self::FullMomentOfInertia,
+        tolerance: f64,
     ) -> Self::AngularMomentum;
 
     /// Calculate the correction term for a body's momentum.
@@ -57,7 +58,6 @@ pub trait ZeroCenterRotation {
 /// Rotational motion negation for systems in 2-dimensional cartesian space.
 impl ZeroCenterRotation for Cartesian<2> {
     type AngularMomentum = f64;
-    type MomentOfInertia = f64;
     type FullMomentOfInertia = f64;
 
     /// Calculate the contribution of a body to the system's moment of inertia.
@@ -85,12 +85,15 @@ impl ZeroCenterRotation for Cartesian<2> {
     /// ```math
     /// \omega_{sys} = L_{sys} / I_{sys}
     /// ```
+    ///
+    /// or 0 when $` I_{sys} `$ is less than or equal to `tolerance`.
     #[inline]
     fn system_center_angular_velocity(
         center_angular_momentum: &Self::AngularMomentum,
-        center_moment_of_inertia: &Self::MomentOfInertia,
+        center_moment_of_inertia: &Self::FullMomentOfInertia,
+        tolerance: f64,
     ) -> Self::AngularMomentum {
-        if *center_moment_of_inertia > 0.0 {
+        if *center_moment_of_inertia > tolerance {
             center_angular_momentum / center_moment_of_inertia
         } else {
             0.0
@@ -124,7 +127,6 @@ impl ZeroCenterRotation for Cartesian<2> {
 /// Rotational motion negation for systems in 3-dimensional cartesian space.
 impl ZeroCenterRotation for Cartesian<3> {
     type AngularMomentum = Cartesian<3>;
-    type MomentOfInertia = [f64; 3];
     type FullMomentOfInertia = Matrix<3, 3>;
 
     /// Calculate the contribution of a body to the system's moment of inertia.
@@ -169,27 +171,25 @@ impl ZeroCenterRotation for Cartesian<3> {
     /// ```
     ///
     /// where $` \mathbf{L}_{sys}^T `$ is the row-matrix form of the system's
-    /// angular momentum vector.
+    /// angular momentum vector. Singular values less than or equal to
+    /// `tolerance` are treated as zero: the corresponding entries of
+    /// $` \mathbf{\Sigma}^{-1} `$ are set to 0, so the system does not rotate
+    /// about those principal axes.
     ///
     /// [singular value decomposition]: https://en.wikipedia.org/wiki/Singular_value_decomposition
     #[inline]
     fn system_center_angular_velocity(
         center_angular_momentum: &Self::AngularMomentum,
         center_moment_of_inertia: &Self::FullMomentOfInertia,
+        tolerance: f64,
     ) -> Self::AngularMomentum {
         let (u, s, vt) = center_moment_of_inertia.svd();
 
-        // If the system does not rotate w. r. t. the principal axis (I_principal=0),
-        // set the omega component to 0 by setting the corresponding s^-1 to 0.
         let mut s_inv_dense = Matrix::<3, 3>::zeros();
-        if s[0] > 0.0 {
-            s_inv_dense.rows[0][0] = 1.0 / s[0];
-        }
-        if s[1] > 0.0 {
-            s_inv_dense.rows[1][1] = 1.0 / s[1];
-        }
-        if s[2] > 0.0 {
-            s_inv_dense.rows[2][2] = 1.0 / s[2];
+        for i in 0..3 {
+            if s[i] > tolerance {
+                s_inv_dense.rows[i][i] = 1.0 / s[i];
+            }
         }
 
         // omega = L * v * s^-1 * u^t (omega and L are row matrices)
@@ -229,6 +229,7 @@ impl<V, B, S, X, C> ZeroCenterAngularMomentum<B, S> for Microstate<B, S, X, C>
 where
     V: Default
         + Copy
+        + InnerProduct
         + Wedge
         + ZeroCenterRotation<AngularMomentum = V::Bivector>
         + std::ops::AddAssign
@@ -249,14 +250,30 @@ where
     /// momentum of the system about its center of mass, following a procedure that
     /// is bound to the type representing position and momentum through the trait
     /// [`ZeroCenterRotation`].
+    ///
+    /// Limited floating point precision makes the bodies' positions relative to
+    /// the center of mass inexact. Principal moments of inertia that are within
+    /// round-off of zero, such as those of a single body or of bodies on a line,
+    /// are treated as zero. The tolerance is
+    ///
+    /// ```math
+    /// 4 N \epsilon \sum_i m_i \left| \vec{r}_i \right|^2
+    /// ```
+    ///
+    /// where $` N `$ is the number of selected bodies and $` \epsilon `$ is the
+    /// machine epsilon.
     #[inline]
     fn zero_center_angular_momentum_with_filter<F: Fn(&Tagged<Body<B, S>>) -> bool>(
         &mut self,
         should_zero_body: F,
     ) {
-        // Calculate the system's total mass and center of mass
+        // Calculate the system's total mass and center of mass. The moment of
+        // inertia about the origin sets the scale of round-off error in
+        // positions relative to the center of mass.
         let mut center_of_mass = V::default();
         let mut total_mass = 0.0;
+        let mut moment_of_inertia_scale = 0.0;
+        let mut n_bodies = 0_u32;
 
         for body in self.bodies() {
             if !should_zero_body(body) {
@@ -268,8 +285,14 @@ where
 
             center_of_mass += *position * mass;
             total_mass += mass;
+            moment_of_inertia_scale += position.norm_squared() * mass;
+            n_bodies += 1;
+        }
+        if n_bodies == 0 {
+            return;
         }
         center_of_mass /= total_mass;
+        let tolerance = 4.0 * f64::from(n_bodies) * f64::EPSILON * moment_of_inertia_scale;
 
         // Calculate the system's overall moment of inertia and angular momentum
         let mut center_angular_momentum = <V as ZeroCenterRotation>::AngularMomentum::default();
@@ -298,6 +321,7 @@ where
         let center_angular_velocity = <V as ZeroCenterRotation>::system_center_angular_velocity(
             &center_angular_momentum,
             &center_moment_of_inertia,
+            tolerance,
         );
 
         // Using the system's overall angular velocity, modify each body's momentum
@@ -454,6 +478,21 @@ mod tests {
         Ok(())
     }
 
+    /// Round-off makes a single body's offset from the center of mass tiny
+    /// but not exactly zero. That must not be treated as rotation.
+    #[test]
+    fn single_body_with_round_off_is_unchanged_2d() -> anyhow::Result<()> {
+        let mut microstate = Microstate::builder()
+            .bodies([body_2d([0.1, 0.3], 0.7, [0.5, 1.0])])
+            .try_build()?;
+
+        microstate.zero_center_angular_momentum();
+
+        let momentum = microstate.bodies()[0].item.properties.momentum;
+        assert_relative_eq!(momentum, [0.5, 1.0].into());
+        Ok(())
+    }
+
     #[test]
     fn filter_selects_bodies() -> anyhow::Result<()> {
         let mut microstate = Microstate::builder()
@@ -528,6 +567,115 @@ mod tests {
             Cartesian::default(),
             epsilon = 1e-15
         );
+        Ok(())
+    }
+
+    /// Round-off makes a single body's offset from the center of mass tiny
+    /// but not exactly zero. That must not be treated as rotation.
+    #[test]
+    fn single_body_with_round_off_is_unchanged_3d() -> anyhow::Result<()> {
+        let momentum = Cartesian::from([0.5, 1.0, -0.3]);
+        let mut microstate = Microstate::builder().try_build()?;
+        microstate.add_body(create_point_body_3d([0.1, 0.3, 0.7].into(), 0.7, momentum))?;
+
+        microstate.zero_center_angular_momentum();
+
+        assert_relative_eq!(microstate.bodies()[0].item.properties.momentum, momentum);
+        Ok(())
+    }
+
+    /// Bodies on a line have no moment of inertia about that line. Zeroing the
+    /// angular momentum must remove the rotation perpendicular to the line,
+    /// conserve the total momentum, and leave motion along the line unchanged.
+    #[test]
+    fn collinear_bodies_3d() -> anyhow::Result<()> {
+        let axis = Cartesian::from([0.3, -0.7, 0.2]);
+        let offset = Cartesian::from([0.1, 0.3, 0.7]);
+        let bodies = [
+            (offset + axis * 0.3, 0.7, Cartesian::from([0.5, 1.0, -0.3])),
+            (offset - axis * 1.1, 1.3, Cartesian::from([-0.2, 0.4, 0.9])),
+            (offset + axis * 2.3, 0.4, Cartesian::from([0.1, -0.6, 0.2])),
+        ];
+
+        let mut microstate = Microstate::builder().try_build()?;
+        for (position, mass, momentum) in bodies {
+            microstate.add_body(create_point_body_3d(position, mass, momentum))?;
+        }
+
+        microstate.zero_center_angular_momentum();
+
+        let total_mass: f64 = bodies.iter().map(|(_, mass, _)| mass).sum();
+        let center = bodies
+            .iter()
+            .fold(Cartesian::default(), |sum, (position, mass, _)| {
+                sum + *position * *mass
+            })
+            / total_mass;
+        let mut angular_momentum = Cartesian::<3>::default();
+        let mut total_momentum = Cartesian::<3>::default();
+        let mut initial_momentum = Cartesian::<3>::default();
+        for (body, (position, _, momentum)) in microstate.bodies().iter().zip(bodies) {
+            let new_momentum = body.item.properties.momentum;
+            angular_momentum += (position - center).wedge(&new_momentum);
+            total_momentum += new_momentum;
+            initial_momentum += momentum;
+            assert_relative_eq!(
+                new_momentum.dot(&axis),
+                momentum.dot(&axis),
+                epsilon = 1e-14
+            );
+        }
+        assert_abs_diff_eq!(angular_momentum, Cartesian::default(), epsilon = 1e-14);
+        assert_abs_diff_eq!(total_momentum, initial_momentum, epsilon = 1e-14);
+        Ok(())
+    }
+
+    /// The round-off tolerance must not suppress real rotation of a small
+    /// group of bodies far from the origin.
+    #[test]
+    fn rotation_far_from_origin_is_removed_3d() -> anyhow::Result<()> {
+        let offset = Cartesian::from([1000.0, -800.0, 600.0]);
+        let bodies = [
+            (
+                offset + [0.5, 0.0, 0.0].into(),
+                1.0,
+                Cartesian::from([0.0, 1.0, 0.2]),
+            ),
+            (
+                offset + [-0.5, 0.2, 0.0].into(),
+                2.0,
+                Cartesian::from([0.3, -0.5, 0.0]),
+            ),
+            (
+                offset + [0.0, -0.4, 0.6].into(),
+                1.5,
+                Cartesian::from([-0.2, 0.1, 0.4]),
+            ),
+        ];
+
+        let mut microstate = Microstate::builder().try_build()?;
+        for (position, mass, momentum) in bodies {
+            microstate.add_body(create_point_body_3d(position, mass, momentum))?;
+        }
+
+        microstate.zero_center_angular_momentum();
+
+        let total_mass: f64 = bodies.iter().map(|(_, mass, _)| mass).sum();
+        let center = bodies
+            .iter()
+            .fold(Cartesian::default(), |sum, (position, mass, _)| {
+                sum + *position * *mass
+            })
+            / total_mass;
+        let angular_momentum =
+            microstate
+                .bodies()
+                .iter()
+                .fold(Cartesian::<3>::default(), |sum, body| {
+                    let properties = &body.item.properties;
+                    sum + (properties.position - center).wedge(&properties.momentum)
+                });
+        assert_abs_diff_eq!(angular_momentum, Cartesian::default(), epsilon = 1e-10);
         Ok(())
     }
 }
