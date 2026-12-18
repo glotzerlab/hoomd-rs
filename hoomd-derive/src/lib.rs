@@ -114,7 +114,7 @@ pub fn drag_derive(input: TokenStream) -> TokenStream {
 
 /// Automatically implement the `hoomd_microstate::property::Mass` trait.
 ///
-/// The derived implementation returns a reference to the structure's `mass`
+/// The derived implementation returns the value of the structure's `mass`
 /// field.
 ///
 /// Valid on structs with named fields.
