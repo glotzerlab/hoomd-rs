@@ -147,9 +147,10 @@ pub trait ZeroCenterMomentum<B, S> {
 
 /// Remove collective rotational motion about the system's center of mass.
 ///
-/// The momentum of each body is adjusted to zero out the overall angular
-/// momentum of the system about its center of mass (ignoring periodic boundary
-/// conditions).
+/// This operation adjusts the selected bodies' linear momenta to remove
+/// their orbital angular momentum about their common center of mass.
+/// It ignores periodic boundary conditions and leaves each body's intrinsic
+/// angular momentum unchanged.
 ///
 /// The procedure for removing collective rotational motion is bound directly to
 /// the type that represents position and momentum. (For details on existing
@@ -196,13 +197,13 @@ pub trait ZeroCenterMomentum<B, S> {
 /// # }
 /// ```
 pub trait ZeroCenterAngularMomentum<B, S> {
-    /// Adjust each body's momentum to zero the system's overall angular momentum about the center of mass.
+    /// Remove orbital angular momentum about the system's center of mass.
     #[inline]
     fn zero_center_angular_momentum(&mut self) {
         self.zero_center_angular_momentum_with_filter(|_| true);
     }
 
-    /// Adjust each selected body's momentum to zero the system's overall angular momentum about the center of mass.
+    /// Remove the selected bodies' orbital angular momentum about their center of mass.
     fn zero_center_angular_momentum_with_filter<F: Fn(&Tagged<Body<B, S>>) -> bool>(
         &mut self,
         should_zero_body: F,

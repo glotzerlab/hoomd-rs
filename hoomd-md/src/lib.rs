@@ -22,15 +22,14 @@
 //!
 //! # Required body and site properties
 //!
-//! **Translational motion** is implemented only for bodies with scalar [`Mass`]
-//! and vector [`Position`], [`Momentum`], [`NetForce`], and [`NetVirial`].
-//! (Some integration methods also require [`Drag`]) The vector properties must
-//! all be embedded in the same [`InnerProduct`] vector space. (Some integration
-//! methods further require that the vector space be [`Cartesian`].) The body
-//! properties type must additionally implement [`Transform`] on the site
-//! properties type and the site properties type must implement [`Default`]).
+//! **Translational motion** requires a scalar [`Mass`] and vectors
+//! [`Position`], [`Momentum`], and [`NetForce`] in the same [`InnerProduct`]
+//! vector space. [`Langevin`] and [`Brownian`] also require [`Drag`] and
+//! [`Cartesian`] vectors. The body properties type must implement [`Transform`]
+//! on the site properties type. The full-step methods also require a
+//! [`NetVirial`] tensor to store the virial computed during the force update.
 //!
-//! For systems in cartesian space with only translational degrees of freedom,
+//! For systems in Cartesian space with only translational degrees of freedom,
 //! most users will use [`DynamicPoint<Cartesian<N>>`] for their body
 //! properties. Types representing custom body properties can also be used,
 //! provided that they implement the required traits. A macro is provided for
@@ -49,12 +48,12 @@
 //!
 //! **Rotational motion** is implemented for bodies with [`Position`],
 //! [`Orientation`], [`MomentOfInertia`], [`AngularMomentum`], and
-//! [`NetTorque`]. (Some integration methods also require [`RotationalDrag`]).
+//! [`NetTorque`]. [`Langevin`] and [`Brownian`] also require [`RotationalDrag`].
 //! These properties are subject to the following restrictions:
 //!
-//! - the [`Position`] type must be embedded in [`Wedge`] vector space
+//! - the [`Position`] type must be embedded in a vector space that implements [`Wedge`]
 //! - the [`Orientation`] type must
-//!   - implement the relevant integration trait---see
+//!   - implement the relevant integration trait—see
 //!     [Extending the integration schemes]
 //!   - implement [`RotationalMotionTypes`] to define associated types for
 //!     [`MomentOfInertia`], [`AngularMomentum`], and [`RotationalDrag`]
@@ -72,7 +71,7 @@
 //! [`RotationalDrag`]: hoomd_microstate::property::RotationalDrag
 //! [`RotationalMotionTypes`]: hoomd_microstate::property::RotationalMotionTypes
 //!
-//! For systems in cartesian space with translational and rotational degrees of
+//! For systems in Cartesian space with translational and rotational degrees of
 //! freedom, most users will use [`DynamicOrientedPoint`] for their body
 //! properties. Types representing custom body properties can also be used,
 //! provided that they implement the required traits. A macro is provided for
@@ -80,13 +79,10 @@
 //!
 //! [`DynamicOrientedPoint`]: hoomd_microstate::property::DynamicOrientedPoint
 //!
-//! **Site properties** are subject to fewer restrictions. Translational and
-//! rotational motion are implemented for any site with [`Position`] embedded in
-//! the same vector space as its body. Most simulation models need only
-//! [`Point<Cartesian<N>>`] or [`OrientedPoint`], but custom site properties
-//! types may also be used, provided that the type implements [`Position`].
-//! The choice for site properties is driven by the interaction model, not
-//! the integration method.
+//! **Site properties** must implement [`Default`] and [`Position`] in the
+//! same vector space as the body. Most simulation models need only
+//! [`Point<Cartesian<N>>`] or [`OrientedPoint`]. Use a custom site properties
+//! type when the interaction model requires additional properties.
 //!
 //! [`Point<Cartesian<N>>`]: hoomd_microstate::property::Point
 //! [`OrientedPoint`]: hoomd_microstate::property::OrientedPoint
@@ -213,11 +209,9 @@
 //! interoperate with [`Rigid`], see [`hoomd_interaction`].
 //!
 //!
-//! **A multi-interaction model** can be constructed by creating a new custom
-//! type that is adjacent to the newtypes that implement the `NetSiteForce...`
-//! traits, wrapping it around any number of those newtypes, and using the
-//! derive macro for the necessary `NetSiteForce...` trait. The custom type may
-//! be a named struct or a tuple struct.
+//! **A multi-interaction model** sums the contributions from several
+//! interactions. Store each interaction in a field of a named struct or tuple
+//! struct and derive the `NetSiteForce...` trait that the fields implement.
 //!
 //! ```
 //! # use hoomd_interaction::{External, NetSiteForceAndVirial, PairwiseCutoff, Rigid,
@@ -241,14 +235,13 @@
 //! ));
 //! ```
 //!
-//! **A site-specific interaction model** can be constructed by creating a new
-//! site properties type to distinguish between sites and a new interaction type
-//! that is adjacent to types that implement the `SiteForce...` or
-//! `SitePairForce...` traits. Wrap the new interaction type around any number
-//! of the types it is adjacent to, and then implement the `SiteForce..` or
-//! `SitePairForce...` trait that they have in common. If you are wrapping types
-//! with `SitePairForce...`, you must additionally re-implement
-//! [`MaximumInteractionRange`].
+//! **A site-specific interaction model** selects an interaction based on
+//! site properties. Define a site properties type that distinguishes the
+//! different kinds of sites. Store the interactions in a struct and implement
+//! their common `SiteForce...` or `SitePairForce...` trait on that struct.
+//! Choose the interaction to evaluate based on the site or pair of sites.
+//! For [`PairwiseCutoff`], also implement [`MaximumInteractionRange`] to return
+//! the largest range of any of the interactions.
 //!
 //! [`MaximumInteractionRange`]: hoomd_interaction::MaximumInteractionRange
 //!
@@ -336,26 +329,24 @@
 //! quantities, rather than their instantaneous values. In Rust terms, the
 //! macrostate *owns* these set points, which are *borrowed* by various other
 //! objects that operate on the microstate. For example, the [`Isothermal`]
-//! macrostate type owns a temperature set point. During integration that
-//! set point is borrowed by the thermostat, which rescales quantities in the
-//! microstate to achieve sample the ensemble at that set point.
+//! macrostate type owns a temperature set point. The instantaneous kinetic
+//! temperature fluctuates as the system samples the canonical ensemble.
 //!
-//! Currently, `hoomd-md` only provides integration methods that sample NVE and
-//! NVT ensembles. Therefore, the only relevant macrostate types are `()` (which
-//! stores no set points) or [`Isothermal`] (which stores a temperature set
-//! point).
+//! Use `()` for the microcanonical (NVE) ensemble and [`Isothermal`] for the
+//! canonical (NVT) ensemble. You can also supply a custom macrostate that
+//! implements the traits required by your integration method and thermostat.
 //!
 //! [`Isothermal`]: hoomd_simulation::macrostate::Isothermal
 //!
 //! # The thermostat
 //!
-//! To sample a constant temperature ensemble with [`ConstantVolume]`, the
-//! user must provide a thermostat, which rescales velocities to correctly
-//! sample the constant temperature ensemble at the [set point] during the
-//! integration scheme. `hoomd-md` provides implementations of many
-//! momentum-rescaling thermostats, which can be found in the [`thermostat`]
-//! module. Use [`NoThermostat`] to prevent momentum-rescaling, which samples
-//! constant energy ensembles.
+//! To sample the canonical ensemble with [`ConstantVolume`], choose a
+//! thermostat from the [`thermostat`] module. It rescales momenta using the
+//! temperature [set point] from the macrostate. Use [`NoThermostat`] with
+//! [`ConstantVolume`] to sample the microcanonical ensemble.
+//!
+//! [`Langevin`] and [`Brownian`] use the temperature set point directly and
+//! require no separate thermostat.
 //!
 //! [set point]: crate#the-macrostate
 //! [`NoThermostat`]: thermostat::NoThermostat
@@ -363,9 +354,9 @@
 //! # Prepare the microstate
 //!
 //! Use [`modify::ThermalizeMomentum`] and [`modify::ThermalizeAngularMomentum`] to set body
-//! momenta to match a thermal distribution. Then use [`modify::ZeroCenterMomentum`] and
-//! [`modify::ZeroCenterAngularMomentum`] to remove effective motion of the system's
-//! center of mass.
+//! momenta to match a thermal distribution. Use [`modify::ZeroCenterMomentum`]
+//! to remove center-of-mass motion and [`modify::ZeroCenterAngularMomentum`]
+//! to remove collective rotation about the center of mass.
 //!
 //! These traits are implemented directly on [`Microstate`], so their methods
 //! are called on the microstate object itself, e.g.
@@ -383,7 +374,7 @@
 //! degrees of freedom in the microstate. The implementations of these traits on
 //! the integration method types are where those methods' integration schemes
 //! are encoded. Translational and rotational integration are encoded
-//! differently---see [Extending the integration schemes].
+//! differently—see [Extending the integration schemes].
 //!
 //! [Extending the integration schemes]: crate#extending-the-integration-schemes
 //!
@@ -409,7 +400,10 @@
 //! [`integrate_translation`] or [`integrate_translation_and_rotation`] to
 //! evolve all bodies in the microstate forward one time step. See the trait
 //! documentation for details on how to pin some bodies in place and apply
-//! different integration methods to different bodies.
+//! different integration methods to different bodies. After completing a full
+//! step for all bodies, call [`Microstate::increment_step`] once.
+//!
+//! [`Microstate::increment_step`]: hoomd_microstate::Microstate::increment_step
 //!
 //! [`integrate_translation`]: TranslationalMotion::integrate_translation
 //! [`integrate_translation_and_rotation`]: RotationalMotion::integrate_translation_and_rotation
@@ -443,13 +437,11 @@
 //! or [`Cartesian`] vector space (in the case of [`Langevin`] and
 //! [`Brownian`]).
 //!
-//! To extend a specific method's translational integration scheme to a new
-//! spatial representation, Rust's trait implementation rules require you to
-//! create a custom body properties type embedded in your space, and then
-//! implement [`TranslationalMotion`] for your chosen integration method type,
-//! (if it is not already implemented) substituting your custom body properties
-//! type for the type parameter `B`. The exact steps you must follow depend on
-//! the properties of your space.
+//! First check whether the existing [`TranslationalMotion`] implementation
+//! applies to your types. If your spatial representation requires a different
+//! integration scheme, define a local body properties type and implement
+//! [`TranslationalMotion`] for your chosen integration method with that type
+//! as the parameter `B`.
 //!
 //! If your space is a vector space with a mathematically defined outer product,
 //! your body properties type definition can use a convenience macro to
@@ -470,7 +462,7 @@
 //!      `derive_dynamic_oriented_point` along with your orientation type. See
 //!      the macro documentation for additional restrictions on the orientation
 //!      type.
-//! 5. Implement [`TranslationalMotion`] as described above.
+//! 5. Implement [`TranslationalMotion`] if needed, as described above.
 //!
 //! [`Vector`]: hoomd_vector::Vector
 //! [`Outer`]: hoomd_vector::Outer
@@ -484,14 +476,16 @@
 //! 2. Create a struct representing your body properties, using the types
 //!    defined in step 1.
 //! 3. Implement the required traits on your custom body property type.
-//! 4. Implement [`TranslationalMotion`] as described above.
+//! 4. Implement [`TranslationalMotion`] if needed, as described above.
 //!
 //! **For rotational integration**, the given implementations are suitable only
-//! for 2D and 3D cartesian space. To extend a specific method's rotational
+//! for 2D and 3D Cartesian space. To extend a specific method's rotational
 //! integration scheme to a new spatial representation, you must follow the same
 //! process as for translational integration, but with several additional steps.
 //!
-//! 1. You must implement [`BodyRotationalKineticEnergy`] on your orientation type.
+//! 1. Implement [`RotationalMotionTypes`] on your orientation type.
+//!    For [`ConstantVolume`] and [`Langevin`], also implement
+//!    [`BodyRotationalKineticEnergy`].
 //! 2. You must implement additional required properties on your body properties
 //!    type: [`Orientation`], [`AngularMomentum`], [`MomentOfInertia`],
 //!    [`NetTorque`], and depending on the method, [`RotationalDrag`]. The types
@@ -523,14 +517,14 @@ pub mod modify;
 mod update_net_force;
 pub use update_net_force::{UpdateNetForceAndVirial, UpdateNetForceVirialAndTorque};
 
-/// Scale momenta to hold the system at constant temperature.
+/// Scale momenta to sample the canonical ensemble.
 ///
 /// Momentum scaling algorithms are implemented for the various types in the
 /// [`thermostat`] module.
 ///
 /// Any thermostat can be used with any integration method that accepts one. For
-/// example, construct [`ConstantVolume`] with a translational---and if
-/// relevant, rotational---thermostat to sample trajectories from the canonical
+/// example, construct [`ConstantVolume`] with a translational—and if
+/// relevant, rotational—thermostat to sample trajectories from the canonical
 /// (NVT) ensemble.
 ///
 /// [`ConstantVolume`]: crate::method::ConstantVolume
@@ -564,6 +558,9 @@ pub trait Thermostat<M> {
 ///
 /// [`TranslationalMotion`] integrates the [`Position`] and [`Momentum`] degrees of
 /// freedom for selected bodies.
+///
+/// Call [`Microstate::increment_step`](hoomd_microstate::Microstate::increment_step)
+/// once after all integration methods have completed the full step.
 ///
 /// To integrate the whole system forward one step, call [`integrate_translation`]:
 /// ```
@@ -625,7 +622,7 @@ pub trait Thermostat<M> {
 /// # let mut integration_method = ConstantVolume::builder(0.001).build();
 /// # let interaction_model = Rigid(Zero);
 /// # let macrostate = ();
-/// integration_method.integrate_translation_with_filter(&mut microstate, &interaction_model, &macrostate, |b| b.tag < 2);
+/// integration_method.integrate_translation_with_filter(&mut microstate, &interaction_model, &macrostate, |b| b.tag < 1);
 /// microstate.increment_step();
 /// # Ok(())
 /// # }
@@ -634,7 +631,7 @@ pub trait Thermostat<M> {
 /// To integrate some bodies with one integration method and other bodies with another,
 /// call [`integrate_translation_half_step_one_with_filter`] for all methods, then call
 /// [`update_net_force_and_virial`], and finish with [`integrate_translation_half_step_two_with_filter`].
-/// The filters must select distinct subsets of bodies. The filters must also select
+/// The filters must select disjoint subsets of bodies. The filters must also select
 /// the same bodies in half step one and half step two.
 /// ```
 /// # use hoomd_microstate::{Body, Microstate, property::{DynamicPoint, Point}};
@@ -663,11 +660,11 @@ pub trait Thermostat<M> {
 /// # let mut integration_method_2 = ConstantVolume::builder(0.001).build();
 /// # let interaction_model = Rigid(Zero);
 /// # let macrostate = ();
-/// integration_method_1.integrate_translation_half_step_one_with_filter(&mut microstate, &macrostate, |b| b.tag < 2);
-/// integration_method_2.integrate_translation_half_step_one_with_filter(&mut microstate, &macrostate, |b| b.tag >= 2);
+/// integration_method_1.integrate_translation_half_step_one_with_filter(&mut microstate, &macrostate, |b| b.tag < 1);
+/// integration_method_2.integrate_translation_half_step_one_with_filter(&mut microstate, &macrostate, |b| b.tag >= 1);
 /// microstate.update_net_force_and_virial(&interaction_model);
-/// integration_method_1.integrate_translation_half_step_two_with_filter(&mut microstate, &macrostate, |b| b.tag < 2);
-/// integration_method_2.integrate_translation_half_step_two_with_filter(&mut microstate, &macrostate, |b| b.tag >= 2);
+/// integration_method_1.integrate_translation_half_step_two_with_filter(&mut microstate, &macrostate, |b| b.tag < 1);
+/// integration_method_2.integrate_translation_half_step_two_with_filter(&mut microstate, &macrostate, |b| b.tag >= 1);
 /// microstate.increment_step();
 /// # Ok(())
 /// # }
@@ -689,6 +686,8 @@ pub trait Thermostat<M> {
 /// [`Momentum`]: hoomd_microstate::property::Momentum
 pub trait TranslationalMotion<B, S, X, C, M> {
     /// Integrate all body positions forward a full step and the momenta forward a half step.
+    ///
+    /// [`Brownian`](crate::method::Brownian) draws new momenta instead.
     #[inline]
     fn integrate_translation_half_step_one(
         &mut self,
@@ -699,6 +698,8 @@ pub trait TranslationalMotion<B, S, X, C, M> {
     }
 
     /// Integrate selected body positions forward a full step and the momenta forward a half step.
+    ///
+    /// [`Brownian`](crate::method::Brownian) draws new momenta instead.
     fn integrate_translation_half_step_one_with_filter<F: Fn(&Tagged<Body<B, S>>) -> bool>(
         &mut self,
         microstate: &mut Microstate<B, S, X, C>,
@@ -707,6 +708,8 @@ pub trait TranslationalMotion<B, S, X, C, M> {
     );
 
     /// Integrate all body momenta forward a half step.
+    ///
+    /// [`Brownian`](crate::method::Brownian) does nothing in this half step.
     #[inline]
     fn integrate_translation_half_step_two(
         &mut self,
@@ -717,6 +720,8 @@ pub trait TranslationalMotion<B, S, X, C, M> {
     }
 
     /// Integrate selected body momenta forward a half step.
+    ///
+    /// [`Brownian`](crate::method::Brownian) does nothing in this half step.
     fn integrate_translation_half_step_two_with_filter<F: Fn(&Tagged<Body<B, S>>) -> bool>(
         &mut self,
         microstate: &mut Microstate<B, S, X, C>,
@@ -769,6 +774,9 @@ pub trait TranslationalMotion<B, S, X, C, M> {
 ///
 /// [`RotationalMotion`] integrates the [`Orientation`] and [`AngularMomentum`] degrees of
 /// freedom for selected bodies.
+///
+/// Call [`Microstate::increment_step`](hoomd_microstate::Microstate::increment_step)
+/// once after all integration methods have completed the full step.
 ///
 /// The generic type names are:
 /// * `B`: The [`Body::properties`](hoomd_microstate::Body) type.
@@ -840,7 +848,7 @@ pub trait TranslationalMotion<B, S, X, C, M> {
 /// # let mut integration_method = ConstantVolume::builder(0.001).build();
 /// # let interaction_model = Rigid(Zero);
 /// # let macrostate = ();
-/// integration_method.integrate_translation_and_rotation_with_filter(&mut microstate, &interaction_model, &macrostate, |b| b.tag < 2);
+/// integration_method.integrate_translation_and_rotation_with_filter(&mut microstate, &interaction_model, &macrostate, |b| b.tag < 1);
 /// microstate.increment_step();
 /// # Ok(())
 /// # }
@@ -849,15 +857,15 @@ pub trait TranslationalMotion<B, S, X, C, M> {
 /// To integrate some bodies with one integration method and other bodies with another,
 /// follow these steps:
 ///
-/// 1. call [`integrate_translation_half_step_one_with_filter`] for all methods
-/// 2. call [`integrate_rotation_half_step_one_with_filter`] for all methods
-/// 3. call [`update_net_force_virial_and_torque`],
-/// 4. call [`integrate_translation_half_step_two_with_filter`] for all methods.
-/// 5. call [`integrate_rotation_half_step_two_with_filter`] for all methods.
+/// 1. Call [`integrate_translation_half_step_one_with_filter`] for all methods.
+/// 2. Call [`integrate_rotation_half_step_one_with_filter`] for all methods.
+/// 3. Call [`update_net_force_virial_and_torque`].
+/// 4. Call [`integrate_translation_half_step_two_with_filter`] for all methods.
+/// 5. Call [`integrate_rotation_half_step_two_with_filter`] for all methods.
 ///
 /// [`update_net_force_virial_and_torque`]: crate::UpdateNetForceVirialAndTorque::update_net_force_virial_and_torque
 ///
-/// The filters must select distinct subsets of bodies. The filters must also select
+/// The filters must select disjoint subsets of bodies. The filters must also select
 /// the same bodies in half step one and half step two.
 ///
 /// ```
@@ -889,15 +897,15 @@ pub trait TranslationalMotion<B, S, X, C, M> {
 /// # let mut integration_method_2 = ConstantVolume::builder(0.001).build();
 /// # let interaction_model = Rigid(Zero);
 /// # let macrostate = ();
-/// integration_method_1.integrate_translation_half_step_one_with_filter(&mut microstate, &macrostate, |b| b.tag < 2);
-/// integration_method_1.integrate_rotation_half_step_one_with_filter(&mut microstate, &macrostate, |b| b.tag < 2);
-/// integration_method_2.integrate_translation_half_step_one_with_filter(&mut microstate, &macrostate, |b| b.tag >= 2);
-/// integration_method_2.integrate_rotation_half_step_one_with_filter(&mut microstate, &macrostate, |b| b.tag >= 2);
+/// integration_method_1.integrate_translation_half_step_one_with_filter(&mut microstate, &macrostate, |b| b.tag < 1);
+/// integration_method_2.integrate_translation_half_step_one_with_filter(&mut microstate, &macrostate, |b| b.tag >= 1);
+/// integration_method_1.integrate_rotation_half_step_one_with_filter(&mut microstate, &macrostate, |b| b.tag < 1);
+/// integration_method_2.integrate_rotation_half_step_one_with_filter(&mut microstate, &macrostate, |b| b.tag >= 1);
 /// microstate.update_net_force_virial_and_torque(&interaction_model);
-/// integration_method_1.integrate_translation_half_step_two_with_filter(&mut microstate, &macrostate, |b| b.tag < 2);
-/// integration_method_1.integrate_rotation_half_step_two_with_filter(&mut microstate, &macrostate, |b| b.tag < 2);
-/// integration_method_2.integrate_translation_half_step_two_with_filter(&mut microstate, &macrostate, |b| b.tag >= 2);
-/// integration_method_2.integrate_rotation_half_step_two_with_filter(&mut microstate, &macrostate, |b| b.tag >= 2);
+/// integration_method_1.integrate_translation_half_step_two_with_filter(&mut microstate, &macrostate, |b| b.tag < 1);
+/// integration_method_2.integrate_translation_half_step_two_with_filter(&mut microstate, &macrostate, |b| b.tag >= 1);
+/// integration_method_1.integrate_rotation_half_step_two_with_filter(&mut microstate, &macrostate, |b| b.tag < 1);
+/// integration_method_2.integrate_rotation_half_step_two_with_filter(&mut microstate, &macrostate, |b| b.tag >= 1);
 /// microstate.increment_step();
 /// # Ok(())
 /// # }
@@ -913,6 +921,8 @@ pub trait TranslationalMotion<B, S, X, C, M> {
 /// [`AngularMomentum`]: hoomd_microstate::property::AngularMomentum
 pub trait RotationalMotion<B, S, X, C, M> {
     /// Integrate all body orientations forward a full step and their angular momenta forward a half step.
+    ///
+    /// [`Brownian`](crate::method::Brownian) draws new angular momenta instead.
     #[inline]
     fn integrate_rotation_half_step_one(
         &mut self,
@@ -923,6 +933,8 @@ pub trait RotationalMotion<B, S, X, C, M> {
     }
 
     /// Integrate selected body orientations forward a full step and their angular momenta forward a half step.
+    ///
+    /// [`Brownian`](crate::method::Brownian) draws new angular momenta instead.
     fn integrate_rotation_half_step_one_with_filter<F: Fn(&Tagged<Body<B, S>>) -> bool>(
         &mut self,
         microstate: &mut Microstate<B, S, X, C>,
@@ -931,6 +943,8 @@ pub trait RotationalMotion<B, S, X, C, M> {
     );
 
     /// Integrate all body angular momenta forward a half step.
+    ///
+    /// [`Brownian`](crate::method::Brownian) does nothing in this half step.
     #[inline]
     fn integrate_rotation_half_step_two(
         &mut self,
@@ -941,6 +955,8 @@ pub trait RotationalMotion<B, S, X, C, M> {
     }
 
     /// Integrate selected body angular momenta forward a half step.
+    ///
+    /// [`Brownian`](crate::method::Brownian) does nothing in this half step.
     fn integrate_rotation_half_step_two_with_filter<F: Fn(&Tagged<Body<B, S>>) -> bool>(
         &mut self,
         microstate: &mut Microstate<B, S, X, C>,

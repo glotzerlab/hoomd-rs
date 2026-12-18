@@ -26,19 +26,19 @@ pub trait BodyRotationalKineticEnergy: RotationalMotionTypes {
     ) -> (f64, usize);
 }
 
-/// Compute rotational kinetic energy for a body in 2-dimensional cartesian space.
+/// Compute rotational kinetic energy for a body in 2-dimensional Cartesian space.
 impl BodyRotationalKineticEnergy for Angle {
     /// Return the contribution of a single body to the system's rotational kinetic energy (and degrees of freedom).
     ///
-    /// In 2-dimensional cartesian space, each body has either 0 rotational
+    /// In 2-dimensional Cartesian space, each body has either 0 rotational
     /// degrees of freedom (when $` I = 0 `$) or 1 (when $` I \ne 0 `$). The
     /// number of rotational degrees of freedom for one body is given by
     ///
     /// ```math
-    /// N_{rot} = \left| I \ne 0 \right|
+    /// N_{rot} = \left[ I \ne 0 \right]
     /// ```
     ///
-    /// where $` \left| \right| `$ is the [Iverson bracket].
+    /// where $` \left[ \right] `$ is the [Iverson bracket].
     ///
     /// [Iverson bracket]: https://en.wikipedia.org/wiki/Iverson_bracket
     ///
@@ -62,17 +62,17 @@ impl BodyRotationalKineticEnergy for Angle {
     }
 }
 
-/// Compute rotational kinetic energy for a body in 3-dimensional cartesian space.
+/// Compute rotational kinetic energy for a body in 3-dimensional Cartesian space.
 impl BodyRotationalKineticEnergy for Versor {
     /// Return the contribution of a single body to the system's rotational kinetic energy (and degrees of freedom).
     ///
-    /// In 3-dimensional cartesian space, each body has 0 to 3 rotational
+    /// In 3-dimensional Cartesian space, each body has 0 to 3 rotational
     /// degrees of freedom, depending on the number of non-zero components of
     /// the body's diagonalized moment of inertia. The number of
     /// rotational degrees of freedom is given by
     ///
     /// ```math
-    /// N_{rot} = \left| I_{xx} \ne 0 \right| + \left| I_{yy} \ne 0 \right| + \left| I_{zz} \ne 0 \right|
+    /// N_{rot} = \left[ I_{xx} \ne 0 \right] + \left[ I_{yy} \ne 0 \right] + \left[ I_{zz} \ne 0 \right]
     /// ```
     ///
     /// The body's rotational kinetic energy is given by

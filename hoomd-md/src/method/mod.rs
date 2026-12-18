@@ -56,7 +56,7 @@ pub trait SymplecticIntegrateRotation: RotationalMotionTypes {
     );
 }
 
-/// Symplectic rotational integration for bodies in 2-dimensional cartesian space.
+/// Symplectic rotational integration for bodies in 2-dimensional Cartesian space.
 impl SymplecticIntegrateRotation for Angle {
     type NetTorque = <Cartesian<2> as Wedge>::Bivector;
 
@@ -74,7 +74,7 @@ impl SymplecticIntegrateRotation for Angle {
     /// Integrate orientation forward a full step and angular momentum forward a half step.
     ///
     /// The first half step of the symplectic rotational integration procedure
-    /// in 2-dimensional cartesian space is given by the equations below, which
+    /// in 2-dimensional Cartesian space is given by the equations below, which
     /// are applied to each body *i*. Bodies which have
     /// `moment_of_inertia = 0.0` are skipped.
     ///
@@ -111,12 +111,12 @@ impl SymplecticIntegrateRotation for Angle {
     /// Integrate angular momentum forward a half step.
     ///
     /// The second half step of the symplectic integration procedure in
-    /// 2-dimensional cartesian space is given by the equation below, which is
+    /// 2-dimensional Cartesian space is given by the equation below, which is
     /// applied to each body *i*. Bodies which have `moment_of_inertia = 0.0`
     /// are skipped.
     ///
     /// ```math
-    /// L_i(t + \Delta t) = L_i\left( t + \frac{\Delta t}{2} \right) + \tau_i \left(t + \Delta \right) \frac{\Delta t}{2}
+    /// L_i(t + \Delta t) = L_i\left( t + \frac{\Delta t}{2} \right) + \tau_i \left(t + \Delta t \right) \frac{\Delta t}{2}
     /// ```
     #[inline]
     fn half_step_two(
@@ -135,7 +135,7 @@ impl SymplecticIntegrateRotation for Angle {
     }
 }
 
-/// Symplectic rotational integration for bodies in 3-dimensional cartesian space.
+/// Symplectic rotational integration for bodies in 3-dimensional Cartesian space.
 impl SymplecticIntegrateRotation for Versor {
     type NetTorque = <Cartesian<3> as Wedge>::Bivector;
 
@@ -155,7 +155,7 @@ impl SymplecticIntegrateRotation for Versor {
     /// Integrate orientation forward a full step and angular momentum forward a half step.
     ///
     /// The first half step of the symplectic rotational integration procedure
-    /// in 3-dimensional cartesian space is given by the equations below, which
+    /// in 3-dimensional Cartesian space is given by the equations below, which
     /// are applied to each body *i*. In each step, the marker $`'`$ is used
     /// when a variable's value changes during a step to distinguish the value
     /// before ( $`'`$ is present) from the value after ( $`'`$ is absent).
@@ -168,8 +168,9 @@ impl SymplecticIntegrateRotation for Versor {
     ///    body index *i* and time *t* are implicit on every variable unless
     ///    otherwise specified.
     ///
-    ///    1. Angular momentum and net torque (in the system frame) are converted
-    ///       to quaternions
+    ///    1. Rotate the system-frame net torque into the body frame using
+    ///       the inverse orientation and zero its components along inactive axes.
+    ///       Convert the body-frame angular momentum and torque to quaternions
     ///       $`\mathbf{p}`$ and $`\mathbf{f}`$, respectively:
     ///
     ///       ```math
@@ -202,9 +203,8 @@ impl SymplecticIntegrateRotation for Versor {
     ///
     ///     2. $`\mathbf{p}`$ and $`\mathbf{q}`$ are integrated forward using
     ///        the novel symplectic quaternion scheme (`NO_SQUISH`) algorithm,
-    ///        which ensures the integration is both symplectic and preserves
-    ///        orientation quaternion unity. There are several steps to this
-    ///        algorithm, whose equations are given below.
+    ///        which is symplectic and preserves the unit norm of the
+    ///        orientation quaternion. The algorithm proceeds as follows.
     ///
     ///        1. $`\mathbf{p}`$ is partially integrated forward a half step.
     ///
@@ -223,24 +223,24 @@ impl SymplecticIntegrateRotation for Versor {
     ///           \begin{align*}
     ///
     ///           \phi_3 &= \frac{1}{4 I_{33}} \mathrm{dot} \left( \mathbf{p}, P_3 \mathbf{q} \right) \\
-    ///           \mathbf{q} &= \cos{(\phi_3 \frac{\Delta t}{2})} \mathbf{q}^{'} +  \sin{(\phi_3 \frac{\Delta t}{2})} P_3 \mathbf{q}^{'} \nonumber \\
-    ///           \mathbf{p} &= \cos{(\phi_3 \frac{\Delta t}{2})} \mathbf{p}' +  \sin{(\phi_3 \frac{\Delta t}{2})} P_3 \mathbf{p}' \nonumber \\ \nonumber \\
+    ///           \mathbf{q} &= \cos{(\phi_3 \frac{\Delta t}{2})} \mathbf{q}^{'} +  \sin{(\phi_3 \frac{\Delta t}{2})} P_3 \mathbf{q}^{'} \\
+    ///           \mathbf{p} &= \cos{(\phi_3 \frac{\Delta t}{2})} \mathbf{p}' +  \sin{(\phi_3 \frac{\Delta t}{2})} P_3 \mathbf{p}' \\ \\
     ///
     ///           \phi_2 &= \frac{1}{4 I_{22}} \mathrm{dot} \left( \mathbf{p}, P_2 \mathbf{q} \right) \\
-    ///           \mathbf{q} &= \cos{(\phi_2 \frac{\Delta t}{2})} \mathbf{q}^{'} +  \sin{(\phi_2 \frac{\Delta t}{2})} P_2 \mathbf{q}^{'} \nonumber \\
-    ///           \mathbf{p} &= \cos{(\phi_2 \frac{\Delta t}{2})} \mathbf{p}' +  \sin{(\phi_2 \frac{\Delta t}{2})} P_2 \mathbf{p}' \nonumber \\ \nonumber \\
+    ///           \mathbf{q} &= \cos{(\phi_2 \frac{\Delta t}{2})} \mathbf{q}^{'} +  \sin{(\phi_2 \frac{\Delta t}{2})} P_2 \mathbf{q}^{'} \\
+    ///           \mathbf{p} &= \cos{(\phi_2 \frac{\Delta t}{2})} \mathbf{p}' +  \sin{(\phi_2 \frac{\Delta t}{2})} P_2 \mathbf{p}' \\ \\
     ///
     ///           \phi_1 &= \frac{1}{4 I_{11}} \mathrm{dot} \left( \mathbf{p}, P_1 \mathbf{q} \right) \\
-    ///           \mathbf{q} &= \cos{(\phi_1 \Delta t)} \mathbf{q}^{'} +  \sin{(\phi_1 \Delta t)} P_1 \mathbf{q}^{'} \nonumber \\
-    ///           \mathbf{p} &= \cos{(\phi_1 \Delta t)} \mathbf{p}' +  \sin{(\phi_1 \Delta t)} P_1 \mathbf{p}' \nonumber  \nonumber \\ \nonumber \\
+    ///           \mathbf{q} &= \cos{(\phi_1 \Delta t)} \mathbf{q}^{'} +  \sin{(\phi_1 \Delta t)} P_1 \mathbf{q}^{'} \\
+    ///           \mathbf{p} &= \cos{(\phi_1 \Delta t)} \mathbf{p}' +  \sin{(\phi_1 \Delta t)} P_1 \mathbf{p}' \\ \\
     ///
     ///           \phi_2 &= \frac{1}{4 I_{22}} \mathrm{dot} \left( \mathbf{p}, P_2 \mathbf{q} \right) \\
-    ///           \mathbf{q} &= \cos{(\phi_2 \frac{\Delta t}{2})} \mathbf{q}^{'} +  \sin{(\phi_2 \frac{\Delta t}{2})} P_2 \mathbf{q}^{'} \nonumber \\
-    ///           \mathbf{p} &= \cos{(\phi_2 \frac{\Delta t}{2})} \mathbf{p}' +  \sin{(\phi_2 \frac{\Delta t}{2})} P_2 \mathbf{p}' \nonumber  \nonumber \\ \nonumber \\
+    ///           \mathbf{q} &= \cos{(\phi_2 \frac{\Delta t}{2})} \mathbf{q}^{'} +  \sin{(\phi_2 \frac{\Delta t}{2})} P_2 \mathbf{q}^{'} \\
+    ///           \mathbf{p} &= \cos{(\phi_2 \frac{\Delta t}{2})} \mathbf{p}' +  \sin{(\phi_2 \frac{\Delta t}{2})} P_2 \mathbf{p}' \\ \\
     ///
     ///           \phi_3 &= \frac{1}{4 I_{33}} \mathrm{dot} \left( \mathbf{p}, P_3 \mathbf{q} \right) \\
-    ///           \mathbf{q} \left( t + \Delta t \right) &= \cos{(\phi_3 \frac{\Delta t}{2})} \mathbf{q}^{'} +  \sin{(\phi_3 \frac{\Delta t}{2})} P_3 \mathbf{q}^{'} \nonumber \\
-    ///           \mathbf{p} \left( t + \frac{\Delta t}{2} \right) &= \cos{(\phi_3 \frac{\Delta t}{2})} \mathbf{p}' +  \sin{(\phi_3 \frac{\Delta t}{2})} P_3 \mathbf{p}' \nonumber    \nonumber \\ \nonumber \\
+    ///           \mathbf{q} \left( t + \Delta t \right) &= \cos{(\phi_3 \frac{\Delta t}{2})} \mathbf{q}^{'} +  \sin{(\phi_3 \frac{\Delta t}{2})} P_3 \mathbf{q}^{'} \\
+    ///           \mathbf{p} \left( t + \frac{\Delta t}{2} \right) &= \cos{(\phi_3 \frac{\Delta t}{2})} \mathbf{p}' +  \sin{(\phi_3 \frac{\Delta t}{2})} P_3 \mathbf{p}' \\ \\
     ///
     ///           \end{align*}
     ///           ```
@@ -386,11 +386,12 @@ impl SymplecticIntegrateRotation for Versor {
     /// inertia component of zero are skipped.
     ///
     /// At the start of step two, angular momentum is at
-    /// $`t = \left( t + \frac{\Delta t}{2} \right)`$ while orientation and
-    /// torque are at $`t = \left( t + \Delta t \right)`$.
+    /// $`t + \frac{\Delta t}{2}`$ while orientation and
+    /// torque are at $`t + \Delta t`$.
     ///
-    /// 1. Angular momentum and net torque (in the system frame) are converted to
-    ///    quaternions
+    /// 1. Rotate the system-frame net torque into the body frame using
+    ///    the inverse orientation and zero its components along inactive axes.
+    ///    Convert the body-frame angular momentum and torque to quaternions
     ///    $`\mathbf{p}`$ and $`\mathbf{f}`$, respectively:
     ///
     ///    ```math

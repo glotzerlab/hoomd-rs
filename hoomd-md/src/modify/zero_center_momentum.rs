@@ -19,7 +19,7 @@ where
     X: PointUpdate<Cartesian<N>, SiteKey>,
     C: Wrap<B> + Wrap<S> + GenerateGhosts<S>,
 {
-    /// Remove collective translational motion from the system's center of mass embedded in cartesian space.
+    /// Remove collective translational motion from the system's center of mass embedded in Cartesian space.
     ///
     /// The center of mass velocity of the selected bodies is subtracted from
     /// the velocity of each selected body $`i`$:

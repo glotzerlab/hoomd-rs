@@ -50,7 +50,7 @@ pub struct Brownian {
 
 /// Integrate rotational degrees of freedom according to Brownian dynamics.
 ///
-/// This trait binds brownian rotational integration schemes to the types that
+/// This trait binds Brownian rotational integration schemes to the types that
 /// represent orientation and its associated quantities: angular momentum,
 /// moment of inertia, rotational drag, and net torque. Implement this trait on
 /// a type that represents body orientation to make a [`Microstate`] containing
@@ -78,16 +78,16 @@ pub trait BrownianIntegrateRotation: RotationalMotionTypes {
     );
 }
 
-/// Brownian rotational integration for bodies in 2-dimensional cartesian space.
+/// Brownian rotational integration for bodies in 2-dimensional Cartesian space.
 impl BrownianIntegrateRotation for Angle {
     type NetTorque = <Cartesian<2> as Wedge>::Bivector;
 
     /// Integrate orientation forward a full step and pick a new random angular momentum.
     ///
-    /// The brownian integration procedure in 2-dimensional cartesian space is
-    /// given by the equations below, which are applied to each body *i*. Bodies
-    /// which have `moment_of_inertia = 0.0` are skipped and their angular momentum
-    /// is set to 0 about that axis.
+    /// The Brownian integration procedure in 2-dimensional Cartesian space is
+    /// given by the equations below, which are applied to each body *i*. When
+    /// `moment_of_inertia = 0.0`, the orientation remains unchanged and the
+    /// angular momentum is set to zero.
     ///
     /// 1. Pick a new random torque. This random torque is zero-centered
     ///
@@ -168,13 +168,13 @@ impl BrownianIntegrateRotation for Angle {
     }
 }
 
-/// Brownian rotational integration for bodies in 3-dimensional cartesian space.
+/// Brownian rotational integration for bodies in 3-dimensional Cartesian space.
 impl BrownianIntegrateRotation for Versor {
     type NetTorque = <Cartesian<3> as Wedge>::Bivector;
 
     /// Integrate orientation forward a full step and pick a new random angular momentum.
     ///
-    /// The brownian integration procedure in 3-dimensional cartesian space is
+    /// The Brownian integration procedure in 3-dimensional Cartesian space is
     /// given by the equations below, which are applied to each body *i*.
     /// Rotational degrees of freedom with a moment of inertia component of zero
     /// are skipped and the angular momentum about that axis is set to 0.
@@ -205,8 +205,8 @@ impl BrownianIntegrateRotation for Versor {
     ///    \mathbf{q}_i(t + \Delta t) &= \mathbf{q}_i(t) + \frac{d \mathbf{q}_i}{dt} \cdot \Delta t \\
     ///    \end{align*}
     ///    ```
-    ///    The orientation is normalized before written to maintain numerical
-    ///    stability with limited floating point precision.
+    ///
+    ///    Normalize the resulting quaternion to unit length before storing it.
     ///
     /// 3. Pick a new random angular momentum. This random angular momentum is
     ///    zero-centered
@@ -300,7 +300,7 @@ where
 {
     /// Integrate position forward a full step and pick a new random momentum.
     ///
-    /// The brownian integration procedure in cartesian space is given by the
+    /// The Brownian integration procedure in Cartesian space is given by the
     /// equations below, which are applied to each body *i*.
     ///
     /// 1. Pick a new random force. This random force is zero-centered
@@ -402,7 +402,7 @@ where
         microstate.increment_substep();
     }
 
-    /// Do nothing. (There is no second step in brownian dynamics.)
+    /// Do nothing. (There is no second step in Brownian dynamics.)
     #[inline]
     fn integrate_translation_half_step_two_with_filter<F: Fn(&Tagged<Body<B, S>>) -> bool>(
         &mut self,
@@ -477,7 +477,7 @@ where
         microstate.increment_substep();
     }
 
-    /// Do nothing. (There is no second step in brownian dynamics.)
+    /// Do nothing. (There is no second step in Brownian dynamics.)
     #[inline]
     fn integrate_rotation_half_step_two_with_filter<F: Fn(&Tagged<Body<B, S>>) -> bool>(
         &mut self,
@@ -652,7 +652,7 @@ mod tests {
         assert_relative_eq!(angular_momentum, Cartesian::default(), epsilon = 1e-14);
     }
 
-    /// Ensure that simple 2D cartesian bodies move around.
+    /// Ensure that simple 2D Cartesian bodies move around.
     #[test]
     fn test_brownian_simple_bodies_move_cartesian2() -> anyhow::Result<()> {
         type BoxShape = Rectangle;
@@ -707,7 +707,7 @@ mod tests {
         Ok(())
     }
 
-    /// Ensure that custom 2D cartesian bodies move around.
+    /// Ensure that custom 2D Cartesian bodies move around.
     #[test]
     fn test_brownian_custom_bodies_move_cartesian2() -> anyhow::Result<()> {
         type BoxShape = Rectangle;
@@ -773,7 +773,7 @@ mod tests {
         Ok(())
     }
 
-    /// Ensure that simple 3D cartesian bodies move around.
+    /// Ensure that simple 3D Cartesian bodies move around.
     #[test]
     fn test_brownian_simple_bodies_move_cartesian3() -> anyhow::Result<()> {
         type BoxShape = Cuboid;
@@ -828,7 +828,7 @@ mod tests {
         Ok(())
     }
 
-    /// Ensure that custom 3D cartesian bodies move around.
+    /// Ensure that custom 3D Cartesian bodies move around.
     #[test]
     fn test_brownian_custom_bodies_move_cartesian3() -> anyhow::Result<()> {
         type BoxShape = Cuboid;

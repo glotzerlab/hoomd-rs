@@ -36,6 +36,8 @@ use hoomd_utility::valid::PositiveReal;
 /// scheme for a single degree of freedom, and [Martyna et al. 1992] for details
 /// on the procedure for a chain of ensembles.
 ///
+/// The chain length `N` must be at least 1.
+///
 /// # Example
 ///
 /// ```
@@ -80,8 +82,8 @@ impl<const N: usize> NoséHooverChain<N> {
     /// The resulting thermostat has all `eta` and `xi` values set to 0. This
     /// initial condition is likely to be very far from equilibrium, which will
     /// result in wild kinetic energy oscillations for the first hundred to
-    /// thousand time steps. Use [`thermalized`] to choose the initial position
-    /// and velocity from a thermal distribution.
+    /// thousand time steps. Use [`thermalized`] to draw the initial velocities
+    /// from a thermal distribution.
     ///
     /// [`thermalized`]: Self::thermalized
     ///
@@ -114,9 +116,11 @@ impl<const N: usize> NoséHooverChain<N> {
 
     /// Construct a new thermostat with a given time constant and an initial condition drawn from the thermal distribution.
     ///
-    /// The resulting thermostat has all `eta` values set to 0 and `xi` values
-    /// that are each randomly chosen from the thermal distribution encoded in a
-    /// macrostate's temperature set point.
+    /// All positions `eta` start at zero. The velocities `xi` are independent
+    /// normal samples with mean zero. The standard deviation is
+    /// $`1 / (\tau \sqrt{f})`$ for the first thermostat, where $`f`$ is
+    /// `degrees_of_freedom`, and $`1 / \tau`$ for the rest. The macrostate's
+    /// temperature determines the initial energy for these velocities.
     ///
     /// This method is generic over the integer `N`, which determines the number
     /// of ensembles in the chain. Use the [turbofish operator] (`::<>`) to
@@ -126,7 +130,7 @@ impl<const N: usize> NoséHooverChain<N> {
     ///
     /// # Panics
     ///
-    /// This method will panic when `degrees_of_freedom` is 0.
+    /// Panics when `N` or `degrees_of_freedom` is zero.
     ///
     /// # Example
     ///

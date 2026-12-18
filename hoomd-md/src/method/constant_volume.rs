@@ -470,7 +470,7 @@ where
     /// 1. Momentum is integrated forward a half step.
     ///
     ///    ```math
-    ///    \vec{p}_i\left( t + \Delta t \right) = \vec{p}_i\left( t + \frac{\Delta t}{2} \right) + \vec{F}_i\left( t + \Delta \right) \frac{\Delta t}{2}
+    ///    \vec{p}_i\left( t + \Delta t \right) = \vec{p}_i\left( t + \frac{\Delta t}{2} \right) + \vec{F}_i\left( t + \Delta t \right) \frac{\Delta t}{2}
     ///    ```
     ///
     /// 2. The translational thermostat is integrated forward a half step and then momentum is rescaled accordingly.
@@ -500,7 +500,7 @@ where
 }
 
 /// First half step of the symplectic volume-preserving integration scheme for
-/// rotational degrees of freedom in 3D Cartesian space.
+/// rotational degrees of freedom in 2D and 3D Cartesian space.
 ///
 /// Selected bodies' orientations are integrated forward a full step and
 /// angular momenta are integrated forward a half step.
@@ -508,8 +508,8 @@ where
 /// This function is defined outside of [`ConstantVolume`] because it
 /// is also used by [`Langevin`](crate::method::Langevin).
 ///
-/// Note: The actual algorithm is used in [`crate::method::SymplecticIntegrateRotation`]
-/// in order to provide separate implementations for 2D and 3D.
+/// [`crate::method::SymplecticIntegrateRotation`] provides separate
+/// implementations for 2D and 3D.
 pub(crate) fn integrate_rotation_half_step_one_with_filter<V, R, B, S, X, C, TR, M, F>(
     delta_t: f64,
     microstate: &mut Microstate<B, S, X, C>,
@@ -586,15 +586,15 @@ pub(crate) fn integrate_rotation_half_step_one_with_filter<V, R, B, S, X, C, TR,
 }
 
 /// Second half step of the symplectic volume-preserving integration scheme for
-/// rotational degrees of freedom in 3D Cartesian space.
+/// rotational degrees of freedom in 2D and 3D Cartesian space.
 ///
 /// Selected bodies' angular momenta are integrated forward a half step.
 ///
 /// This function is defined outside of [`ConstantVolume`] because it
 /// is also used by [`Langevin`](crate::method::Langevin).
 ///
-/// Note: The actual algorithm is used in [`crate::method::SymplecticIntegrateRotation`]
-/// in order to provide separate implementations for 2D and 3D.
+/// [`crate::method::SymplecticIntegrateRotation`] provides separate
+/// implementations for 2D and 3D.
 pub(crate) fn integrate_rotation_half_step_two_with_filter<V, R, B, S, X, C, TR, M, F>(
     delta_t: f64,
     microstate: &mut Microstate<B, S, X, C>,
@@ -722,7 +722,7 @@ where
     ///    L_i(t) = L'_i(t) \cdot \mathrm{rotational\_thermostat.integrate\_half\_step\_one}\left(\sum_{j \in \mathrm{selection}} K'_{rot,j}(t) \right)
     ///    ```
     ///
-    ///    where the summation represents the total [rotational kinetic energy]
+    ///    where the summation represents the total [rotational kinetic energy](crate::compute::RotationalKineticEnergy)
     ///    of the selected bodies at the start of the step, and
     ///    `rotational_thermostat.integrate_half_step_one()` is the first half
     ///    step method implemented by `TR`.
@@ -734,7 +734,6 @@ where
     ///    angular momentum. (See [`SymplecticIntegrateRotation`] for details.)
     ///
     /// [`SymplecticIntegrateRotation`]: crate::method::SymplecticIntegrateRotation
-    /// [rotational kinetic energy]: crate::compute::RotationalKineticEnergy
     #[inline]
     fn integrate_rotation_half_step_one_with_filter<F: Fn(&Tagged<Body<B, S>>) -> bool>(
         &mut self,
@@ -772,7 +771,7 @@ where
     ///    L_i(t + \Delta t) = L'_i(t + \Delta t) \cdot \mathrm{rotational\_thermostat.integrate\_half\_step\_two}\left(\sum_{j \in \mathrm{selection}}K'_{rot,j}(t + \Delta t) \right)
     ///    ```
     ///
-    ///    where the summation represents the total [rotational kinetic energy]
+    ///    where the summation represents the total [rotational kinetic energy](crate::compute::RotationalKineticEnergy)
     ///    of the selected bodies after the momentum update, and
     ///    `rotational_thermostat.integrate_half_step_two()` is the second half
     ///    step method implemented by `TR`.

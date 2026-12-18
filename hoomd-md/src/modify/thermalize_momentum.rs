@@ -22,7 +22,7 @@ where
     X: PointUpdate<Cartesian<N>, SiteKey>,
     C: Wrap<B> + Wrap<S> + GenerateGhosts<S>,
 {
-    /// Draw random momenta from a thermal distribution embedded in cartesian space.
+    /// Draw random momenta from a thermal distribution embedded in Cartesian space.
     ///
     /// In Cartesian space, each component of the momentum $` p_i `$ is
     /// normally distributed with mean 0 and variance $` \sigma^2 = m k T`$. The

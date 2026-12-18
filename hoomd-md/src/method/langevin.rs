@@ -67,8 +67,9 @@ use serde::{Deserialize, Serialize};
 ///
 /// for each component $` j `$  of the force vector and torque bivector.
 ///
-/// The torques shown here are computed in the diagonal body frame. The actual
-/// net torque stored on the body is transformed into the system frame.
+/// In 3D, apply rotational drag and draw independent random torque components
+/// along the body's principal axes of inertia. Rotate their sum into the
+/// system frame before adding it to the body's stored net torque.
 ///
 /// `Langevin` adds the drag and random forces/torques to the
 /// `net_force`/`net_torque` body properties. Keep this in mind when inspecting
@@ -142,12 +143,12 @@ pub struct Langevin {
     pub delta_t: f64,
 }
 
-/// Langevin forces in N-dimensional cartesian space.
+/// Langevin forces in N-dimensional Cartesian space.
 impl Langevin {
     /// Apply drag and random forces to selected bodies in the microstate.
     ///
     /// Drag forces are parameterized by `gamma` and oppose the direction of
-    /// motion. Random forces are uniform and have magnitudes that scale with
+    /// motion. Random force components are uniform and scale with
     /// drag and temperature.
     ///
     /// `apply_drag_and_random_forces` adds to the bodies' existing net forces.
@@ -215,8 +216,8 @@ pub trait DragAndRandomTorque: RotationalMotionTypes {
     /// Return the sum of the drag and random torques in the system frame.
     ///
     /// Drag torques are parameterized by `rotational_drag` and oppose the
-    /// direction of motion. Random torques are uniform and have magnitudes that
-    /// scale with drag and temperature. For details, see [`Langevin`].
+    /// direction of motion. Random torque components in the body frame
+    /// are uniform and scale with drag and temperature. For details, see [`Langevin`].
     fn drag_and_random_torque<R: Rng + ?Sized>(
         &self,
         rotational_drag: &Self::RotationalDrag,
@@ -316,13 +317,13 @@ impl DragAndRandomTorque for Versor {
     }
 }
 
-/// Langevin torques in 2 and 3-dimensional cartesian space.
+/// Langevin torques in 2 and 3-dimensional Cartesian space.
 impl Langevin {
     /// Apply drag and random torques to selected bodies in the microstate.
     ///
     /// Drag torques are parameterized by `rotational_drag` and oppose the
-    /// direction of motion. Random torques are uniform and have magnitudes that
-    /// scale with drag and temperature. For details, see [above](Langevin).
+    /// direction of motion. Random torque components in the body frame
+    /// are uniform and scale with drag and temperature. For details, see [`Langevin`].
     ///
     /// `apply_drag_and_random_torques` adds to the bodies' existing net
     /// torques. It seeds its random number generator from
@@ -687,7 +688,7 @@ mod tests {
         Ok(())
     }
 
-    /// Ensure that simple 2D cartesian bodies move around.
+    /// Ensure that simple 2D Cartesian bodies move around.
     #[test]
     fn test_langevin_simple_bodies_move_cartesian2() -> anyhow::Result<()> {
         type BoxShape = Rectangle;
@@ -742,7 +743,7 @@ mod tests {
         Ok(())
     }
 
-    /// Ensure that custom 2D cartesian bodies move around.
+    /// Ensure that custom 2D Cartesian bodies move around.
     #[test]
     fn test_langevin_custom_bodies_move_cartesian2() -> anyhow::Result<()> {
         type BoxShape = Rectangle;
@@ -808,7 +809,7 @@ mod tests {
         Ok(())
     }
 
-    /// Ensure that simple 3D cartesian bodies move around.
+    /// Ensure that simple 3D Cartesian bodies move around.
     #[test]
     fn test_langevin_simple_bodies_move_cartesian3() -> anyhow::Result<()> {
         type BoxShape = Cuboid;
@@ -863,7 +864,7 @@ mod tests {
         Ok(())
     }
 
-    /// Ensure that custom 3D cartesian bodies move around.
+    /// Ensure that custom 3D Cartesian bodies move around.
     #[test]
     fn test_langevin_custom_bodies_move_cartesian3() -> anyhow::Result<()> {
         type BoxShape = Cuboid;

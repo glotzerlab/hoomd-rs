@@ -45,6 +45,9 @@ use hoomd_simulation::macrostate::Temperature;
 ///
 /// [gamma distribution]: https://en.wikipedia.org/wiki/Gamma_distribution
 ///
+/// When $`N = 1`$, omit the gamma variate and use only $`n^2`$ in place
+/// of $`2g_{(N-1)/2} + n^2`$.
+///
 /// When $`\tau`$ is 0, the system is instantly thermalized and the above
 /// relation simplifies to
 ///

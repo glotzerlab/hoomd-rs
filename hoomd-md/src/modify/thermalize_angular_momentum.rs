@@ -31,7 +31,7 @@ pub trait ThermalizeRotation: RotationalMotionTypes {
     );
 }
 
-/// Rotational thermalization for bodies in 2-dimensional cartesian space.
+/// Rotational thermalization for bodies in 2-dimensional Cartesian space.
 impl ThermalizeRotation for Angle {
     /// Draw a new angular momentum from the thermal distribution.
     ///
@@ -63,7 +63,7 @@ impl ThermalizeRotation for Angle {
     }
 }
 
-/// Rotational thermalization for bodies in 3-dimensional cartesian space.
+/// Rotational thermalization for bodies in 3-dimensional Cartesian space.
 impl ThermalizeRotation for Versor {
     /// Draw a new angular momentum from the thermal distribution.
     ///
@@ -122,7 +122,7 @@ where
     /// canonical ensemble. This procedure is bound to the type representing
     /// orientation through the trait [`ThermalizeRotation`].
     ///
-    /// For example, in 3-dimensional cartesian space, where orientation is
+    /// For example, in 3-dimensional Cartesian space, where orientation is
     /// represented by a [`Versor`], each component of the angular momentum
     /// $` L_i `$ (aligned to the principal axes) is normally distributed with mean
     /// 0 and variance $` \sigma^2 = I_i k T`$. The probability distribution is then

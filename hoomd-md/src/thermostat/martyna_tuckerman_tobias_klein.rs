@@ -83,11 +83,11 @@ use hoomd_utility::valid::PositiveReal;
 /// # Warning
 ///
 /// When there are strong harmonic forces in your interaction model
-/// (such as polymer bonds or Frenkel-Ladd tethers)
-/// `MartynaTuckermanTobiasKlein` will fail to sample the correct distribution;
-/// use [`Bussi`] or [`NoséHooverChain`] instead. `MartynaTuckermanTobiasKlein`
-/// even fails to thermostat properly in low density Lennard-Jones fluids
-/// as confirmed by HOOMD-blue and *hoomd-rs* validation tests.
+/// (such as polymer bonds or Frenkel-Ladd tethers),
+/// `MartynaTuckermanTobiasKlein` can fail to sample the correct distribution.
+/// HOOMD-blue and *hoomd-rs* validation tests have also shown this behavior
+/// in low-density Lennard-Jones fluids. Use [`Bussi`] or [`NoséHooverChain`]
+/// instead.
 ///
 /// # Example
 ///
@@ -125,8 +125,8 @@ impl MartynaTuckermanTobiasKlein {
     /// The resulting thermostat has `eta = 0` and `xi = 0`. This initial
     /// condition is likely to be very far from equilibrium, which will result
     /// in wild kinetic energy oscillations for the first hundred to thousand
-    /// time steps. Use [`thermalized`] to choose the initial position and
-    /// velocity from a thermal distribution.
+    /// time steps. Use [`thermalized`] to draw the initial velocity
+    /// from a thermal distribution.
     ///
     /// [`thermalized`]: Self::thermalized
     ///
@@ -152,9 +152,10 @@ impl MartynaTuckermanTobiasKlein {
 
     /// Construct a new thermostat with a given time constant and an initial condition drawn from the thermal distribution.
     ///
-    /// The resulting thermostat has `eta = 0` and `xi` that is randomly chosen
-    /// from the thermal distribution encoded in a macrostate's temperature
-    /// set point.
+    /// The initial position `eta` is zero. The velocity `xi` is drawn from a
+    /// normal distribution with mean zero and standard deviation
+    /// $`1 / (\tau \sqrt{N})`$, where $`N`$ is `degrees_of_freedom`.
+    /// The macrostate's temperature determines the initial energy for this velocity.
     ///
     /// # Panics
     ///

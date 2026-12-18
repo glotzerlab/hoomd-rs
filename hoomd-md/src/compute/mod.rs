@@ -25,9 +25,9 @@ pub use rotational_kinetic_energy::BodyRotationalKineticEnergy;
 /// implement `TranslationalKineticEnergy` on a [`Microstate`] that uses your
 /// momentum type.
 ///
-/// This does *not* count the degrees of freedom that might be conserved
-/// depending on the MD integration method. Check
-/// [`Microstate::conserved_degrees_of_freedom`] when needed.
+/// The returned count includes all translational degrees of freedom of the
+/// selected bodies. Subtract [`Microstate::conserved_degrees_of_freedom`]
+/// when computing the kinetic temperature of the whole system.
 ///
 /// [`Microstate`]: hoomd_microstate::Microstate
 /// [`Microstate::conserved_degrees_of_freedom`]: hoomd_microstate::Microstate::conserved_degrees_of_freedom

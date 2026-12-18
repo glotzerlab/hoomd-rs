@@ -13,7 +13,7 @@ use hoomd_microstate::{
 use hoomd_spatial::PointUpdate;
 use hoomd_vector::{Cartesian, InnerProduct, Outer, Wedge};
 
-/// Negate the overall rotational motion of the system's center of mass.
+/// Remove collective rotation about the system's center of mass.
 ///
 /// This trait binds the center of mass rotational negation scheme to the type
 /// that represents position and momentum. Implement this trait on a type that
@@ -22,7 +22,7 @@ use hoomd_vector::{Cartesian, InnerProduct, Outer, Wedge};
 ///
 /// [`Microstate`]: hoomd_microstate::Microstate
 pub trait ZeroCenterRotation {
-    /// Type that represents the system's angular momentum about its center of mass.
+    /// Type that represents the system's orbital angular momentum about its center of mass.
     type AngularMomentum;
 
     /// Type that represents the system's full (non-diagonalized) moment of inertia.
@@ -47,7 +47,7 @@ pub trait ZeroCenterRotation {
     /// Calculate the correction term for a body's momentum.
     ///
     /// Cumulatively, once all bodies are corrected, the system's
-    /// angular momentum will be zero.
+    /// orbital angular momentum will be zero.
     fn body_momentum_correction(
         body_position_relative_to_center: &Self,
         center_angular_velocity: &Self::AngularMomentum,
@@ -55,7 +55,7 @@ pub trait ZeroCenterRotation {
     ) -> Self;
 }
 
-/// Rotational motion negation for systems in 2-dimensional cartesian space.
+/// Rotational motion negation for systems in 2-dimensional Cartesian space.
 impl ZeroCenterRotation for Cartesian<2> {
     type AngularMomentum = f64;
     type FullMomentOfInertia = f64;
@@ -103,7 +103,7 @@ impl ZeroCenterRotation for Cartesian<2> {
     /// Calculate the correction term for a body's momentum.
     ///
     /// Cumulatively, once all bodies are corrected, the system's
-    /// angular momentum will be zero.
+    /// orbital angular momentum will be zero.
     ///
     /// The correction term is given by
     ///
@@ -124,7 +124,7 @@ impl ZeroCenterRotation for Cartesian<2> {
     }
 }
 
-/// Rotational motion negation for systems in 3-dimensional cartesian space.
+/// Rotational motion negation for systems in 3-dimensional Cartesian space.
 impl ZeroCenterRotation for Cartesian<3> {
     type AngularMomentum = Cartesian<3>;
     type FullMomentOfInertia = Matrix<3, 3>;
@@ -205,7 +205,7 @@ impl ZeroCenterRotation for Cartesian<3> {
     /// Calculate the correction term for a body's momentum.
     ///
     /// Cumulatively, once all bodies are corrected, the system's
-    /// angular momentum will be zero.
+    /// orbital angular momentum will be zero.
     ///
     /// The correction term is given by
     ///
@@ -238,10 +238,9 @@ where
 {
     /// Remove collective rotational motion about the system's center of mass.
     ///
-    /// The momentum of each body is adjusted to zero out the overall angular
-    /// momentum of the system about its center of mass, following a procedure that
-    /// is bound to the type representing position and momentum through the trait
-    /// [`ZeroCenterRotation`].
+    /// [`ZeroCenterRotation`] determines the correction to each selected
+    /// body's linear momentum that removes the selected bodies' orbital
+    /// angular momentum about their common center of mass.
     ///
     /// Limited floating point precision makes the bodies' positions relative to
     /// the center of mass inexact. Principal moments of inertia that are within

@@ -1,7 +1,7 @@
 // Copyright (c) 2024-2026 The Regents of the University of Michigan.
 // Part of hoomd-rs, released under the BSD 3-Clause License.
 
-//! Define `UpdateNetForce`
+//! Define `UpdateNetForceAndVirial` and `UpdateNetForceVirialAndTorque`.
 
 use rayon::prelude::*;
 
@@ -12,12 +12,12 @@ use hoomd_microstate::{
 };
 use hoomd_vector::{Outer, Vector, Wedge};
 
-/// Compute the net force and virial given by an interaction model and apply it
+/// Compute the net force and virial given by an interaction model and apply them
 /// to each body in the microstate.
 ///
 /// Given an interaction model that implements [`NetBodyForceAndVirial`],
 /// [`UpdateNetForceAndVirial`] sets the [`NetForce`] and [`NetVirial`]
-/// properties of each body in the microstate to the one computed by the
+/// properties of each body in the microstate to the values computed by the
 /// interaction model.
 ///
 /// [`NetBodyForceAndVirial`]: hoomd_interaction::NetBodyForceAndVirial
