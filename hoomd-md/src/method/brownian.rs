@@ -152,7 +152,10 @@ impl BrownianIntegrateRotation for Angle {
         let t_rand = normal.sample(rng);
 
         // Update orientation using the net and random torques
-        assert!(*rotational_drag > 0.0, "rotational drag must be a positive real");
+        assert!(
+            *rotational_drag > 0.0,
+            "rotational drag must be a positive real"
+        );
         let dq_dt = (t_rand + net_torque) / rotational_drag;
         let current_theta = orientation.theta;
         let new_theta = current_theta + (dq_dt * delta_t);
@@ -256,7 +259,10 @@ impl BrownianIntegrateRotation for Versor {
             if moment_of_inertia[i] == 0.0 {
                 0.0
             } else {
-                assert!(rotational_drag[i] > 0.0, "rotational drag must be a positive real");
+                assert!(
+                    rotational_drag[i] > 0.0,
+                    "rotational drag must be a positive real"
+                );
                 (t_rand[i] + torque_body[i]) / rotational_drag[i]
             }
         }));
