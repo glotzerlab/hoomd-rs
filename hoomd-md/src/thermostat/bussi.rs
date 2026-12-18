@@ -54,6 +54,19 @@ use hoomd_simulation::macrostate::Temperature;
 ///
 /// `Bussi` rescales momenta only in the first integration half step.
 ///
+/// # Panics
+///
+/// `Bussi` rescales the existing momenta (or angular momenta), so it cannot
+/// heat degrees of freedom that have zero kinetic energy. The thermostat
+/// panics when the kinetic energy is zero and there is at least one degree of
+/// freedom to thermostat. Use [`ThermalizeMomentum`] and
+/// [`ThermalizeAngularMomentum`] to assign thermal momenta before integrating
+/// with `Bussi`. This is especially important for rotational thermostats:
+/// default body properties have zero angular momentum.
+///
+/// [`ThermalizeMomentum`]: crate::modify::ThermalizeMomentum
+/// [`ThermalizeAngularMomentum`]: crate::modify::ThermalizeAngularMomentum
+///
 /// # Example
 ///
 /// ```
@@ -111,6 +124,11 @@ where
     M: Temperature,
 {
     /// Accumulate the absorbed energy for this time step and return the rescaling factor.
+    ///
+    /// # Panics
+    ///
+    /// Panics when `kinetic_energy` is 0 and `degrees_of_freedom` is not 0.
+    /// See [`Bussi`] for details.
     #[inline]
     fn integrate_half_step_one<R: Rng + ?Sized>(
         &mut self,
@@ -128,7 +146,8 @@ where
 
         assert!(
             kinetic_energy != 0.0,
-            "The Bussi thermostat requires non-zero kinetic energy."
+            "The Bussi thermostat requires non-zero kinetic energy. Thermalize the momenta \
+             (or angular momenta) before integrating."
         );
 
         let time_decay_factor = if self.tau == 0.0 {
@@ -205,6 +224,28 @@ mod tests {
             kinetic_energy * alpha.powi(2),
             macrostate.temperature * normal.powi(2) / 2.0
         );
+    }
+
+    #[test]
+    fn zero_degrees_of_freedom_do_not_panic() {
+        let mut bussi = Bussi::new(0.0);
+        let macrostate = Isothermal { temperature: 1.0 };
+        let mut rng = StdRng::seed_from_u64(0);
+
+        let alpha = bussi.integrate_half_step_one(&mut rng, &macrostate, 0.01, 0.0, 0);
+
+        check!(alpha == 1.0);
+        check!(bussi.energy() == 0.0);
+    }
+
+    #[test]
+    #[should_panic(expected = "requires non-zero kinetic energy")]
+    fn zero_kinetic_energy_panics() {
+        let mut bussi = Bussi::new(0.0);
+        let macrostate = Isothermal { temperature: 1.0 };
+        let mut rng = StdRng::seed_from_u64(0);
+
+        bussi.integrate_half_step_one(&mut rng, &macrostate, 0.01, 0.0, 3);
     }
 
     #[test]
