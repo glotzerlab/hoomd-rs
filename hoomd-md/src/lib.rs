@@ -13,10 +13,10 @@
 //! `hoomd-md` provides building blocks that you can use to create molecular
 //! dynamics simulations. Start with a [`Microstate`] containing bodies and
 //! sites with the required properties. Build an interaction model using types
-//! from [`hoomd_interaction`] that implement the required traits. Finally,
-//! choose a macrostate using one of the types from [`hoomd_simulation`], as
-//! well as a suitable thermostat. With these building blocks, you are ready
-//! to use an integration method to evolve your microstate forward in time.
+//! from [`hoomd_interaction`] that implement the required traits. Choose a
+//! macrostate using one of the types from [`hoomd_simulation`]. Pass all these
+//! to the integration [`method`] of your choice to evolve the microstate
+//! forward in time.
 //!
 //! [`Microstate`]: hoomd_microstate::Microstate
 //!
@@ -54,7 +54,7 @@
 //!
 //! - the [`Position`] type must be embedded in [`Wedge`] vector space
 //! - the [`Orientation`] type must
-//!   - implement the relevant [integration trait]---see
+//!   - implement the relevant integration trait---see
 //!     [Extending the integration schemes]
 //!   - implement [`RotationalMotionTypes`] to define associated types for
 //!     [`MomentOfInertia`], [`AngularMomentum`], and [`RotationalDrag`]
@@ -82,11 +82,11 @@
 //!
 //! **Site properties** are subject to fewer restrictions. Translational and
 //! rotational motion are implemented for any site with [`Position`] embedded in
-//! the same vector space as its body. Most users will use
+//! the same vector space as its body. Most simulation models need only
 //! [`Point<Cartesian<N>>`] or [`OrientedPoint`], but custom site properties
-//! types may also be used, provided that the derive macro for [`Position`] is
-//! added above the type definition. The choice for site properties is driven by
-//! the interaction model, not the integration method.
+//! types may also be used, provided that the type implements [`Position`].
+//! The choice for site properties is driven by the interaction model, not
+//! the integration method.
 //!
 //! [`Point<Cartesian<N>>`]: hoomd_microstate::property::Point
 //! [`OrientedPoint`]: hoomd_microstate::property::OrientedPoint
@@ -117,19 +117,20 @@
 //! let model = Rigid(Zero);
 //! ```
 //!
-//! [`Rigid`] is a newtype, meaning that it is designed to be wrapped around
-//! another type to build on its functionality. To sum the net forces,
-//! virials, and torques on individual sites, [`Rigid`] needs to be able to
-//! get those net quantities for each site; this means that it must be
-//! wrapped around a type that implements [`NetSiteForceAndVirial`] or
-//! [`NetSiteForceVirialAndTorque`]. These traits sum the individual forces,
+//! To sum the net forces, virials, and torques on individual sites, [`Rigid`]
+//! needs to be able to get those net quantities for each site; this means that
+//! it must wrap a type that implements [`NetSiteForceAndVirial`]
+//! or [`NetSiteForceVirialAndTorque`]. These traits sum the individual forces,
 //! virials, and torques on each site to determine the net quantities. These
-//! traits are implemented on [`External`] and [`PairwiseCutoff`].
+//! traits are implemented on [`BondCutoff`], [`External`], [`PairwiseCutoff`],
+//! [`Zero`], and will be available on future types in [`hoomd_interaction`].
 //!
 //! [`NetSiteForceAndVirial`]: hoomd_interaction::NetSiteForceAndVirial
 //! [`NetSiteForceVirialAndTorque`]: hoomd_interaction::NetSiteForceVirialAndTorque
+//! [`BondCutoff`]: hoomd_interaction::BondCutoff
 //! [`External`]: hoomd_interaction::External
 //! [`PairwiseCutoff`]: hoomd_interaction::PairwiseCutoff
+//! [`Zero`]: hoomd_interaction::Zero
 //!
 //! ```
 //! # use hoomd_interaction::{External, PairwiseCutoff, Rigid,
@@ -153,7 +154,7 @@
 //! obtain interaction quantities between a single standalone object (e.g.
 //! an external field) and every site, while [`PairwiseCutoff`]
 //! needs to obtain interaction quantities between every pair of sites within
-//! some cutoff radius. This means that...
+//! some cutoff radius.
 //!
 //! * [`External`] must be wrapped around a type that implements
 //!   [`SiteForceAndVirial`] or [`SiteForceVirialAndTorque`].
@@ -207,6 +208,10 @@
 //!     r_cut: 2.5,
 //! }));
 //! ```
+//!
+//! For full details on [`BondCutoff`], [`Zero`], and other types that
+//! interoperate with [`Rigid`], see [`hoomd_interaction`].
+//!
 //!
 //! **A multi-interaction model** can be constructed by creating a new custom
 //! type that is adjacent to the newtypes that implement the `NetSiteForce...`
@@ -337,8 +342,9 @@
 //! set point.
 //!
 //! Currently, `hoomd-md` only provides integration methods that sample NVE and
-//! NVT ensembles. Therefore, users will only use `()` (which stores no
-//! set points) or [`Isothermal`] (which stores a temperature set point).
+//! NVT ensembles. Therefore, the only relevant macrostate types are `()` (which
+//! stores no set points) or [`Isothermal`] (which stores a temperature set
+//! point).
 //!
 //! [`Isothermal`]: hoomd_simulation::macrostate::Isothermal
 //!
@@ -387,7 +393,7 @@
 //!   the model while keeping the volume of the simulation boundary fixed. This
 //!   method can sample the microcanonical (NVE) or canonical (NVT) ensembles
 //!   based on the choice of [thermostat].
-//! - [`Langevin`] symplectically integrates the equations of motion for the
+//! - [`Langevin`] integrates the equations of motion for the
 //!   model while adding additional terms for drag and random thermal forces and
 //!   torques.
 //! - [`Brownian`] integrates the equations of motion for the model in the
