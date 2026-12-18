@@ -87,10 +87,10 @@ where
     /// The mass of the extended body $` [\mathrm{mass}] `$.
     pub mass: f64,
 
-    /// The translational momentum of the extended body $`[ \mathrm{energy}^{1/2} \cdot \mathrm{mass}^{1/2}]`$.
+    /// The translational momentum of the extended body $`[\mathrm{mass} \cdot \mathrm{length} \cdot \mathrm{time}^{-1}]`$.
     pub momentum: V,
 
-    /// The net force applied to the body in a [`Microstate`](crate::Microstate) $`[ \mathrm{energy}^{1/2} \cdot \mathrm{mass}^{1/2}]`$.
+    /// The net force applied to the body in a [`Microstate`](crate::Microstate) $`[\mathrm{mass} \cdot \mathrm{length} \cdot \mathrm{time}^{-2}]`$.
     pub net_force: V,
 
     /// The net virial applied to the body in a [`Microstate`](crate::Microstate) $`[\mathrm{energy}]`$.
@@ -99,7 +99,7 @@ where
     /// The moment of inertia of the extended body $` [\mathrm{mass} \cdot \mathrm{length}^2] `$.
     pub moment_of_inertia: R::MomentOfInertia,
 
-    /// The angular momentum of the extended body $` [\mathrm{mass} \cdot \mathrm{length}^2] `$.
+    /// The angular momentum of the extended body $` [\mathrm{mass} \cdot \mathrm{length}^2 \cdot \mathrm{time}^{-1}] `$.
     pub angular_momentum: R::AngularMomentum,
 
     /// The net torque applied to the body by others in a [`Microstate`](crate::Microstate) $` [\mathrm{energy}] `$.

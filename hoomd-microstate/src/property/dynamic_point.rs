@@ -43,10 +43,10 @@ where
     /// The mass of the extended body $` [\mathrm{mass}] `$.
     pub mass: f64,
 
-    /// The translational momentum of the extended body $`[\mathrm{mass} \cdot \mathrm{length}] \cdot \mathrm{time}^{-1}]`$.
+    /// The translational momentum of the extended body $`[\mathrm{mass} \cdot \mathrm{length} \cdot \mathrm{time}^{-1}]`$.
     pub momentum: V,
 
-    /// The net force applied to the body in a [`Microstate`](crate::Microstate) $`[\mathrm{mass} \cdot \mathrm{length}] \cdot \mathrm{time}^{-2}]`$.
+    /// The net force applied to the body in a [`Microstate`](crate::Microstate) $`[\mathrm{mass} \cdot \mathrm{length} \cdot \mathrm{time}^{-2}]`$.
     pub net_force: V,
 
     /// The net virial applied to the body in a [`Microstate`](crate::Microstate) $`[\mathrm{energy}]`$.
