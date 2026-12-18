@@ -19,10 +19,6 @@ pub use rotational_kinetic_energy::BodyRotationalKineticEnergy;
 /// microstate. Calculations can be performed on a subset of bodies using the
 /// companion method [`translational_kinetic_energy_with_filter`].
 ///
-/// [`Microstate`]: hoomd_microstate::Microstate
-/// [`microstate.translational_kinetic_energy()`]: Self::translational_kinetic_energy
-/// [`translational_kinetic_energy_with_filter`]: Self::translational_kinetic_energy_with_filter
-///
 /// The procedure for computing translational kinetic energy (and degrees of
 /// freedom) is bound to a [`Microstate`] type that uses a specific type for
 /// momentum. (For details on existing implementations, see the implementation
@@ -30,17 +26,16 @@ pub use rotational_kinetic_energy::BodyRotationalKineticEnergy;
 /// representation, implement `TranslationalKineticEnergy` on a [`Microstate`]
 /// that uses your momentum type.
 ///
-/// [`Microstate`]: hoomd_microstate::Microstate
-///
-/// [`InnerProduct`]: hoomd_vector::InnerProduct
-/// [implementation section]: Self::translational_kinetic_energy_with_filter
-///
 /// This does *not* count the degrees of freedom that might be conserved
 /// depending on the MD integration method. Check
 /// [`Microstate::conserved_degrees_of_freedom`] when needed.
 ///
 /// [`Microstate`]: hoomd_microstate::Microstate
 /// [`Microstate::conserved_degrees_of_freedom`]: hoomd_microstate::Microstate::conserved_degrees_of_freedom
+/// [`microstate.translational_kinetic_energy()`]: Self::translational_kinetic_energy
+/// [`translational_kinetic_energy_with_filter`]: Self::translational_kinetic_energy_with_filter
+/// [`InnerProduct`]: hoomd_vector::InnerProduct
+/// [implementation section]: Self::translational_kinetic_energy_with_filter
 ///
 /// # Example
 ///
@@ -219,10 +214,6 @@ pub trait IsotropicVirialPressureWithKineticEnergy {
 /// microstate. Calculations can be performed on a subset of bodies using the
 /// companion method [`rotational_kinetic_energy_with_filter`].
 ///
-/// [`Microstate`]: hoomd_microstate::Microstate
-/// [`microstate.rotational_kinetic_energy()`]: Self::rotational_kinetic_energy
-/// [`rotational_kinetic_energy_with_filter`]: Self::rotational_kinetic_energy_with_filter
-///
 /// The procedure for computing rotational kinetic energy (and degrees of
 /// freedom) is bound directly to the type that represents orientation. (For
 /// details on existing implementations, see the implementation section for
@@ -230,6 +221,9 @@ pub trait IsotropicVirialPressureWithKineticEnergy {
 /// representation, implement [`BodyRotationalKineticEnergy`] on your orientation
 /// type.
 ///
+/// [`Microstate`]: hoomd_microstate::Microstate
+/// [`microstate.rotational_kinetic_energy()`]: Self::rotational_kinetic_energy
+/// [`rotational_kinetic_energy_with_filter`]: Self::rotational_kinetic_energy_with_filter
 /// [`BodyRotationalKineticEnergy`]: crate::compute::BodyRotationalKineticEnergy
 ///
 /// # Example
