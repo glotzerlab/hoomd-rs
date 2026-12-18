@@ -59,7 +59,7 @@ pub struct NoséHooverChain<const N: usize> {
     /// Thermostat time constant.
     tau: PositiveReal,
 
-    /// Chain of thermostat momenta.
+    /// Chain of thermostat velocities.
     #[serde_as(as = "[_; N]")]
     xi: [f64; N],
 
@@ -280,7 +280,7 @@ impl<const N: usize> NoséHooverChain<N> {
         &self.eta
     }
 
-    /// The chain of thermostat momenta.
+    /// The chain of thermostat velocities.
     ///
     /// # Example
     ///
