@@ -36,7 +36,7 @@ pub(crate) fn rotational_drag(input: DeriveInput) -> TokenStream {
     generics
         .make_where_clause()
         .predicates
-        .push(syn::parse_quote!(#rotational_drag_type: Copy));
+        .push(syn::parse_quote!(#rotational_drag_type: ::core::marker::Copy));
     let (impl_generics, ty_generics, where_clause) = generics.split_for_impl();
 
     let generated = quote! {

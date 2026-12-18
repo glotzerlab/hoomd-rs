@@ -310,6 +310,10 @@ pub fn total_energy_derive(input: TokenStream) -> TokenStream {
 /// Valid on:
 /// * Structs with named fields.
 ///
+/// The generated code refers to `::hoomd_microstate` and `::hoomd_vector`, so
+/// the crate that uses this macro must depend directly on both crates under
+/// those names.
+///
 /// The generated [`Default`] implementation references every field, even when
 /// `#[cfg]` or `#[cfg_attr]` removes a field. If the fields vary by configuration,
 /// use separate struct definitions and place `#[cfg]` above this macro on each one.
@@ -330,7 +334,9 @@ pub fn derive_dynamic_point(input: TokenStream, annotated_item: TokenStream) -> 
     // Later on, an impl block for Transform<OrientedPoint> will require special
     // trait bounds
     let mut transform_generics = target_struct.generics.clone();
-    transform_generics.params.push(parse_quote!(__R: Copy));
+    transform_generics
+        .params
+        .push(parse_quote!(__R: ::core::marker::Copy));
     let (transform_impl_generics, _, transform_where_clause) = transform_generics.split_for_impl();
 
     // Parse the original user fields
@@ -349,8 +355,8 @@ pub fn derive_dynamic_point(input: TokenStream, annotated_item: TokenStream) -> 
     // Add where-clause requirements
     let other_where: WhereClause = syn::parse_quote! {
         where
-            #vector_type: Default + hoomd_vector::Outer + hoomd_vector::Vector,
-            <#vector_type as hoomd_vector::Outer>::Tensor: Default
+            #vector_type: ::core::default::Default + ::hoomd_vector::Outer + ::hoomd_vector::Vector,
+            <#vector_type as ::hoomd_vector::Outer>::Tensor: ::core::default::Default
     };
     let final_where_clause = match where_clause {
         Some(original) => {
@@ -380,7 +386,7 @@ pub fn derive_dynamic_point(input: TokenStream, annotated_item: TokenStream) -> 
     let momentum: syn::Field = parse_quote! { pub momentum: #vector_type };
     let net_force: syn::Field = parse_quote! { pub net_force: #vector_type };
     let net_virial: syn::Field =
-        parse_quote! { pub net_virial: <#vector_type as hoomd_vector::Outer>::Tensor };
+        parse_quote! { pub net_virial: <#vector_type as ::hoomd_vector::Outer>::Tensor };
     let drag: syn::Field = parse_quote! { pub drag: f64 };
 
     // Prepend the fields created above before the existing fields
@@ -401,7 +407,7 @@ pub fn derive_dynamic_point(input: TokenStream, annotated_item: TokenStream) -> 
 
     let original_default_values: Vec<syn::Expr> = original_field_types
         .iter()
-        .map(|field_type| syn::parse_quote!( <#field_type as Default>::default() ))
+        .map(|field_type| syn::parse_quote!( <#field_type as ::core::default::Default>::default() ))
         .collect();
 
     let mut new_fields = syn::punctuated::Punctuated::new();
@@ -421,12 +427,12 @@ pub fn derive_dynamic_point(input: TokenStream, annotated_item: TokenStream) -> 
     // Add derive macro calls
     target_struct.attrs.push(syn::parse_quote! {
         #[derive(
-            hoomd_microstate::property::Position,
-            hoomd_microstate::property::Mass,
-            hoomd_microstate::property::Momentum,
-            hoomd_microstate::property::NetForce,
-            hoomd_microstate::property::NetVirial,
-            hoomd_microstate::property::Drag,
+            ::hoomd_microstate::property::Position,
+            ::hoomd_microstate::property::Mass,
+            ::hoomd_microstate::property::Momentum,
+            ::hoomd_microstate::property::NetForce,
+            ::hoomd_microstate::property::NetVirial,
+            ::hoomd_microstate::property::Drag,
         )]
     });
 
@@ -437,40 +443,40 @@ pub fn derive_dynamic_point(input: TokenStream, annotated_item: TokenStream) -> 
     TokenStream::from(quote! {
         #target_struct
 
-        impl #impl_generics Default for #struct_name #ty_generics #default_where_clause {
+        impl #impl_generics ::core::default::Default for #struct_name #ty_generics #default_where_clause {
             #[inline]
             fn default() -> Self {
                 Self {
-                    position: Default::default(),
+                    position: ::core::default::Default::default(),
                     mass: 1.0,
-                    momentum: Default::default(),
-                    net_force: Default::default(),
-                    net_virial: <#vector_type as hoomd_vector::Outer>::Tensor::default(),
+                    momentum: ::core::default::Default::default(),
+                    net_force: ::core::default::Default::default(),
+                    net_virial: <#vector_type as ::hoomd_vector::Outer>::Tensor::default(),
                     drag: 1.0,
                     #(#original_field_idents: #original_default_values),*
                 }
             }
         }
 
-        impl #impl_generics hoomd_microstate::Transform<hoomd_microstate::property::Point<#vector_type>> for #struct_name #ty_generics #final_where_clause {
+        impl #impl_generics ::hoomd_microstate::Transform<::hoomd_microstate::property::Point<#vector_type>> for #struct_name #ty_generics #final_where_clause {
             #[inline]
             fn transform(
                 &self,
-                site_properties: &hoomd_microstate::property::Point<#vector_type>
-            ) -> hoomd_microstate::property::Point<#vector_type> {
-                hoomd_microstate::property::Point {
+                site_properties: &::hoomd_microstate::property::Point<#vector_type>
+            ) -> ::hoomd_microstate::property::Point<#vector_type> {
+                ::hoomd_microstate::property::Point {
                     position: self.position + site_properties.position,
                 }
             }
         }
 
-        impl #transform_impl_generics hoomd_microstate::Transform<hoomd_microstate::property::OrientedPoint<#vector_type, __R>> for #struct_name #ty_generics #final_transform_where_clause {
+        impl #transform_impl_generics ::hoomd_microstate::Transform<::hoomd_microstate::property::OrientedPoint<#vector_type, __R>> for #struct_name #ty_generics #final_transform_where_clause {
             #[inline]
             fn transform(
                 &self,
-                site_properties: &hoomd_microstate::property::OrientedPoint<#vector_type, __R>
-            ) -> hoomd_microstate::property::OrientedPoint<#vector_type, __R> {
-                hoomd_microstate::property::OrientedPoint {
+                site_properties: &::hoomd_microstate::property::OrientedPoint<#vector_type, __R>
+            ) -> ::hoomd_microstate::property::OrientedPoint<#vector_type, __R> {
+                ::hoomd_microstate::property::OrientedPoint {
                     position: self.position + site_properties.position,
                     ..*site_properties
                 }
@@ -499,6 +505,10 @@ pub fn derive_dynamic_point(input: TokenStream, annotated_item: TokenStream) -> 
 ///
 /// Valid on:
 /// * Structs with named fields.
+///
+/// The generated code refers to `::hoomd_microstate` and `::hoomd_vector`, so
+/// the crate that uses this macro must depend directly on both crates under
+/// those names.
 ///
 /// The generated [`Default`] implementation references every field, even when
 /// `#[cfg]` or `#[cfg_attr]` removes a field. If the fields vary by configuration,
@@ -553,15 +563,15 @@ pub fn derive_dynamic_oriented_point(
     // Add where-clause requirements
     let mut other_where: WhereClause = syn::parse_quote! {
         where
-            #vector_type: Default
-                + hoomd_vector::Outer
-                + hoomd_vector::Wedge
-                + hoomd_vector::Vector,
-            <#vector_type as hoomd_vector::Outer>::Tensor: Default,
-            <#vector_type as hoomd_vector::Wedge>::Bivector: Default,
-            #rotation_type: hoomd_microstate::property::RotationalMotionTypes
-                + hoomd_vector::Rotate<#vector_type>
-                + hoomd_vector::Rotation,
+            #vector_type: ::core::default::Default
+                + ::hoomd_vector::Outer
+                + ::hoomd_vector::Wedge
+                + ::hoomd_vector::Vector,
+            <#vector_type as ::hoomd_vector::Outer>::Tensor: ::core::default::Default,
+            <#vector_type as ::hoomd_vector::Wedge>::Bivector: ::core::default::Default,
+            #rotation_type: ::hoomd_microstate::property::RotationalMotionTypes
+                + ::hoomd_vector::Rotate<#vector_type>
+                + ::hoomd_vector::Rotation,
     };
     let final_where_clause = match where_clause {
         Some(original) => {
@@ -573,9 +583,9 @@ pub fn derive_dynamic_oriented_point(
     let mut default_where_clause = with_default_bounds(&final_where_clause, target_fields);
     default_where_clause
         .predicates
-        .push(parse_quote!(#rotation_type: Default));
+        .push(parse_quote!(#rotation_type: ::core::default::Default));
     default_where_clause.predicates.push(parse_quote!(
-        <#rotation_type as hoomd_microstate::property::RotationalMotionTypes>::AngularMomentum: Default
+        <#rotation_type as ::hoomd_microstate::property::RotationalMotionTypes>::AngularMomentum: ::core::default::Default
     ));
 
     // Fields to add to the target struct
@@ -585,13 +595,13 @@ pub fn derive_dynamic_oriented_point(
     let momentum: syn::Field = parse_quote! { pub momentum: #vector_type };
     let net_force: syn::Field = parse_quote! { pub net_force: #vector_type };
     let net_virial: syn::Field =
-        parse_quote! { pub net_virial: <#vector_type as hoomd_vector::Outer>::Tensor };
-    let moment_of_inertia: syn::Field = parse_quote! { pub moment_of_inertia: <#rotation_type as hoomd_microstate::property::RotationalMotionTypes>::MomentOfInertia };
-    let angular_momentum: syn::Field = parse_quote! { pub angular_momentum: <#rotation_type as hoomd_microstate::property::RotationalMotionTypes>::AngularMomentum };
+        parse_quote! { pub net_virial: <#vector_type as ::hoomd_vector::Outer>::Tensor };
+    let moment_of_inertia: syn::Field = parse_quote! { pub moment_of_inertia: <#rotation_type as ::hoomd_microstate::property::RotationalMotionTypes>::MomentOfInertia };
+    let angular_momentum: syn::Field = parse_quote! { pub angular_momentum: <#rotation_type as ::hoomd_microstate::property::RotationalMotionTypes>::AngularMomentum };
     let net_torque: syn::Field =
-        parse_quote! { pub net_torque: <#vector_type as hoomd_vector::Wedge>::Bivector };
+        parse_quote! { pub net_torque: <#vector_type as ::hoomd_vector::Wedge>::Bivector };
     let drag: syn::Field = parse_quote! { pub drag: f64 };
-    let rotational_drag: syn::Field = parse_quote! { pub rotational_drag: <#rotation_type as hoomd_microstate::property::RotationalMotionTypes>::RotationalDrag };
+    let rotational_drag: syn::Field = parse_quote! { pub rotational_drag: <#rotation_type as ::hoomd_microstate::property::RotationalMotionTypes>::RotationalDrag };
 
     // Prepend the fields created above before the existing fields
     let old_fields = std::mem::take(&mut target_fields.named);
@@ -611,7 +621,7 @@ pub fn derive_dynamic_oriented_point(
 
     let original_default_values: Vec<syn::Expr> = original_field_types
         .iter()
-        .map(|field_type| syn::parse_quote!( <#field_type as Default>::default() ))
+        .map(|field_type| syn::parse_quote!( <#field_type as ::core::default::Default>::default() ))
         .collect();
 
     let mut new_fields = syn::punctuated::Punctuated::new();
@@ -636,17 +646,17 @@ pub fn derive_dynamic_oriented_point(
     // Add derive macro calls
     target_struct.attrs.push(syn::parse_quote! {
         #[derive(
-            hoomd_microstate::property::Position,
-            hoomd_microstate::property::Orientation,
-            hoomd_microstate::property::Mass,
-            hoomd_microstate::property::Momentum,
-            hoomd_microstate::property::NetForce,
-            hoomd_microstate::property::NetVirial,
-            hoomd_microstate::property::MomentOfInertia,
-            hoomd_microstate::property::AngularMomentum,
-            hoomd_microstate::property::NetTorque,
-            hoomd_microstate::property::Drag,
-            hoomd_microstate::property::RotationalDrag,
+            ::hoomd_microstate::property::Position,
+            ::hoomd_microstate::property::Orientation,
+            ::hoomd_microstate::property::Mass,
+            ::hoomd_microstate::property::Momentum,
+            ::hoomd_microstate::property::NetForce,
+            ::hoomd_microstate::property::NetVirial,
+            ::hoomd_microstate::property::MomentOfInertia,
+            ::hoomd_microstate::property::AngularMomentum,
+            ::hoomd_microstate::property::NetTorque,
+            ::hoomd_microstate::property::Drag,
+            ::hoomd_microstate::property::RotationalDrag,
         )]
     });
 
@@ -657,59 +667,59 @@ pub fn derive_dynamic_oriented_point(
     TokenStream::from(quote! {
         #target_struct
 
-        impl #impl_generics Default for #struct_name #ty_generics #default_where_clause {
+        impl #impl_generics ::core::default::Default for #struct_name #ty_generics #default_where_clause {
             #[inline]
             fn default() -> Self {
                 Self {
-                    position: Default::default(),
-                    orientation: Default::default(),
+                    position: ::core::default::Default::default(),
+                    orientation: ::core::default::Default::default(),
                     mass: 1.0,
-                    momentum: Default::default(),
-                    net_force: Default::default(),
-                    net_virial: <#vector_type as hoomd_vector::Outer>::Tensor::default(),
-                    moment_of_inertia: <#rotation_type as hoomd_microstate::property::RotationalMotionTypes>::default_moment_of_inertia(),
-                    angular_momentum: Default::default(),
-                    net_torque: Default::default(),
+                    momentum: ::core::default::Default::default(),
+                    net_force: ::core::default::Default::default(),
+                    net_virial: <#vector_type as ::hoomd_vector::Outer>::Tensor::default(),
+                    moment_of_inertia: <#rotation_type as ::hoomd_microstate::property::RotationalMotionTypes>::default_moment_of_inertia(),
+                    angular_momentum: ::core::default::Default::default(),
+                    net_torque: ::core::default::Default::default(),
                     drag: 1.0,
-                    rotational_drag: <#rotation_type as hoomd_microstate::property::RotationalMotionTypes>::default_rotational_drag(),
+                    rotational_drag: <#rotation_type as ::hoomd_microstate::property::RotationalMotionTypes>::default_rotational_drag(),
                     #(#original_field_idents: #original_default_values),*
                 }
             }
         }
 
-        impl #impl_generics hoomd_microstate::Transform<hoomd_microstate::property::Point<#vector_type>> for #struct_name #ty_generics #final_where_clause {
+        impl #impl_generics ::hoomd_microstate::Transform<::hoomd_microstate::property::Point<#vector_type>> for #struct_name #ty_generics #final_where_clause {
             #[inline]
             fn transform(
                 &self,
-                site_properties: &hoomd_microstate::property::Point<#vector_type>
-            ) -> hoomd_microstate::property::Point<#vector_type> {
-                hoomd_microstate::property::Point {
+                site_properties: &::hoomd_microstate::property::Point<#vector_type>
+            ) -> ::hoomd_microstate::property::Point<#vector_type> {
+                ::hoomd_microstate::property::Point {
                     position:
                         self.position
-                        + <#rotation_type as hoomd_vector::Rotate<#vector_type>>::rotate(
-                            <Self as hoomd_microstate::property::Orientation>::orientation(&self),
+                        + <#rotation_type as ::hoomd_vector::Rotate<#vector_type>>::rotate(
+                            <Self as ::hoomd_microstate::property::Orientation>::orientation(&self),
                             &site_properties.position
                         ),
                 }
             }
         }
 
-        impl #impl_generics hoomd_microstate::Transform<hoomd_microstate::property::OrientedPoint<#vector_type, #rotation_type>> for #struct_name #ty_generics #final_where_clause {
+        impl #impl_generics ::hoomd_microstate::Transform<::hoomd_microstate::property::OrientedPoint<#vector_type, #rotation_type>> for #struct_name #ty_generics #final_where_clause {
             #[inline]
             fn transform(
                 &self,
-                site_properties: &hoomd_microstate::property::OrientedPoint<#vector_type, #rotation_type>
-            ) -> hoomd_microstate::property::OrientedPoint<#vector_type, #rotation_type> {
-                hoomd_microstate::property::OrientedPoint {
+                site_properties: &::hoomd_microstate::property::OrientedPoint<#vector_type, #rotation_type>
+            ) -> ::hoomd_microstate::property::OrientedPoint<#vector_type, #rotation_type> {
+                ::hoomd_microstate::property::OrientedPoint {
                     position:
                         self.position
-                        + <#rotation_type as hoomd_vector::Rotate<#vector_type>>::rotate(
-                            <Self as hoomd_microstate::property::Orientation>::orientation(&self),
+                        + <#rotation_type as ::hoomd_vector::Rotate<#vector_type>>::rotate(
+                            <Self as ::hoomd_microstate::property::Orientation>::orientation(&self),
                             &site_properties.position
                         ),
                     orientation:
-                        <#rotation_type as hoomd_vector::Rotation>::combine(
-                            <Self as hoomd_microstate::property::Orientation>::orientation(&self),
+                        <#rotation_type as ::hoomd_vector::Rotation>::combine(
+                            <Self as ::hoomd_microstate::property::Orientation>::orientation(&self),
                             &site_properties.orientation
                         ),
                 }
@@ -723,7 +733,9 @@ fn with_default_bounds(where_clause: &WhereClause, fields: &syn::FieldsNamed) ->
     let mut where_clause = where_clause.clone();
     for field in &fields.named {
         let ty = &field.ty;
-        where_clause.predicates.push(parse_quote!(#ty: Default));
+        where_clause
+            .predicates
+            .push(parse_quote!(#ty: ::core::default::Default));
     }
     where_clause
 }
