@@ -3,8 +3,12 @@
 
 //! Test `derive_dynamic_oriented_point`
 
+use approxim::assert_relative_eq;
 use hoomd_derive::derive_dynamic_oriented_point;
-use hoomd_microstate::property::{RotationalDrag, RotationalMotionTypes};
+use hoomd_microstate::{
+    Transform,
+    property::{DynamicOrientedPoint, OrientedPoint, Point, RotationalDrag, RotationalMotionTypes},
+};
 use hoomd_vector::{Angle, Cartesian, Outer, Rotate, Rotation, Vector, Versor, Wedge};
 
 // Compile error
@@ -119,4 +123,100 @@ fn optional_metadata_defaults_without_a_default_payload() {
     }
 
     assert!(Body::<Tag>::default().metadata.is_none());
+}
+
+#[test]
+fn transform_point_2d() {
+    let body = GenericDynamicOrientedPoint {
+        position: [1.0, -2.0].into(),
+        orientation: Angle::from(std::f64::consts::FRAC_PI_2),
+        extra: 0.0,
+        ..Default::default()
+    };
+    let site = Point {
+        position: Cartesian::from([0.5, 0.25]),
+    };
+
+    let transformed = body.transform(&site);
+
+    assert_relative_eq!(transformed.position, [0.75, -1.5].into(), epsilon = 1e-12);
+    let reference = DynamicOrientedPoint {
+        position: body.position,
+        orientation: body.orientation,
+        ..Default::default()
+    };
+    assert_eq!(transformed, reference.transform(&site));
+}
+
+#[test]
+fn transform_oriented_point_2d() {
+    let body = GenericDynamicOrientedPoint {
+        position: [1.0, -2.0].into(),
+        orientation: Angle::from(std::f64::consts::FRAC_PI_2),
+        extra: 0.0,
+        ..Default::default()
+    };
+    let site = OrientedPoint {
+        position: Cartesian::from([0.5, 0.25]),
+        orientation: Angle::from(0.25),
+    };
+
+    let transformed = body.transform(&site);
+
+    assert_relative_eq!(transformed.position, [0.75, -1.5].into(), epsilon = 1e-12);
+    assert_relative_eq!(
+        transformed.orientation.theta,
+        std::f64::consts::FRAC_PI_2 + 0.25,
+        epsilon = 1e-12
+    );
+    let reference = DynamicOrientedPoint {
+        position: body.position,
+        orientation: body.orientation,
+        ..Default::default()
+    };
+    assert_eq!(transformed, reference.transform(&site));
+}
+
+#[test]
+fn transform_oriented_point_3d() -> Result<(), Box<dyn std::error::Error>> {
+    let orientation =
+        Versor::from_axis_angle([0.0, 0.0, 1.0].try_into()?, std::f64::consts::FRAC_PI_2);
+    let body = GenericRotationPoint::<Cartesian<3>, Versor> {
+        position: [1.0, -2.0, 3.0].into(),
+        orientation,
+        ..Default::default()
+    };
+    let site_orientation = Versor::from_axis_angle([1.0, 0.0, 0.0].try_into()?, 0.5);
+    let site = OrientedPoint {
+        position: Cartesian::from([0.5, 0.25, -1.0]),
+        orientation: site_orientation,
+    };
+
+    let transformed = body.transform(&site);
+
+    assert_relative_eq!(
+        transformed.position,
+        [0.75, -1.5, 2.0].into(),
+        epsilon = 1e-12
+    );
+    assert_relative_eq!(
+        *transformed.orientation.get(),
+        *orientation.combine(&site_orientation).get(),
+        epsilon = 1e-12
+    );
+    let reference = DynamicOrientedPoint {
+        position: body.position,
+        orientation: body.orientation,
+        ..Default::default()
+    };
+    assert_eq!(transformed, reference.transform(&site));
+    assert_eq!(
+        body.transform(&Point {
+            position: site.position
+        }),
+        reference.transform(&Point {
+            position: site.position
+        })
+    );
+    Ok(())
 }

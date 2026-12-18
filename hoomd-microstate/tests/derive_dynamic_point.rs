@@ -4,7 +4,11 @@
 //! Test `derive_dynamic_point`
 
 use hoomd_derive::derive_dynamic_point;
-use hoomd_vector::{Cartesian, Outer};
+use hoomd_microstate::{
+    Transform,
+    property::{DynamicPoint, OrientedPoint, Point},
+};
+use hoomd_vector::{Angle, Cartesian, Outer};
 
 // Compile error
 // #[derive_dynamic_point(Cartesian::<2>)]
@@ -88,4 +92,48 @@ fn optional_metadata_defaults_without_a_default_payload() {
     }
 
     assert!(Body::<Tag>::default().metadata.is_none());
+}
+
+#[test]
+fn transform_point() {
+    let body = GenericDynamicPoint {
+        position: [1.0, -2.0, 3.0].into(),
+        extra: 0.0,
+        ..Default::default()
+    };
+    let site = Point {
+        position: Cartesian::from([0.5, 0.25, -1.0]),
+    };
+
+    let transformed = body.transform(&site);
+
+    assert_eq!(transformed.position, [1.5, -1.75, 2.0].into());
+    let reference = DynamicPoint {
+        position: body.position,
+        ..Default::default()
+    };
+    assert_eq!(transformed, reference.transform(&site));
+}
+
+#[test]
+fn transform_oriented_point() {
+    let body = GenericDynamicPoint {
+        position: [1.0, -2.0, 3.0].into(),
+        extra: 0.0,
+        ..Default::default()
+    };
+    let site = OrientedPoint {
+        position: Cartesian::from([0.5, 0.25, -1.0]),
+        orientation: Angle::from(0.75),
+    };
+
+    let transformed = body.transform(&site);
+
+    assert_eq!(transformed.position, [1.5, -1.75, 2.0].into());
+    assert_eq!(transformed.orientation, site.orientation);
+    let reference = DynamicPoint {
+        position: body.position,
+        ..Default::default()
+    };
+    assert_eq!(transformed, reference.transform(&site));
 }
