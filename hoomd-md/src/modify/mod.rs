@@ -83,11 +83,17 @@ pub trait ThermalizeMomentum<B, S> {
 
 /// Remove collective translational motion from the system's center of mass.
 ///
-/// [`ZeroCenterMomentum`] subtracts the average momentum from every body's momentum:
+/// [`ZeroCenterMomentum`] subtracts the center of mass velocity from every
+/// body's velocity. In terms of momentum, each body $`i`$ loses its share of
+/// the total momentum in proportion to its mass:
 ///
 /// ```math
-/// \vec{p}_{i,\mathrm{new}} = \vec{p}_{i,\mathrm{old}} - \langle \vec{p}_\mathrm{old} \rangle
+/// \vec{p}_{i,\mathrm{new}} = \vec{p}_{i,\mathrm{old}} - \frac{m_i}{M} \sum_j \vec{p}_{j,\mathrm{old}}
 /// ```
+///
+/// where $`M = \sum_j m_j`$ is the total mass of the selected bodies. The
+/// total momentum of the selected bodies becomes zero, and their angular
+/// momentum about the center of mass is unchanged.
 ///
 /// # Example
 ///
@@ -126,13 +132,13 @@ pub trait ThermalizeMomentum<B, S> {
 /// # }
 /// ```
 pub trait ZeroCenterMomentum<B, S> {
-    /// Subtract the average momentum from each body's momentum.
+    /// Subtract the center of mass velocity from each body's velocity.
     #[inline]
     fn zero_center_momentum(&mut self) {
         self.zero_center_momentum_with_filter(|_| true);
     }
 
-    /// Subtract the average momentum from each selected body's momentum.
+    /// Subtract the selected bodies' center of mass velocity from each selected body's velocity.
     fn zero_center_momentum_with_filter<F: Fn(&Tagged<Body<B, S>>) -> bool>(
         &mut self,
         should_zero_body: F,
