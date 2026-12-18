@@ -21,10 +21,9 @@ pub use rotational_kinetic_energy::BodyRotationalKineticEnergy;
 ///
 /// The procedure for computing translational kinetic energy (and degrees of
 /// freedom) is bound to a [`Microstate`] type that uses a specific type for
-/// momentum. (For details on existing implementations, see the implementation
-/// section below.) To extend this functionality to a new spatial
-/// representation, implement `TranslationalKineticEnergy` on a [`Microstate`]
-/// that uses your momentum type.
+/// momentum. To extend this functionality to a new spatial representation,
+/// implement `TranslationalKineticEnergy` on a [`Microstate`] that uses your
+/// momentum type.
 ///
 /// This does *not* count the degrees of freedom that might be conserved
 /// depending on the MD integration method. Check
@@ -34,8 +33,6 @@ pub use rotational_kinetic_energy::BodyRotationalKineticEnergy;
 /// [`Microstate::conserved_degrees_of_freedom`]: hoomd_microstate::Microstate::conserved_degrees_of_freedom
 /// [`microstate.translational_kinetic_energy()`]: Self::translational_kinetic_energy
 /// [`translational_kinetic_energy_with_filter`]: Self::translational_kinetic_energy_with_filter
-/// [`InnerProduct`]: hoomd_vector::InnerProduct
-/// [implementation section]: Self::translational_kinetic_energy_with_filter
 ///
 /// # Example
 ///
