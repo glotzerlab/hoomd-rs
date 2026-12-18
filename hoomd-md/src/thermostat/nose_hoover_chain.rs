@@ -20,23 +20,16 @@ use hoomd_utility::valid::PositiveReal;
 /// [`MartynaTuckermanTobiasKlein`]. The first extended ensemble operates on the
 /// microstate, the second ensemble operates on the first, and so
 /// on. Each ensemble provides a new degree of freedom $`i`$ in which motion is
-/// quantified through a position $`\eta_i`$ and a momentum $`\xi_i`$. The
+/// quantified through a position $`\eta_i`$ and a velocity $`\xi_i`$. The
 /// collective dynamics of these ensembles are tuned to constrain the system's
 /// evolution such that its physical degrees of freedom sample a constant
 /// temperature ensemble.
 ///
-/// [`MartynaTuckermanTobiasKlein`]: crate::thermostat::MartynaTuckermanTobiasKlein
-/// [Nosé 1984]: https://doi.org/10.1063/1.447334
-/// [Hoover 1985]: https://doi.org/10.1103/PhysRevA.31.1695
-/// [Martyna et al. 1992]: https://doi.org/10.1063/1.463940
-/// [Tuckerman et al. 2006]: https://doi.org/10.1088/0305-4470/39/19/S18
-///
-/// The dynamics of the new degrees of freedom are tuned through the parameter
-/// `tau`, which represents a coupling constant that is applied to each
-/// ensemble, somewhat analogously to the spring constant in a system of a
-/// piston attached to a spring. Values that are too low can cause abrupt
+/// The dynamics of the new degree of freedom are tuned through the time
+/// constant `tau` ($` \tau `$), which controls how quickly the kinetic energy
+/// is driven toward equilibrium. Values that are too low can cause abrupt
 /// fluctuations in the kinetic temperature, while values that are too high can
-/// cause excessive equilibration time. The recommended value for most systems
+/// lead to excessive equilibration time. The recommended value for most systems
 /// is $` 100 \Delta t `$.
 ///
 /// See [`MartynaTuckermanTobiasKlein`] for a description of the integration
@@ -53,10 +46,17 @@ use hoomd_utility::valid::PositiveReal;
 /// # Ok(())
 /// # }
 /// ```
+///
+/// [`MartynaTuckermanTobiasKlein`]: crate::thermostat::MartynaTuckermanTobiasKlein
+/// [Nosé 1984]: https://doi.org/10.1063/1.447334
+/// [Hoover 1985]: https://doi.org/10.1103/PhysRevA.31.1695
+/// [Martyna et al. 1992]: https://doi.org/10.1063/1.463940
+/// [Tuckerman et al. 2006]: https://doi.org/10.1088/0305-4470/39/19/S18
+///
 #[serde_as]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct NoséHooverChain<const N: usize> {
-    /// Thermostat coupling constant.
+    /// Thermostat time constant.
     tau: PositiveReal,
 
     /// Chain of thermostat momenta.
@@ -76,13 +76,13 @@ pub struct NoséHooverChain<const N: usize> {
 }
 
 impl<const N: usize> NoséHooverChain<N> {
-    /// Construct a new thermostat with a given `tau` and a zeroed initial condition.
+    /// Construct a new thermostat with a given time constant and a zeroed initial condition.
     ///
     /// The resulting thermostat has all `eta` and `xi` values set to 0. This
     /// initial condition is likely to be very far from equilibrium, which will
     /// result in wild kinetic energy oscillations for the first hundred to
     /// thousand time steps. Use [`thermalized`] to choose the initial position
-    /// and momentum from a thermal distribution.
+    /// and velocity from a thermal distribution.
     ///
     /// [`thermalized`]: Self::thermalized
     ///
@@ -113,7 +113,7 @@ impl<const N: usize> NoséHooverChain<N> {
         }
     }
 
-    /// Construct a new thermostat with a given `tau` and an initial condition drawn from the thermal distribution.
+    /// Construct a new thermostat with a given time constant and an initial condition drawn from the thermal distribution.
     ///
     /// The resulting thermostat has all `eta` values set to 0 and `xi` values
     /// that are each randomly chosen from the thermal distribution encoded in a

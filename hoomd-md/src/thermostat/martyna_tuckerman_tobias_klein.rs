@@ -19,19 +19,14 @@ use hoomd_utility::valid::PositiveReal;
 /// dynamics are tuned to constrain the system's evolution such that its other
 /// degrees of freedom sample a constant temperature ensemble. Motion in the new
 /// degree of freedom is quantified through an extended position $`\eta`$ and
-/// an extended momentum $`\xi`$.
+/// an extended velocity $`\xi`$.
 ///
-/// [Nosé 1984]: https://doi.org/10.1063/1.447334
-/// [Hoover 1985]: https://doi.org/10.1103/PhysRevA.31.1695
-/// [Martyna et al. 1994]: https://doi.org/10.1063/1.467468
-/// [Tuckerman et al. 2006]: https://doi.org/10.1088/0305-4470/39/19/S18
-///
-/// The dynamics of the new degree of freedom are tuned through the parameter
-/// `tau` ($` \tau `$), which represents a coupling constant, somewhat analogous
-/// to the spring constant in a system of a piston attached to a spring. Values
-/// that are too low can cause abrupt fluctuations in the kinetic temperature,
-/// while values that are too high can cause excessive equilibration time. The
-/// recommended value for most systems is $` 100 \Delta t `$.
+/// The dynamics of the new degree of freedom are tuned through the time
+/// constant `tau` ($` \tau `$), which controls how quickly the kinetic energy
+/// is driven toward equilibrium. Values that are too low can cause abrupt
+/// fluctuations in the kinetic temperature, while values that are too high can
+/// lead to excessive equilibration time. The recommended value for most systems
+/// is $` 100 \Delta t `$.
 ///
 /// The extended Hamiltonian $`H`$ is given by
 ///
@@ -48,7 +43,7 @@ use hoomd_utility::valid::PositiveReal;
 /// below, $`t`$ refers to the time at the start of the half step, *not* at the
 /// start of the full step.
 ///
-/// 1. Momentum $`\xi`$ is integrated forward a quarter step, and the rescaling
+/// 1. The velocity $`\xi`$ is integrated forward a quarter step, and the rescaling
 ///    factor $`\alpha`$ is calculated from its new value. The equations are
 ///
 ///    ```math
@@ -87,12 +82,10 @@ use hoomd_utility::valid::PositiveReal;
 ///
 /// # Warning
 ///
-/// When there are strong harmonic forces in your interaction model,
+/// When there are harmonic forces in your interaction model,
 /// `MartynaTuckermanTobiasKlein` will fail to sample the correct distribution;
-/// use [`Bussi`] or [`NoséHooverChain`] instead.
-///
-/// [`Bussi`]: crate::thermostat::Bussi
-/// [`NoséHooverChain`]: crate::thermostat::NoséHooverChain
+/// use [`Bussi`] or [`NoséHooverChain`] instead. `MartynaTuckermanTobiasKlein`
+/// even fails to thermostat properly in low density Lennard-Jones fluids.
 ///
 /// # Example
 ///
@@ -104,12 +97,19 @@ use hoomd_utility::valid::PositiveReal;
 /// # Ok(())
 /// # }
 /// ```
+///
+/// [Nosé 1984]: https://doi.org/10.1063/1.447334
+/// [Hoover 1985]: https://doi.org/10.1103/PhysRevA.31.1695
+/// [Martyna et al. 1994]: https://doi.org/10.1063/1.467468
+/// [Tuckerman et al. 2006]: https://doi.org/10.1088/0305-4470/39/19/S18
+/// [`Bussi`]: crate::thermostat::Bussi
+/// [`NoséHooverChain`]: crate::thermostat::NoséHooverChain
 #[doc(alias = "mttk")]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct MartynaTuckermanTobiasKlein {
-    /// Thermostat coupling constant.
+    /// Thermostat time constant.
     tau: PositiveReal,
-    /// Thermostat momentum.
+    /// Thermostat velocity.
     xi: f64,
     /// Thermostat position.
     eta: f64,
@@ -118,13 +118,13 @@ pub struct MartynaTuckermanTobiasKlein {
 }
 
 impl MartynaTuckermanTobiasKlein {
-    /// Construct a new thermostat with a given `tau` and a zeroed initial condition.
+    /// Construct a new thermostat with a given time constant and a zeroed initial condition.
     ///
     /// The resulting thermostat has `eta = 0` and `xi = 0`. This initial
     /// condition is likely to be very far from equilibrium, which will result
     /// in wild kinetic energy oscillations for the first hundred to thousand
     /// time steps. Use [`thermalized`] to choose the initial position and
-    /// momentum from a thermal distribution.
+    /// velocity from a thermal distribution.
     ///
     /// [`thermalized`]: Self::thermalized
     ///
@@ -148,7 +148,7 @@ impl MartynaTuckermanTobiasKlein {
         }
     }
 
-    /// Construct a new thermostat with a given `tau` and an initial condition drawn from the thermal distribution.
+    /// Construct a new thermostat with a given time constant and an initial condition drawn from the thermal distribution.
     ///
     /// The resulting thermostat has `eta = 0` and `xi` that is randomly chosen
     /// from the thermal distribution encoded in a macrostate's temperature
@@ -284,7 +284,7 @@ impl MartynaTuckermanTobiasKlein {
         self.eta
     }
 
-    /// The extended momentum.
+    /// The extended velocity.
     ///
     /// # Example
     ///
