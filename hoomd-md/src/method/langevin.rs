@@ -3,7 +3,7 @@
 
 //! Implement `Langevin`.
 
-use std::ops::MulAssign;
+use std::ops::{Add, MulAssign};
 
 use hoomd_simulation::macrostate::Temperature;
 use rand::{Rng, distr::Distribution};
@@ -23,7 +23,7 @@ use hoomd_microstate::{
     },
 };
 use hoomd_spatial::PointUpdate;
-use hoomd_vector::{Angle, Cartesian, Rotate, Vector, Versor, Wedge};
+use hoomd_vector::{Angle, Cartesian, Rotate, Versor, Wedge};
 use rand_distr::Uniform;
 use serde::{Deserialize, Serialize};
 
@@ -212,21 +212,20 @@ pub trait DragAndRandomTorque: RotationalMotionTypes {
     /// Type that represents a body's net torque.
     type NetTorque;
 
-    /// Calculate drag and random torque.
+    /// Return the sum of the drag and random torques in the system frame.
     ///
     /// Drag torques are parameterized by `rotational_drag` and oppose the
     /// direction of motion. Random torques are uniform and have magnitudes that
     /// scale with drag and temperature. For details, see [`Langevin`].
-    ///
-    /// The resulting torques are in the **body** frame.
     fn drag_and_random_torque<R: Rng + ?Sized>(
+        &self,
         rotational_drag: &Self::RotationalDrag,
         moment_of_inertia: &Self::MomentOfInertia,
         angular_momentum: &Self::AngularMomentum,
         temperature: f64,
         delta_t: f64,
         rng: &mut R,
-    ) -> (Self::NetTorque, Self::NetTorque);
+    ) -> Self::NetTorque;
 }
 
 impl DragAndRandomTorque for Angle {
@@ -234,13 +233,14 @@ impl DragAndRandomTorque for Angle {
 
     #[inline]
     fn drag_and_random_torque<R: Rng + ?Sized>(
+        &self,
         rotational_drag: &Self::RotationalDrag,
         moment_of_inertia: &Self::MomentOfInertia,
         angular_momentum: &Self::AngularMomentum,
         temperature: f64,
         delta_t: f64,
         rng: &mut R,
-    ) -> (Self::NetTorque, Self::NetTorque) {
+    ) -> Self::NetTorque {
         // Calculate the drag torque
         let angular_velocity = if *moment_of_inertia == 0.0 {
             0.0
@@ -267,7 +267,7 @@ impl DragAndRandomTorque for Angle {
             magnitude * uniform.sample(rng)
         };
 
-        (t_drag, t_rand)
+        t_drag + t_rand
     }
 }
 
@@ -276,13 +276,14 @@ impl DragAndRandomTorque for Versor {
 
     #[inline]
     fn drag_and_random_torque<R: Rng + ?Sized>(
+        &self,
         rotational_drag: &Self::RotationalDrag,
         moment_of_inertia: &Self::MomentOfInertia,
         angular_momentum: &Self::AngularMomentum,
         temperature: f64,
         delta_t: f64,
         rng: &mut R,
-    ) -> (Self::NetTorque, Self::NetTorque) {
+    ) -> Self::NetTorque {
         // Calculate the drag torque
         let angular_velocity = Cartesian::<3>::from(core::array::from_fn(|i| {
             if moment_of_inertia[i] == 0.0 {
@@ -311,7 +312,7 @@ impl DragAndRandomTorque for Versor {
             magnitude * uniform.sample(rng)
         }));
 
-        (t_drag, t_rand)
+        self.rotate(&(t_drag + t_rand))
     }
 }
 
@@ -341,7 +342,7 @@ impl Langevin {
         should_update_body: F,
     ) where
         V: Wedge + Copy,
-        R: DragAndRandomTorque<NetTorque = V::Bivector> + Rotate<V::Bivector>,
+        R: DragAndRandomTorque<NetTorque = V::Bivector>,
         B: Transform<S>
             + Clone
             + Orientation<Rotation = R>
@@ -354,7 +355,7 @@ impl Langevin {
         C: Wrap<B> + Wrap<S> + GenerateGhosts<S>,
         M: Temperature,
         RNG: Rng + ?Sized,
-        V::Bivector: Vector,
+        V::Bivector: Copy + Add<Output = V::Bivector>,
     {
         for body_index in 0..microstate.bodies().len() {
             let body = &microstate.bodies()[body_index];
@@ -363,20 +364,14 @@ impl Langevin {
             }
             let body_properties = &body.item.properties;
 
-            let (torque_drag_body, torque_random_body) =
-                <R as DragAndRandomTorque>::drag_and_random_torque(
-                    &body_properties.rotational_drag(),
-                    body_properties.moment_of_inertia(),
-                    body_properties.angular_momentum(),
-                    *macrostate.temperature(),
-                    self.delta_t,
-                    rng,
-                );
-
-            // Apply drag and random torques in the system frame
-            let torque_system = body_properties
-                .orientation()
-                .rotate(&(torque_drag_body + torque_random_body));
+            let torque_system = body_properties.orientation().drag_and_random_torque(
+                &body_properties.rotational_drag(),
+                body_properties.moment_of_inertia(),
+                body_properties.angular_momentum(),
+                *macrostate.temperature(),
+                self.delta_t,
+                rng,
+            );
             let net_torque = *body_properties.net_torque() + torque_system;
             microstate.set_body_net_torque(body_index, net_torque);
         }
@@ -458,7 +453,6 @@ where
     V: Wedge + Copy,
     R: SymplecticIntegrateRotation<NetTorque = V::Bivector>
         + DragAndRandomTorque<NetTorque = V::Bivector>
-        + Rotate<V::Bivector>
         + Clone,
     B: Copy
         + Transform<S>
@@ -474,7 +468,7 @@ where
     M: Temperature,
     Microstate<B, S, X, C>: RotationalKineticEnergy<B, S>,
     R::AngularMomentum: MulAssign<f64> + Clone,
-    V::Bivector: Vector,
+    V::Bivector: Copy + Add<Output = V::Bivector>,
 {
     /// Integrate selected body orientations forward a full step and their angular momenta forward a half step.
     ///
@@ -613,6 +607,28 @@ mod tests {
         let delta_t = 0.001;
         let langevin = Langevin { delta_t };
         assert_eq!(delta_t, langevin.delta_t);
+    }
+
+    #[test]
+    fn rotational_drag_damps_angular_momentum_2d() -> anyhow::Result<()> {
+        let mut microstate = Microstate::new();
+        microstate.add_body(Body::single_site(
+            DynamicOrientedPoint::<Cartesian<2>, Angle> {
+                angular_momentum: 1.0,
+                ..Default::default()
+            },
+            Point::default(),
+        ))?;
+        let macrostate = Isothermal { temperature: 0.0 };
+        let mut langevin = Langevin { delta_t: 0.1 };
+
+        langevin.integrate_translation_and_rotation(&mut microstate, &macrostate, &Rigid(Zero));
+
+        assert_relative_eq!(
+            microstate.bodies()[0].item.properties.angular_momentum,
+            0.95
+        );
+        Ok(())
     }
 
     /// Drag must damp body-frame angular momentum regardless of orientation.
