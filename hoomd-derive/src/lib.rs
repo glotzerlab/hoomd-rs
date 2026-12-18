@@ -381,13 +381,30 @@ pub fn derive_dynamic_point(input: TokenStream, annotated_item: TokenStream) -> 
     let default_where_clause = with_default_bounds(&final_where_clause, target_fields);
 
     // Fields to add to the target struct
-    let position: syn::Field = parse_quote! { pub position: #vector_type };
-    let mass: syn::Field = parse_quote! { pub mass: f64 };
-    let momentum: syn::Field = parse_quote! { pub momentum: #vector_type };
-    let net_force: syn::Field = parse_quote! { pub net_force: #vector_type };
-    let net_virial: syn::Field =
-        parse_quote! { pub net_virial: <#vector_type as ::hoomd_vector::Outer>::Tensor };
-    let drag: syn::Field = parse_quote! { pub drag: f64 };
+    let position: syn::Field = parse_quote! {
+        #[doc = "The location of the body in space [length]."]
+        pub position: #vector_type
+    };
+    let mass: syn::Field = parse_quote! {
+        #[doc = "The mass of the body [mass]."]
+        pub mass: f64
+    };
+    let momentum: syn::Field = parse_quote! {
+        #[doc = "The translational momentum of the body [mass length / time]."]
+        pub momentum: #vector_type
+    };
+    let net_force: syn::Field = parse_quote! {
+        #[doc = "The net force applied to the body [mass length / time^2]."]
+        pub net_force: #vector_type
+    };
+    let net_virial: syn::Field = parse_quote! {
+        #[doc = "The net virial applied to the body [energy]."]
+        pub net_virial: <#vector_type as ::hoomd_vector::Outer>::Tensor
+    };
+    let drag: syn::Field = parse_quote! {
+        #[doc = "The translational drag coefficient [mass / time]."]
+        pub drag: f64
+    };
 
     // Prepend the fields created above before the existing fields
     let old_fields = std::mem::take(&mut target_fields.named);
@@ -589,19 +606,50 @@ pub fn derive_dynamic_oriented_point(
     ));
 
     // Fields to add to the target struct
-    let position: syn::Field = parse_quote! { pub position: #vector_type };
-    let orientation: syn::Field = parse_quote! { pub orientation: #rotation_type };
-    let mass: syn::Field = parse_quote! { pub mass: f64 };
-    let momentum: syn::Field = parse_quote! { pub momentum: #vector_type };
-    let net_force: syn::Field = parse_quote! { pub net_force: #vector_type };
-    let net_virial: syn::Field =
-        parse_quote! { pub net_virial: <#vector_type as ::hoomd_vector::Outer>::Tensor };
-    let moment_of_inertia: syn::Field = parse_quote! { pub moment_of_inertia: <#rotation_type as ::hoomd_microstate::property::RotationalMotionTypes>::MomentOfInertia };
-    let angular_momentum: syn::Field = parse_quote! { pub angular_momentum: <#rotation_type as ::hoomd_microstate::property::RotationalMotionTypes>::AngularMomentum };
-    let net_torque: syn::Field =
-        parse_quote! { pub net_torque: <#vector_type as ::hoomd_vector::Wedge>::Bivector };
-    let drag: syn::Field = parse_quote! { pub drag: f64 };
-    let rotational_drag: syn::Field = parse_quote! { pub rotational_drag: <#rotation_type as ::hoomd_microstate::property::RotationalMotionTypes>::RotationalDrag };
+    let position: syn::Field = parse_quote! {
+        #[doc = "The location of the body in space [length]."]
+        pub position: #vector_type
+    };
+    let orientation: syn::Field = parse_quote! {
+        #[doc = "Rotate from the body's reference frame to the system frame."]
+        pub orientation: #rotation_type
+    };
+    let mass: syn::Field = parse_quote! {
+        #[doc = "The mass of the body [mass]."]
+        pub mass: f64
+    };
+    let momentum: syn::Field = parse_quote! {
+        #[doc = "The translational momentum of the body [mass length / time]."]
+        pub momentum: #vector_type
+    };
+    let net_force: syn::Field = parse_quote! {
+        #[doc = "The net force applied to the body [mass length / time^2]."]
+        pub net_force: #vector_type
+    };
+    let net_virial: syn::Field = parse_quote! {
+        #[doc = "The net virial applied to the body [energy]."]
+        pub net_virial: <#vector_type as ::hoomd_vector::Outer>::Tensor
+    };
+    let moment_of_inertia: syn::Field = parse_quote! {
+        #[doc = "The moment of inertia of the body in its reference frame [mass length^2]."]
+        pub moment_of_inertia: <#rotation_type as ::hoomd_microstate::property::RotationalMotionTypes>::MomentOfInertia
+    };
+    let angular_momentum: syn::Field = parse_quote! {
+        #[doc = "The angular momentum of the body in its reference frame [mass length^2 / time]."]
+        pub angular_momentum: <#rotation_type as ::hoomd_microstate::property::RotationalMotionTypes>::AngularMomentum
+    };
+    let net_torque: syn::Field = parse_quote! {
+        #[doc = "The net torque applied to the body in the system frame [energy]."]
+        pub net_torque: <#vector_type as ::hoomd_vector::Wedge>::Bivector
+    };
+    let drag: syn::Field = parse_quote! {
+        #[doc = "The translational drag coefficient [mass / time]."]
+        pub drag: f64
+    };
+    let rotational_drag: syn::Field = parse_quote! {
+        #[doc = "The rotational drag coefficient(s) in the body's reference frame [mass length^2 / time]."]
+        pub rotational_drag: <#rotation_type as ::hoomd_microstate::property::RotationalMotionTypes>::RotationalDrag
+    };
 
     // Prepend the fields created above before the existing fields
     let old_fields = std::mem::take(&mut target_fields.named);
