@@ -19,7 +19,7 @@ use hoomd_spatial::PointUpdate;
 use hoomd_vector::{Angle, Cartesian, Quaternion, Rotate, Rotation, Versor, Wedge};
 
 use rand::Rng;
-use rand_distr::{Distribution, Normal, Uniform};
+use rand_distr::{Distribution, Normal};
 use serde::{Deserialize, Serialize};
 
 use crate::{RotationalMotion, TranslationalMotion};
@@ -307,7 +307,7 @@ where
     ///    \lang \vec{F}_R \rang = \vec{0}
     ///    ```
     ///
-    ///    and each component is uniformly distributed, with a variance of
+    ///    and each component is normally distributed, with a variance of
     ///
     ///    ```math
     ///    \lang \vec{F}_{R,j} \cdot \vec{F}_{R,j} \rang = 2 k T \gamma / \Delta t
@@ -365,14 +365,16 @@ where
 
             // Pick a random force
             let gamma = body_properties.drag();
-            let uniform =
-                Uniform::new_inclusive(-1.0, 1.0).expect("hardcoded distribution should be valid");
-            let magnitude = (6.0 * macrostate.temperature() * gamma / self.delta_t).sqrt();
-            let f_rand = Cartesian::<N>::from(from_fn(|_| magnitude * uniform.sample(&mut rng)));
+            assert!(gamma > 0.0, "translational drag must be a positive real");
+            let force_normal = Normal::new(
+                0.0,
+                (2.0 * macrostate.temperature() * gamma / self.delta_t).sqrt(),
+            )
+            .expect("normal distribution should be valid");
+            let f_rand = Cartesian::<N>::from(from_fn(|_| force_normal.sample(&mut rng)));
 
             // Update position using the net and random forces
             let net_force = *body_properties.net_force();
-            assert!(gamma > 0.0, "translational drag must be a positive real");
             *body_properties.position_mut() += (net_force + f_rand) * self.delta_t / gamma;
 
             // Pick a new random momentum
