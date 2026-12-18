@@ -345,7 +345,7 @@ where
         macrostate: &M,
         should_integrate_body: F,
     ) {
-        *microstate.conserved_degrees_of_freedom_mut() = 0;
+        let mut integrated_any = false;
         let mut rng = microstate.counter().make_rng();
 
         for body_index in 0..microstate.bodies().len() {
@@ -354,6 +354,7 @@ where
                 continue;
             }
 
+            integrated_any = true;
             let mut body_properties = body.item.properties.clone();
 
             // Pick a random force
@@ -385,6 +386,9 @@ where
                 );
         }
 
+        if integrated_any {
+            *microstate.conserved_degrees_of_freedom_mut() = 0;
+        }
         microstate.increment_substep();
     }
 

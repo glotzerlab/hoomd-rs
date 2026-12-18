@@ -268,15 +268,18 @@ pub(crate) fn integrate_translation_half_step_one_with_filter<V, B, S, X, C, TT,
     TT: Thermostat<M>,
     F: Fn(&Tagged<Body<B, S>>) -> bool,
 {
-    let mut rng = microstate.counter().make_rng();
-
-    let rescaling_factor = translational_thermostat.integrate_half_step_one(
-        &mut rng,
-        macrostate,
-        delta_t,
-        kinetic_energy,
-        degrees_of_freedom,
-    );
+    // A single body still translates when all its degrees of freedom are conserved.
+    let rescaling_factor = if degrees_of_freedom == 0 {
+        1.0
+    } else {
+        translational_thermostat.integrate_half_step_one(
+            &mut microstate.counter().make_rng(),
+            macrostate,
+            delta_t,
+            kinetic_energy,
+            degrees_of_freedom,
+        )
+    };
 
     for body_index in 0..microstate.bodies().len() {
         let body = &microstate.bodies()[body_index];
@@ -357,6 +360,10 @@ pub(crate) fn integrate_translation_half_step_two_with_filter<V, B, S, X, C, TT,
 
     let (kinetic_energy, degrees_of_freedom) =
         microstate.translational_kinetic_energy_with_filter(&should_integrate_body);
+    if degrees_of_freedom <= microstate.conserved_degrees_of_freedom() {
+        microstate.increment_substep();
+        return;
+    }
     let rescaling_factor = translational_thermostat.integrate_half_step_two(
         &mut rng,
         macrostate,
@@ -436,6 +443,10 @@ where
     ) {
         let (kinetic_energy, degrees_of_freedom) =
             microstate.translational_kinetic_energy_with_filter(&should_integrate_body);
+        if degrees_of_freedom == 0 {
+            microstate.increment_substep();
+            return;
+        }
 
         let conserved_degrees_of_freedom =
             if degrees_of_freedom == V::n_dimensions() * microstate.bodies().len() {
@@ -919,6 +930,9 @@ mod tests {
         method
             .integrate_translation_with_filter(&mut microstate, &macrostate, &rigid, |b| b.tag < 3);
 
+        assert_eq!(microstate.conserved_degrees_of_freedom(), 4);
+
+        method.integrate_translation_with_filter(&mut microstate, &macrostate, &rigid, |_| false);
         assert_eq!(microstate.conserved_degrees_of_freedom(), 4);
 
         Ok(())

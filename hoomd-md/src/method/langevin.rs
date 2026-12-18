@@ -407,10 +407,14 @@ where
         macrostate: &M,
         should_integrate_body: F,
     ) {
-        *microstate.conserved_degrees_of_freedom_mut() = 0;
         let (kinetic_energy, degrees_of_freedom) =
             microstate.translational_kinetic_energy_with_filter(&should_integrate_body);
+        if degrees_of_freedom == 0 {
+            microstate.increment_substep();
+            return;
+        }
 
+        *microstate.conserved_degrees_of_freedom_mut() = 0;
         crate::method::constant_volume::integrate_translation_half_step_one_with_filter(
             self.delta_t,
             microstate,

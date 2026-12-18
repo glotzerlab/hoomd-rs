@@ -460,7 +460,7 @@ mod tests {
     #[rstest]
     #[case::langevin(Langevin { delta_t: 0.001 })]
     #[case::brownian(Brownian { delta_t: 0.001 })]
-    fn stochastic_methods_reset_conserved_degrees_of_freedom<T>(
+    fn stochastic_methods_reset_conserved_degrees_of_freedom_for_nonempty_selections<T>(
         #[case] mut method: T,
         #[values(0, 1, 2)] selected_bodies: usize,
     ) -> anyhow::Result<()>
@@ -492,7 +492,8 @@ mod tests {
             |body| body.tag < selected_bodies,
         );
 
-        assert_eq!(microstate.conserved_degrees_of_freedom(), 0);
+        let expected = if selected_bodies == 0 { 3 } else { 0 };
+        assert_eq!(microstate.conserved_degrees_of_freedom(), expected);
         Ok(())
     }
 }
