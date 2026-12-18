@@ -91,26 +91,12 @@ impl ThermalizeRotation for Versor {
         angular_momentum: &mut Self::AngularMomentum,
         rng: &mut R,
     ) {
-        let x_nonzero = moment_of_inertia[0] > 0.0;
-        let y_nonzero = moment_of_inertia[1] > 0.0;
-        let z_nonzero = moment_of_inertia[2] > 0.0;
-
-        let sigma_x = (temperature * moment_of_inertia[0]).sqrt();
-        let sigma_y = (temperature * moment_of_inertia[1]).sqrt();
-        let sigma_z = (temperature * moment_of_inertia[2]).sqrt();
-
-        let normal_x = Normal::new(0.0, sigma_x).expect("Normal distribution should be valid.");
-        let normal_y = Normal::new(0.0, sigma_y).expect("Normal distribution should be valid.");
-        let normal_z = Normal::new(0.0, sigma_z).expect("Normal distribution should be valid.");
-
-        if x_nonzero {
-            angular_momentum[0] = normal_x.sample(rng);
-        }
-        if y_nonzero {
-            angular_momentum[1] = normal_y.sample(rng);
-        }
-        if z_nonzero {
-            angular_momentum[2] = normal_z.sample(rng);
+        for i in 0..3 {
+            if moment_of_inertia[i] != 0.0 {
+                let sigma = (temperature * moment_of_inertia[i]).sqrt();
+                let normal = Normal::new(0.0, sigma).expect("Normal distribution should be valid.");
+                angular_momentum[i] = normal.sample(rng);
+            }
         }
     }
 }

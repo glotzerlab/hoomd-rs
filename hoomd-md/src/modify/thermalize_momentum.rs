@@ -57,10 +57,10 @@ where
 
             let mut body_properties = body.item.properties.clone();
             let mass = body_properties.mass();
-            let sigma = (temperature * mass).sqrt();
-            let normal = Normal::new(0.0, sigma).expect("Normal distribution should be valid");
 
-            if mass > 0.0 {
+            if mass != 0.0 {
+                let sigma = (temperature * mass).sqrt();
+                let normal = Normal::new(0.0, sigma).expect("Normal distribution should be valid");
                 let random_momentum: Cartesian<N> =
                     array::from_fn(|_| normal.sample(&mut rng)).into();
                 *body_properties.momentum_mut() = random_momentum;

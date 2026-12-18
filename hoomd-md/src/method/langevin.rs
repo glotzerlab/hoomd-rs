@@ -255,10 +255,10 @@ impl DragAndRandomTorque for Angle {
         // Pick a random torque
         let uniform =
             Uniform::new_inclusive(-1.0, 1.0).expect("hardcoded distribution should be valid");
-        let magnitude = if *moment_of_inertia > 0.0 {
-            (6.0 * temperature * rotational_drag / delta_t).sqrt()
-        } else {
+        let magnitude = if *moment_of_inertia == 0.0 {
             0.0
+        } else {
+            (6.0 * temperature * rotational_drag / delta_t).sqrt()
         };
         let t_rand = if *moment_of_inertia == 0.0 {
             0.0
@@ -303,10 +303,10 @@ impl DragAndRandomTorque for Versor {
         let uniform =
             Uniform::new_inclusive(-1.0, 1.0).expect("hardcoded distribution should be valid");
         let t_rand = Cartesian::<3>::from(core::array::from_fn(|i| {
-            let magnitude = if moment_of_inertia[i] > 0.0 {
-                (6.0 * temperature * rotational_drag[i] / delta_t).sqrt()
-            } else {
+            let magnitude = if moment_of_inertia[i] == 0.0 {
                 0.0
+            } else {
+                (6.0 * temperature * rotational_drag[i] / delta_t).sqrt()
             };
             magnitude * uniform.sample(rng)
         }));
