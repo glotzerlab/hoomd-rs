@@ -355,6 +355,10 @@ pub trait Orientation {
 ///
 /// [`Mass`] connects a body's linear momentum to its linear velocity: $` \vec{p} = m \vec{v} `$.
 ///
+/// The mass must be positive. `hoomd_md` does not support bodies with zero
+/// mass. To keep some bodies fixed in place, pass a filter to the integration
+/// method that excludes them (see `TranslationalMotion` in `hoomd_md`).
+///
 /// `hoomd_md` does not compute or utilize the mass of sites.
 ///
 /// # Units

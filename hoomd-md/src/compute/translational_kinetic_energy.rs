@@ -33,7 +33,8 @@ where
     /// K_{trans} = \sum_{i \in \mathrm{selection}} \frac{\vec{p}_i \cdot \vec{p}_i}{2m_i}
     /// ```
     ///
-    /// assuming that all selected bodies have $` m_i \ne 0 `$.
+    /// assuming that all selected bodies have $` m_i > 0 `$ (zero mass is not
+    /// supported).
     #[inline]
     fn translational_kinetic_energy_with_filter<F: Fn(&Tagged<Body<B, S>>) -> bool>(
         &self,
