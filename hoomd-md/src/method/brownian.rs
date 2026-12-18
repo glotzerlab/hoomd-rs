@@ -38,6 +38,8 @@ use crate::{RotationalMotion, TranslationalMotion};
 /// See the implementations for [translational motion] and [rotational motion]
 /// for governing equations and other details.
 ///
+/// Drag coefficients must be positive reals.
+///
 /// [Snook 2007]: https://dx.doi.org/10.1016/B978-0-444-52129-3.50028-6
 /// [translational motion]: Self::integrate_translation_half_step_one_with_filter
 /// [rotational motion]: Self::integrate_rotation_half_step_one_with_filter
@@ -126,7 +128,8 @@ impl BrownianIntegrateRotation for Angle {
     ///
     /// # Panics
     ///
-    /// Panics when a `Normal` distribution cannot be constructed.
+    /// Panics when a `Normal` distribution cannot be constructed or when rotational drag
+    /// is less than or equal to 0.
     #[inline]
     fn step<R: Rng + ?Sized>(
         delta_t: f64,
@@ -149,6 +152,7 @@ impl BrownianIntegrateRotation for Angle {
         let t_rand = normal.sample(rng);
 
         // Update orientation using the net and random torques
+        assert!(*rotational_drag > 0.0, "rotational drag must be a positive real");
         let dq_dt = (t_rand + net_torque) / rotational_drag;
         let current_theta = orientation.theta;
         let new_theta = current_theta + (dq_dt * delta_t);
@@ -213,6 +217,11 @@ impl BrownianIntegrateRotation for Versor {
     ///    ```
     ///    for each component $` j `$ of the angular momentum vector and the
     ///    diagonalized moment of inertia.
+    ///
+    /// # Panics
+    ///
+    /// Panics when a `Normal` distribution cannot be constructed or when the rotational
+    /// drag of an integrated axis is less than or equal to 0.
     #[inline]
     fn step<R: Rng + ?Sized>(
         delta_t: f64,
@@ -247,6 +256,7 @@ impl BrownianIntegrateRotation for Versor {
             if moment_of_inertia[i] == 0.0 {
                 0.0
             } else {
+                assert!(rotational_drag[i] > 0.0, "rotational drag must be a positive real");
                 (t_rand[i] + torque_body[i]) / rotational_drag[i]
             }
         }));
@@ -326,7 +336,8 @@ where
     ///
     /// # Panics
     ///
-    /// Panics when a `Normal` distribution cannot be constructed.
+    /// Panics when a `Normal` distribution cannot be constructed or when translational drag
+    /// is less than or equal to 0.
     #[inline]
     fn integrate_translation_half_step_one_with_filter<F: Fn(&Tagged<Body<B, S>>) -> bool>(
         &mut self,
@@ -346,15 +357,16 @@ where
             let mut body_properties = body.item.properties.clone();
 
             // Pick a random force
-            let g = body_properties.drag();
+            let gamma = body_properties.drag();
             let uniform =
                 Uniform::new_inclusive(-1.0, 1.0).expect("hardcoded distribution should be valid");
-            let magnitude = (6.0 * macrostate.temperature() * g / self.delta_t).sqrt();
+            let magnitude = (6.0 * macrostate.temperature() * gamma / self.delta_t).sqrt();
             let f_rand = Cartesian::<N>::from(from_fn(|_| magnitude * uniform.sample(&mut rng)));
 
             // Update position using the net and random forces
             let net_force = *body_properties.net_force();
-            *body_properties.position_mut() += (net_force + f_rand) * self.delta_t / g;
+            assert!(gamma > 0.0, "translational drag must be a positive real");
+            *body_properties.position_mut() += (net_force + f_rand) * self.delta_t / gamma;
 
             // Pick a new random momentum
             let normal = Normal::new(
