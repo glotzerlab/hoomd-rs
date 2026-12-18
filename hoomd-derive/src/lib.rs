@@ -306,6 +306,10 @@ pub fn total_energy_derive(input: TokenStream) -> TokenStream {
 /// Valid on:
 /// * Structs with named fields.
 ///
+/// The generated [`Default`] implementation references every field, even when
+/// `#[cfg]` or `#[cfg_attr]` removes a field. If the fields vary by configuration,
+/// use separate struct definitions and place `#[cfg]` above this macro on each one.
+///
 /// # Panics
 ///
 /// Panics when a field lacks an identifier.
@@ -491,6 +495,10 @@ pub fn derive_dynamic_point(input: TokenStream, annotated_item: TokenStream) -> 
 ///
 /// Valid on:
 /// * Structs with named fields.
+///
+/// The generated [`Default`] implementation references every field, even when
+/// `#[cfg]` or `#[cfg_attr]` removes a field. If the fields vary by configuration,
+/// use separate struct definitions and place `#[cfg]` above this macro on each one.
 ///
 /// # Panics
 ///
