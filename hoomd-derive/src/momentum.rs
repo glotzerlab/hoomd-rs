@@ -36,6 +36,7 @@ pub(crate) fn momentum(input: DeriveInput) -> TokenStream {
 
     let mut other_where: WhereClause = syn::parse_quote! {
         where
+            Self: ::hoomd_microstate::property::Mass,
             #momentum_type: std::ops::Mul<f64, Output = #momentum_type>
             + std::ops::Div<f64, Output = #momentum_type>
             + Copy

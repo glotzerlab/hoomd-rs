@@ -156,6 +156,10 @@ pub fn moment_of_inertia_derive(input: TokenStream) -> TokenStream {
 /// The derived implementation returns a reference to the structure's `momentum`
 /// field.
 ///
+/// The derived `velocity` and `set_velocity` methods use the body's mass, so
+/// the structure must also implement `hoomd_microstate::property::Mass`
+/// (for example, with `#[derive(Mass)]`).
+///
 /// Valid on structs with named fields.
 #[proc_macro_derive(Momentum)]
 pub fn momentum_derive(input: TokenStream) -> TokenStream {
