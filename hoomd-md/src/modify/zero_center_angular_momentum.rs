@@ -227,15 +227,7 @@ impl ZeroCenterRotation for Cartesian<3> {
 
 impl<V, B, S, X, C> ZeroCenterAngularMomentum<B, S> for Microstate<B, S, X, C>
 where
-    V: Default
-        + Copy
-        + InnerProduct
-        + Wedge
-        + ZeroCenterRotation<AngularMomentum = V::Bivector>
-        + std::ops::AddAssign
-        + std::ops::DivAssign<f64>
-        + std::ops::Mul<f64, Output = V>
-        + std::ops::Sub<Output = V>,
+    V: Default + InnerProduct + Wedge + ZeroCenterRotation<AngularMomentum = V::Bivector>,
     B: Clone + Transform<S> + Position<Position = V> + Momentum<Momentum = V> + Mass,
     S: Default + Position<Position = V>,
     X: PointUpdate<V, SiteKey>,

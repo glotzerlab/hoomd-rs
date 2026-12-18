@@ -4,7 +4,6 @@
 //! Implement `Brownian`.
 
 use core::array::from_fn;
-use std::ops::{Add, AddAssign};
 
 use hoomd_microstate::{
     Body, Microstate, SiteKey, Tagged, Transform,
@@ -417,7 +416,6 @@ where
     R: BrownianIntegrateRotation<NetTorque = V::Bivector> + Clone,
     B: Copy
         + Transform<S>
-        + Position<Position = V>
         + Orientation<Rotation = R>
         + AngularMomentum<AngularMomentum = R::AngularMomentum>
         + MomentOfInertia<MomentOfInertia = R::MomentOfInertia>
@@ -427,7 +425,6 @@ where
     X: PointUpdate<V, SiteKey>,
     C: Wrap<B> + Wrap<S> + GenerateGhosts<S>,
     M: Temperature,
-    V::Bivector: Add<Output = V::Bivector> + AddAssign<V::Bivector>,
     R::AngularMomentum: Clone,
 {
     /// Integrate selected body orientations and angular momenta forward a whole step.

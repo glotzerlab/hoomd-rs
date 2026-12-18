@@ -14,11 +14,7 @@ use hoomd_vector::Cartesian;
 
 impl<const N: usize, B, S, X, C> ZeroCenterMomentum<B, S> for Microstate<B, S, X, C>
 where
-    B: Position<Position = Cartesian<N>>
-        + Momentum<Momentum = Cartesian<N>>
-        + Mass
-        + Transform<S>
-        + Clone,
+    B: Momentum<Momentum = Cartesian<N>> + Mass + Transform<S> + Clone,
     S: Position<Position = Cartesian<N>> + Default,
     X: PointUpdate<Cartesian<N>, SiteKey>,
     C: Wrap<B> + Wrap<S> + GenerateGhosts<S>,

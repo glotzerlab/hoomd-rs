@@ -3,7 +3,7 @@
 
 //! Implement `Langevin`.
 
-use std::ops::{Add, MulAssign};
+use std::ops::Add;
 
 use hoomd_simulation::macrostate::Temperature;
 use rand::{Rng, distr::Distribution};
@@ -164,16 +164,7 @@ impl Langevin {
         macrostate: &M,
         should_update_body: F,
     ) where
-        B: Position<Position = Cartesian<N>>
-            + Momentum<Momentum = Cartesian<N>>
-            + NetForce<NetForce = Cartesian<N>>
-            + Mass
-            + Drag
-            + Transform<S>
-            + Clone,
-        S: Position<Position = Cartesian<N>> + Default,
-        X: PointUpdate<Cartesian<N>, SiteKey>,
-        C: Wrap<B> + Wrap<S> + GenerateGhosts<S>,
+        B: Momentum<Momentum = Cartesian<N>> + NetForce<NetForce = Cartesian<N>> + Mass + Drag,
         M: Temperature,
         R: Rng + ?Sized,
     {
@@ -340,18 +331,14 @@ impl Langevin {
         macrostate: &M,
         should_update_body: F,
     ) where
-        V: Wedge + Copy,
+        V: Wedge,
         R: DragAndRandomTorque<NetTorque = V::Bivector>,
-        B: Transform<S>
-            + Clone
-            + Orientation<Rotation = R>
+        B: Orientation<Rotation = R>
             + AngularMomentum<AngularMomentum = R::AngularMomentum>
             + MomentOfInertia<MomentOfInertia = R::MomentOfInertia>
             + NetTorque<NetTorque = V::Bivector>
             + RotationalDrag<RotationalDrag = R::RotationalDrag>,
-        S: Position<Position = V> + Default,
-        X: PointUpdate<V, SiteKey>,
-        C: Wrap<B> + Wrap<S> + GenerateGhosts<S>,
+        S: Position<Position = V>,
         M: Temperature,
         RNG: Rng + ?Sized,
         V::Bivector: Copy + Add<Output = V::Bivector>,
@@ -455,7 +442,6 @@ where
         + Clone,
     B: Copy
         + Transform<S>
-        + Position<Position = V>
         + Orientation<Rotation = R>
         + AngularMomentum<AngularMomentum = R::AngularMomentum>
         + MomentOfInertia<MomentOfInertia = R::MomentOfInertia>
@@ -466,7 +452,7 @@ where
     C: Wrap<B> + Wrap<S> + GenerateGhosts<S>,
     M: Temperature,
     Microstate<B, S, X, C>: RotationalKineticEnergy<B, S>,
-    R::AngularMomentum: MulAssign<f64> + Clone,
+    R::AngularMomentum: Clone,
     V::Bivector: Copy + Add<Output = V::Bivector>,
 {
     /// Integrate selected body orientations forward a full step and their angular momenta forward a half step.

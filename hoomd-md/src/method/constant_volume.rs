@@ -4,7 +4,6 @@
 //! Implement `ConstantVolume`.
 
 use serde::{Deserialize, Serialize};
-use std::ops::MulAssign;
 
 use crate::{
     RotationalMotion, Thermostat, TranslationalMotion,
@@ -255,7 +254,7 @@ pub(crate) fn integrate_translation_half_step_one_with_filter<V, B, S, X, C, TT,
     macrostate: &M,
     should_integrate_body: F,
 ) where
-    V: Default + Vector,
+    V: Vector,
     B: Position<Position = V>
         + Momentum<Momentum = V>
         + NetForce<NetForce = V>
@@ -325,13 +324,8 @@ pub(crate) fn integrate_translation_half_step_two_with_filter<V, B, S, X, C, TT,
     macrostate: &M,
     should_integrate_body: F,
 ) where
-    V: Default + InnerProduct,
-    B: Position<Position = V>
-        + Momentum<Momentum = V>
-        + NetForce<NetForce = V>
-        + Mass
-        + Transform<S>
-        + Clone,
+    V: InnerProduct,
+    B: Momentum<Momentum = V> + NetForce<NetForce = V> + Mass + Transform<S> + Clone,
     S: Position<Position = V> + Default,
     X: PointUpdate<V, SiteKey>,
     C: Wrap<B> + Wrap<S> + GenerateGhosts<S>,
@@ -396,7 +390,7 @@ pub(crate) fn integrate_translation_half_step_two_with_filter<V, B, S, X, C, TT,
 
 impl<V, B, S, X, C, TT, TR, M> TranslationalMotion<B, S, X, C, M> for ConstantVolume<TT, TR>
 where
-    V: Default + InnerProduct,
+    V: InnerProduct,
     B: Position<Position = V>
         + Momentum<Momentum = V>
         + NetForce<NetForce = V>
@@ -527,7 +521,6 @@ pub(crate) fn integrate_rotation_half_step_one_with_filter<V, R, B, S, X, C, TR,
     R: SymplecticIntegrateRotation<NetTorque = V::Bivector> + Clone,
     B: Copy
         + Transform<S>
-        + Position<Position = V>
         + Orientation<Rotation = R>
         + AngularMomentum<AngularMomentum = <R as RotationalMotionTypes>::AngularMomentum>
         + MomentOfInertia<MomentOfInertia = <R as RotationalMotionTypes>::MomentOfInertia>
@@ -538,7 +531,7 @@ pub(crate) fn integrate_rotation_half_step_one_with_filter<V, R, B, S, X, C, TR,
     TR: Thermostat<M>,
     F: Fn(&Tagged<Body<B, S>>) -> bool,
     Microstate<B, S, X, C>: RotationalKineticEnergy<B, S>,
-    <R as RotationalMotionTypes>::AngularMomentum: MulAssign<f64> + Clone,
+    <R as RotationalMotionTypes>::AngularMomentum: Clone,
 {
     let mut rng = microstate.counter().make_rng();
     let (kinetic_energy, degrees_of_freedom) =
@@ -610,10 +603,9 @@ pub(crate) fn integrate_rotation_half_step_two_with_filter<V, R, B, S, X, C, TR,
     should_integrate_body: F,
 ) where
     V: Wedge + Copy,
-    R: SymplecticIntegrateRotation<NetTorque = V::Bivector> + Clone,
+    R: SymplecticIntegrateRotation<NetTorque = V::Bivector>,
     B: Copy
         + Transform<S>
-        + Position<Position = V>
         + Orientation<Rotation = R>
         + AngularMomentum<AngularMomentum = <R as RotationalMotionTypes>::AngularMomentum>
         + MomentOfInertia<MomentOfInertia = <R as RotationalMotionTypes>::MomentOfInertia>
@@ -624,7 +616,7 @@ pub(crate) fn integrate_rotation_half_step_two_with_filter<V, R, B, S, X, C, TR,
     TR: Thermostat<M>,
     F: Fn(&Tagged<Body<B, S>>) -> bool,
     Microstate<B, S, X, C>: RotationalKineticEnergy<B, S>,
-    <R as RotationalMotionTypes>::AngularMomentum: MulAssign<f64> + Clone,
+    <R as RotationalMotionTypes>::AngularMomentum: Clone,
 {
     let mut rng = microstate.counter().make_rng();
 
@@ -701,7 +693,6 @@ where
     R: SymplecticIntegrateRotation<NetTorque = V::Bivector> + Clone,
     B: Copy
         + Transform<S>
-        + Position<Position = V>
         + Orientation<Rotation = R>
         + AngularMomentum<AngularMomentum = <R as RotationalMotionTypes>::AngularMomentum>
         + MomentOfInertia<MomentOfInertia = <R as RotationalMotionTypes>::MomentOfInertia>
@@ -711,7 +702,7 @@ where
     C: Wrap<B> + Wrap<S> + GenerateGhosts<S>,
     TR: Thermostat<M>,
     Microstate<B, S, X, C>: RotationalKineticEnergy<B, S>,
-    <R as RotationalMotionTypes>::AngularMomentum: MulAssign<f64> + Clone,
+    <R as RotationalMotionTypes>::AngularMomentum: Clone,
 {
     /// Integrate selected body orientations forward a full step and their angular momenta forward a half step.
     ///

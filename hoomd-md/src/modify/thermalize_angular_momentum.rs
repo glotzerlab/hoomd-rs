@@ -107,7 +107,6 @@ where
     R: ThermalizeRotation,
     B: Copy
         + Transform<S>
-        + Position<Position = V>
         + Orientation<Rotation = R>
         + MomentOfInertia<MomentOfInertia = <R as RotationalMotionTypes>::MomentOfInertia>
         + AngularMomentum<AngularMomentum = <R as RotationalMotionTypes>::AngularMomentum>,
