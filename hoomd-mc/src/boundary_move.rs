@@ -32,10 +32,8 @@ where
     }
 }
 
-
-
 impl<T> BoundaryMove<T> {
-    pub fn apply_with_filter<P1, P2, B, S, X, C, H, MA, F>( //TODO: with_filter??
+    pub fn apply_with_filter<P1, P2, B, S, X, C, H, MA, F>(
         &self,
         microstate: &mut Microstate<B, S, X, C>,
         hamiltonian: &H,
@@ -53,28 +51,62 @@ impl<T> BoundaryMove<T> {
         C: Wrap<B> + Wrap<S> + GenerateGhosts<S>,
         MA: Temperature + Pressure,
         F: Fn(&Tagged<Body<B, S>>) -> bool,
-        {
-        match self.0.propose(&mut rng, trial.properties) //TODO :Figure out signature -- what do we need here? Answer a boundary...
+    {
+        match self.0.propose(&mut rng, microstate.boundary) {
+            Ok(proposed_boundary) => {
+                let proposed_microstate =
+                    microstate.clone_with_boundary(proposed_boundary, should_move_body);
+                let delta_h = macrostate.pressure()
+                    * (proposed_microstate.boundary.shape().volume
+                        - microstate.boundary.shape().volume);
+                let log_V_term = (microstate.bodies().len() + 1)
+                    * (proposed_microstate.boundary.shape().volume
+                        / microstate.boundary.shape().volume)
+                        .ln();
+                let delta_u = hamiltonian.delta_energy_total(microstate, proposed_microstate);
+                // In general, box move acceptance requires different pieces of information depending on which type of move is being proposed.
+                //let delta_v -- Will have to figure how to best incorporate for general moves...
+                if delta_h != f64::INFINITY
+                    && (delta_h <= 0.0
+                        || rng.random::<f64>() < (-(delta_h + delta_u + log_V_term) / kt).exp())
+                    && microstate.update_boundary().is_ok()
                 {
-                    Ok(new_properties) => {
-                        trial.properties = new_properties;
-
-                        let delta_h = macrostate.pressure() * (new_microstate.boundary.shape().volume - microstate.boundary.shape().volume) ;//volume change;
-                        let log_V_term = (microstate.bodies().len() + 1) * (new_microstate.boundary.shape().volume/microstate.boundary.shape().volume).ln();
-                        let delta_u = hamiltonian.total_energy(new_microstate) - hamiltonian.total_energy(microstate); //TODO: Need to actually construct new microstate
-                        // In general, box move acceptance requires different pieces of information depending on which type of move is being proposed.
-                        //let delta_v -- Will have to figure how to best incorporate for general moves...
-                        if delta_h != f64::INFINITY
-                            && (delta_h <= 0.0 || rng.random::<f64>() < (-(delta_h + delta_u + log_V_term)/ kt).exp())// will have a delta v
-                            && microstate
-                                .update_boundary()
-                                .is_ok()
-                        {
-                            count.accepted += 1;
-                        } else {
-                            count.rejected += 1;
-                        }
-                    }
-                    Err(_) => count.rejected += 1,
-                }          
+                    count.accepted += 1;
+                    microstate = proposed_microstate;
+                } else {
+                    count.rejected += 1;
+                }
+            }
+            Err(_) => count.rejected += 1,
+        }
     }
+}
+
+
+
+//Tests: TODO
+#[cfg(test)]
+    use super::*;
+    use hoomd_microstate::property::Point;
+    use hoomd_vector::{Cartesian, InnerProduct};
+    use rand::{SeedableRng, rngs::StdRng};
+    use rstest::*;
+    use hoomd_geometry::{Volume, shape::Cuboid};
+
+    /// Number of trial moves to test.
+    const N: usize = 2048;
+
+    let cube = Cuboid::with_equal_edges(16.0.try_into()?);
+
+    let mut microstate = Microstate::builder()
+    .boundary(Periodic::new(1.0, cube)?)
+    .try_build()?;
+        for j in 0..4 {
+            let y = -8.0 + j as f64 * 4.0;
+            for i in 0..4 {
+                let x = -8.0 + i as f64 * 4.0;
+                microstate.add_body(Body::point(Cartesian::from([x, y])))?;
+            }
+    }
+
+    

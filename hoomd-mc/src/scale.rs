@@ -60,8 +60,41 @@ where
         let uniform = Uniform::new(-delta, delta).expect("delta should be positive");
 
         let u = uniform.sample(rng);
-        trial_boundary.shape().scale_volume(u.exp());
+        trial_boundary.scale_volume(u.exp());
 
         trial_boundary
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use hoomd_geometry::{Volume, shape::Cuboid};
+    use hoomd_microstate::boundary::Periodic;
+    use rand::{SeedableRng, rngs::StdRng};
+    use rstest::*;
+    use std::f64::consts::E;
+
+    const N: usize = 2048;
+    /// Number of trial moves to test.
+
+    #[rstest]
+    fn scale(#[values(0.1, 1.0)] ln_u: f64) {
+        let periodic = Periodic::new(Cuboid::with_equal_edges(16.0.try_into()?));
+        let proposed_periodic = Periodic::new(Cuboid::with_equal_edges(16.0.try_into()?));
+
+        let mut largest_scale = f64::INFINITY;
+        let mut smallest_scale = 0.0_f64;
+
+        let scale = Scale::<Cuboid>::ln_max_scale_factor_mut(ln_u);
+        for _ in 0..N {
+            proposed_periodic = scale.propose(periodic);
+            scale_factor = proposed_periodic.volume / periodic.volume;
+            smallest_scale = smallest_scale.min(scale_factor);
+            largest_scale = largest_scale.max(scale_factor);
+        }
+
+        assert!(smallest_scale > 1 / E);
+        assert!(largest_scale < E);
     }
 }
