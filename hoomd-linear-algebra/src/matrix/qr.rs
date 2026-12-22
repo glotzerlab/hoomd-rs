@@ -157,12 +157,12 @@ fn apply_householder_left<const N: usize, const M: usize, const K: usize>(
 ) {
     // w^T = v^T * result[iter..N, 0..K]
     let tail = qr.iter_column_slice(iter, iter + 1..N);
-    let w: [f64; K] = result.rows[iter + 1..]
-        .iter()
-        .zip(tail.clone())
-        .fold(result.rows[iter], |w, (row, v)| {
-            std::array::from_fn(|j| w[j] + v * row[j])
-        });
+    let mut w = result.rows[iter];
+    for (row, v) in result.rows[iter + 1..].iter().zip(tail.clone()) {
+        for (dot, &x) in w.iter_mut().zip(row) {
+            *dot += v * x;
+        }
+    }
 
     // result[iter..N, 0..K] -= tau * v * w^T
     let v = std::iter::once(1.0).chain(tail); // leading element of v is 1
