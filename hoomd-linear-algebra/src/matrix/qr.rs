@@ -10,7 +10,8 @@ use std::cmp::min;
 /// # QR Decomposition
 ///
 /// Factors a matrix `A` ($`N \times M`$), $`N \ge M`$, into an orthogonal matrix $`Q`$ ($`N \times N`$) and an
-/// upper triangular matrix $`R`$ ($`N \times M`$) such that $`A = Q R`$. The columns of
+/// upper triangular matrix $`R`$ ($`N \times M`$) such that $`A = Q R`$.
+/// If $`A`$ has full column rank, the first $`M`$ columns of
 /// $`Q`$ form an orthonormal basis for the column space of $`A`$, and $`R`$ encodes
 /// the change of basis from $`A`$'s columns into that orthonormal basis.
 ///
@@ -84,63 +85,59 @@ use std::cmp::min;
 ///
 /// `qr_solve` uses the packed decomposition to solve $`A x = b`$ for
 /// overdetermined ($`N > M`$) systems in the least-squares sense. It applies
-/// $`Q^T`$ to $`b`$ via `qt_times`, then solves the resulting upper triangular
+/// $`Q^T`$ to $`b`$ via `qt_times`, then solves the first $`M`$ rows of the
 /// system $`R x = Q^T b`$ by back substitution.
+#[inline]
 pub(super) fn qr_decomposition<const N: usize, const M: usize>(
     a: &Matrix<N, M>,
 ) -> (Matrix<N, M>, [f64; M]) {
     let mut qr = *a;
-    let mut taus = [0.0_f64; M];
-
-    for i in 0..M {
-        let mut tau = 0.0;
-        let mut beta = 0.0;
-
-        let x_norm_2 = qr
-            .iter_column_slice(i, (i + 1)..N)
+    let taus = std::array::from_fn(|i| {
+        let tail_norm_squared = qr
+            .iter_column_slice(i, i + 1..N)
             .map(|x| x * x)
             .sum::<f64>();
-
-        if x_norm_2 != 0.0 {
-            let alpha = qr[(i, i)];
-            beta = -alpha.signum() * (x_norm_2 + alpha * alpha).sqrt();
-            tau = (beta - alpha) / beta;
-            for j in (i + 1)..N {
-                qr[(j, i)] /= alpha - beta;
-            }
-            qr[(i, i)] = 1.0; // Temporary; rescaled to beta below
+        if tail_norm_squared == 0.0 {
+            // Either in the last row or the remainder of the column is zero.
+            return 0.0;
         }
 
-        if tau == 0.0 {
-            // Either in the last column or the remainder of the column is zero.
-            taus[i] = tau;
-            continue;
-        }
+        let alpha = qr[(i, i)];
+        let beta = -(tail_norm_squared + alpha * alpha).sqrt().copysign(alpha);
+        let tau = (beta - alpha) / beta;
 
-        // Collect the Householder vector v for this step (stored in column i, rows i..N).
-        // Note: w_t is indexed from 0 but corresponds to columns (i+1)..M of qr.
-        let v_col: Vec<f64> = qr.iter_column_slice(i, i..N).collect();
-
-        // Compute w^T = C^T * v, where C = qr[i..N, (i+1)..M].
-        let mut w_t = vec![0.0; M - i - 1];
-        for (row_slice, &v_r) in qr.iter_submatrix(i..N, (i + 1)..M).zip(v_col.iter()) {
-            for (j, &val) in row_slice.iter().enumerate() {
-                w_t[j] += val * v_r;
+        // Store the Householder vector v below the diagonal in column i.
+        // Compute w^T = v^T * C, where C = qr[i..N, (i+1)..M].
+        // Only w[(i+1)..M] is used in the update.
+        let mut w = qr.rows[i];
+        for row in &mut qr.rows[i + 1..] {
+            row[i] /= alpha - beta;
+            for (dot, &x) in w.iter_mut().zip(row.iter()) {
+                *dot += row[i] * x;
             }
         }
 
         // Apply the rank-1 update: C -= tau * v * w^T.
-        for (row_slice_mut, &v_r) in qr.iter_submatrix_mut(i..N, (i + 1)..M).zip(v_col.iter()) {
-            for (j, cell) in row_slice_mut.iter_mut().enumerate() {
-                *cell -= tau * v_r * w_t[j];
+        qr[(i, i)] = 1.0; // Temporary; rescaled to beta below
+        for row in &mut qr.rows[i..] {
+            let scale = tau * row[i];
+            for (x, &dot) in row[i + 1..].iter_mut().zip(&w[i + 1..]) {
+                *x -= scale * dot;
             }
         }
-
         qr[(i, i)] = beta;
-        taus[i] = tau;
-    }
-
+        tau
+    });
     (qr, taus)
+}
+
+/// Iterate over the nonidentity reflectors in a packed QR decomposition.
+#[inline]
+fn reflectors(taus: &[f64]) -> impl DoubleEndedIterator<Item = (usize, f64)> {
+    taus.iter()
+        .copied()
+        .enumerate()
+        .filter(|&(_, tau)| tau != 0.0)
 }
 
 /// Apply a single Householder reflector from the left.
@@ -158,39 +155,20 @@ fn apply_householder_left<const N: usize, const M: usize, const K: usize>(
     iter: usize,
     tau: f64,
 ) {
-    let tail = (iter + 1)..N;
-
     // w^T = v^T * result[iter..N, 0..K]
-    let mut w_t = vec![0.0; K];
-
-    for (col, &val) in result.rows[iter].iter().enumerate() {
-        w_t[col] += val; // leading element of v is 1
-    }
-    for (row_slice, v_r) in result
-        .iter_submatrix(tail.clone(), 0..K)
-        .zip(qr.iter_column_slice(iter, tail.clone()))
-    {
-        for (col, &val) in row_slice.iter().enumerate() {
-            w_t[col] += val * v_r;
-        }
-    }
+    let tail = qr.iter_column_slice(iter, iter + 1..N);
+    let w: [f64; K] = result.rows[iter + 1..]
+        .iter()
+        .zip(tail.clone())
+        .fold(result.rows[iter], |w, (row, v)| {
+            std::array::from_fn(|j| w[j] + v * row[j])
+        });
 
     // result[iter..N, 0..K] -= tau * v * w^T
-    for (col, val) in result
-        .iter_submatrix_mut(iter..iter + 1, 0..K)
-        .next()
-        .expect("submatrix must contain at least one row")
-        .iter_mut()
-        .enumerate()
-    {
-        *val -= tau * w_t[col]; // leading element of v is 1
-    }
-    for (row_slice_mut, v_r) in result
-        .iter_submatrix_mut(tail.clone(), 0..K)
-        .zip(qr.iter_column_slice(iter, tail.clone()))
-    {
-        for (col, val) in row_slice_mut.iter_mut().enumerate() {
-            *val -= tau * v_r * w_t[col];
+    let v = std::iter::once(1.0).chain(tail); // leading element of v is 1
+    for (row, y) in result.rows[iter..].iter_mut().zip(v) {
+        for (x, &dot) in row.iter_mut().zip(&w) {
+            *x -= tau * y * dot;
         }
     }
 }
@@ -210,33 +188,19 @@ fn apply_householder_right<const N: usize, const M: usize, const K: usize>(
     iter: usize,
     tau: f64,
 ) {
-    let tail = (iter + 1)..N;
-
-    // w = result[0..K, iter..N] * v
-    let mut w = vec![0.0; K];
-
-    for (row, row_slice) in result.iter_submatrix(0..K, iter..iter + 1).enumerate() {
-        w[row] += row_slice[0]; // leading element of v is 1
-    }
-    for (row, row_slice) in result.iter_submatrix(0..K, tail.clone()).enumerate() {
-        for (&val, v_r) in row_slice
+    let tail = qr.iter_column_slice(iter, iter + 1..N);
+    for row in &mut result.rows {
+        // w = result[0..K, iter..N] * v
+        let dot = row[iter + 1..]
             .iter()
-            .zip(qr.iter_column_slice(iter, tail.clone()))
-        {
-            w[row] += val * v_r;
-        }
-    }
+            .zip(tail.clone())
+            .fold(row[iter], |sum, (x, y)| sum + x * y);
 
-    // result[0..K, iter..N] -= tau * w * v^T
-    for (row, row_slice_mut) in result.iter_submatrix_mut(0..K, iter..iter + 1).enumerate() {
-        row_slice_mut[0] -= tau * w[row]; // leading element of v is 1
-    }
-    for (row, row_slice_mut) in result.iter_submatrix_mut(0..K, tail.clone()).enumerate() {
-        for (val, v_r) in row_slice_mut
-            .iter_mut()
-            .zip(qr.iter_column_slice(iter, tail.clone()))
-        {
-            *val -= tau * w[row] * v_r;
+        // result[0..K, iter..N] -= tau * w * v^T
+        let scale = tau * dot;
+        row[iter] -= scale; // leading element of v is 1
+        for (x, y) in row[iter + 1..].iter_mut().zip(tail.clone()) {
+            *x -= scale * y;
         }
     }
 }
@@ -270,10 +234,8 @@ pub fn get_r_inv<const N: usize, const M: usize>(qr: &Matrix<N, M>) -> Matrix<M,
 
     for j in 0..M {
         for i in (0..M).rev() {
-            let mut value = if i == j { 1.0 } else { 0.0 };
-            for k in (i + 1)..M {
-                value -= qr[(i, k)] * inv_r[(k, j)];
-            }
+            let rhs = if i == j { 1.0 } else { 0.0 };
+            let value = (i + 1..M).fold(rhs, |acc, k| acc - qr[(i, k)] * inv_r[(k, j)]);
             inv_r[(i, j)] = value / qr[(i, i)];
         }
     }
@@ -288,13 +250,7 @@ pub fn get_r_inv<const N: usize, const M: usize>(qr: &Matrix<N, M>) -> Matrix<M,
 #[must_use]
 #[inline]
 pub fn get_q<const N: usize, const M: usize>(qr: &Matrix<N, M>, taus: &[f64]) -> Matrix<N, N> {
-    let mut q = Matrix::<N, N>::identity();
-    for (iter, &tau) in taus.iter().enumerate().rev() {
-        if tau != 0.0 {
-            apply_householder_left(&mut q, qr, iter, tau);
-        }
-    }
-    q
+    q_times(&Matrix::identity(), qr, taus)
 }
 
 /// Compute the product `Q^T * A` using a packed QR factorization.
@@ -310,11 +266,7 @@ fn qt_times<const N: usize, const M: usize, const K: usize>(
     taus: &[f64],
 ) -> Matrix<N, K> {
     let mut result = *a;
-    for (iter, &tau) in taus.iter().enumerate() {
-        if tau != 0.0 {
-            apply_householder_left(&mut result, qr, iter, tau);
-        }
-    }
+    reflectors(taus).for_each(|(i, tau)| apply_householder_left(&mut result, qr, i, tau));
     result
 }
 
@@ -331,11 +283,9 @@ pub fn q_times<const N: usize, const M: usize, const K: usize>(
     taus: &[f64],
 ) -> Matrix<N, K> {
     let mut result = *a;
-    for (iter, &tau) in taus.iter().enumerate().rev() {
-        if tau != 0.0 {
-            apply_householder_left(&mut result, qr, iter, tau);
-        }
-    }
+    reflectors(taus)
+        .rev()
+        .for_each(|(i, tau)| apply_householder_left(&mut result, qr, i, tau));
     result
 }
 
@@ -352,12 +302,8 @@ pub fn times_q<const N: usize, const M: usize, const K: usize>(
     taus: &[f64],
 ) -> Matrix<K, N> {
     let mut result = *a;
-    for (iter, &tau) in taus.iter().enumerate() {
-        // forward: H_{k-1} first, H_0 last
-        if tau != 0.0 {
-            apply_householder_right(&mut result, qr, iter, tau);
-        }
-    }
+    // A Q = A H_0 ... H_{n-1}. Multiply by H_0 first.
+    reflectors(taus).for_each(|(i, tau)| apply_householder_right(&mut result, qr, i, tau));
     result
 }
 
@@ -374,19 +320,17 @@ pub fn times_qt<const N: usize, const M: usize, const K: usize>(
     taus: &[f64],
 ) -> Matrix<K, N> {
     let mut result = *a;
-    for (iter, &tau) in taus.iter().enumerate().rev() {
-        // reverse: H_0 first, H_{k-1} last
-        if tau != 0.0 {
-            apply_householder_right(&mut result, qr, iter, tau);
-        }
-    }
+    // A Q^T = A H_{n-1} ... H_0. Multiply by H_{n-1} first.
+    reflectors(taus)
+        .rev()
+        .for_each(|(i, tau)| apply_householder_right(&mut result, qr, i, tau));
     result
 }
 
 /// Solve `A x = b` in the least-squares sense using QR decomposition.
 ///
 /// The function computes a packed QR decomposition of `A`, applies `Q^T` to the
-/// right-hand side `b`, and then solves the upper triangular system `R x = Q^T b`
+/// right-hand side `b`, and then solves the first `M` rows of `R x = Q^T b`
 /// by back substitution. The output has shape `M × 1`.
 #[inline]
 #[must_use]
@@ -394,19 +338,18 @@ pub fn qr_solve<const N: usize, const M: usize>(
     a: &Matrix<N, M>,
     b: &Matrix<N, 1>,
 ) -> Matrix<M, 1> {
-    let (qr, taus) = super::qr_decomposition(a);
+    let (qr, taus) = a.qr();
     let rank = N.min(M);
 
     // Compute Q^T * b.
     let qt_b = qt_times(b, &qr, &taus);
 
-    // Solve R * x = Q^T b by back substitution.
+    // Solve the first M rows of R * x = Q^T b by back substitution.
     let mut x = Matrix::<M, 1>::zeros();
     for row_id in (0..rank).rev() {
-        let mut sum = 0.0;
-        for col_idx in (row_id + 1)..rank {
-            sum += qr[(row_id, col_idx)] * x[(col_idx, 0)];
-        }
+        let sum = (row_id + 1..rank)
+            .map(|j| qr[(row_id, j)] * x[(j, 0)])
+            .sum::<f64>();
         x[(row_id, 0)] = (qt_b[(row_id, 0)] - sum) / qr[(row_id, row_id)];
     }
     x
@@ -433,6 +376,30 @@ mod tests {
             rows: [[-3., -16., -26.], [0.2, -5., 0.], [0.4, 0., -10.]],
         };
         assert_matrices_ulps_eq::<3, 3, _, _>(&correct_answer, &qr);
+    }
+
+    #[test]
+    fn test_q_products_with_identity_reflector() {
+        let a = Matrix {
+            rows: [[4., 2., -1.], [0., 3., 1.], [0., 4., 0.], [0., 0., -2.]],
+        };
+        let (packed, taus) = a.qr();
+        assert_eq!(taus[0], 0.0);
+        let q = get_q(&packed, &taus);
+        let b = Matrix {
+            rows: [[1., 2.], [3., 4.], [5., 6.], [7., 8.]],
+        };
+        let bt = b.transpose();
+        assert_matrices_ulps_eq::<4, 2, _, _>(&q.matmul(&b), &q_times(&b, &packed, &taus));
+        assert_matrices_ulps_eq::<4, 2, _, _>(
+            &q.transpose().matmul(&b),
+            &qt_times(&b, &packed, &taus),
+        );
+        assert_matrices_ulps_eq::<2, 4, _, _>(&bt.matmul(&q), &times_q(&bt, &packed, &taus));
+        assert_matrices_ulps_eq::<2, 4, _, _>(
+            &bt.matmul(&q.transpose()),
+            &times_qt(&bt, &packed, &taus),
+        );
     }
 
     #[test]
